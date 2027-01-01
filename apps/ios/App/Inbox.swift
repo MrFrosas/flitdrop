@@ -15,6 +15,7 @@ struct Received: Codable, Identifiable, Equatable {
     var text: String?
     var path: String?
     var photos = false
+    var seenVideo: Bool?
     var date = Date()
     var url: URL? {
         guard let path else { return nil }
@@ -178,7 +179,9 @@ final class Download: NSObject, URLSessionDataDelegate, @unchecked Sendable {
     private func take(_ i: Item, _ pc: String) async -> Bool {
         if i.kind == "text" {
             guard let s = i.text else { return true }
-            arrived(Received(id: i.id, pc: pc, name: String(s.prefix(200)), text: s))
+            let r = Received(id: i.id, pc: pc, name: String(s.prefix(200)), text: s)
+            arrived(r)
+            Task { await video(r) }
             return true
         }
         guard let size = i.size, let raw = i.name else { return true }
@@ -285,6 +288,40 @@ final class Download: NSObject, URLSessionDataDelegate, @unchecked Sendable {
             n += 1
         }
         return u
+    }
+
+    /// Lien YouTube : le titre et l'image de la vidéo, demandés à YouTube. Sans
+    /// réponse, le lien reste tel quel.
+    private func video(_ r: Received) async {
+        guard let s = r.text, let id = Self.youtube(s) else { return }
+        let c = URLSessionConfiguration.ephemeral
+        c.timeoutIntervalForRequest = 5
+        let net = URLSession(configuration: c)
+        defer { net.finishTasksAndInvalidate() }
+        struct About: Decodable { var title: String }
+        guard let about = URL(string: "https://www.youtube.com/oembed?format=json&url=https%3A%2F%2Fwww.youtube.com%2Fwatch%3Fv%3D\(id)"),
+              let picture = URL(string: "https://i.ytimg.com/vi/\(id)/mqdefault.jpg") else { return }
+        if let (d, a) = try? await net.data(from: picture), (a as? HTTPURLResponse)?.statusCode == 200, d.count < 1_000_000, UIImage(data: d) != nil { try? d.write(to: r.thumb) }
+        let title = (try? await net.data(from: about)).flatMap { try? JSONDecoder().decode(About.self, from: $0.0) }?.title
+        guard let k = items.firstIndex(where: { $0.id == r.id }) else { return }
+        items[k].name = title.map { String($0.prefix(200)) } ?? r.name
+        items[k].seenVideo = true
+        save()
+    }
+
+    static func youtube(_ s: String) -> String? {
+        guard s.count < 300, !s.contains(where: \.isWhitespace), let u = URLComponents(string: s), u.scheme == "https" || u.scheme == "http",
+              var host = u.host?.lowercased() else { return nil }
+        for p in ["www.", "m.", "music."] where host.hasPrefix(p) { host.removeFirst(p.count) }
+        let parts = u.path.split(separator: "/").map(String.init)
+        var id: String?
+        if host == "youtu.be" { id = parts.first }
+        else if host == "youtube.com" {
+            if parts.first == "watch" { id = u.queryItems?.first { $0.name == "v" }?.value }
+            else if let f = parts.first, ["shorts", "live", "embed"].contains(f), parts.count > 1 { id = parts[1] }
+        }
+        guard let id, id.count == 11, id.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "-" || $0 == "_") }) else { return nil }
+        return id
     }
 
     private func thumbnail(_ r: Received) async {

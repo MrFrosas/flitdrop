@@ -292,7 +292,7 @@ struct ReceivedRow: View {
                 HStack(spacing: 14) {
                     Group_ {
                         if let d = try? Data(contentsOf: item.thumb), let i = UIImage(data: d) {
-                            Image(uiImage: i).resizable().scaledToFill().frame(width: 44, height: 44).clipShape(.rect(cornerRadius: 9))
+                            Image(uiImage: i).resizable().scaledToFill().frame(width: 44, height: 44).clipShape(.rect(cornerRadius: 9)).overlay(RoundedRectangle(cornerRadius: 9).strokeBorder(Color.hair))
                         } else {
                             Image(item.text == nil ? kindArt(item.name, item.mime) : isLink != nil ? "f-link" : "f-text").resizable().scaledToFit().frame(width: 44, height: 44)
                         }
@@ -319,7 +319,7 @@ struct ReceivedRow: View {
 
     private var detail: String {
         let when = item.date.formatted(.relative(presentation: .named))
-        return item.text != nil ? when : "\(t(item.photos ? "inphotos" : "infiles")) · \(when)"
+        return item.text != nil ? (item.seenVideo == true ? "YouTube · \(when)" : when) : "\(t(item.photos ? "inphotos" : "infiles")) · \(when)"
     }
 
     private func tap() {

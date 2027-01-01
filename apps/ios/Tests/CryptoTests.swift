@@ -48,6 +48,10 @@ final class CryptoTests: XCTestCase {
     }
 
     /// Toutes les phrases existent, et les jetons %@ / %d sont les mêmes partout.
+    @MainActor func testFindsYouTubeVideos() {
+        for u in ["https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=4", "https://youtu.be/dQw4w9WgXcQ?si=x", "https://m.youtube.com/shorts/dQw4w9WgXcQ"] { XCTAssertEqual(Inbox.youtube(u), "dQw4w9WgXcQ") }
+        for u in ["https://youtube.com.pirate.fr/watch?v=dQw4w9WgXcQ", "https://youtu.be/../../x", "https://www.youtube.com/watch?v=dQw4w9WgXc/", "voir https://youtu.be/dQw4w9WgXcQ", "https://flitdrop.com"] { XCTAssertNil(Inbox.youtube(u)) }
+    }
     func testWords() {
         for (k, v) in Words.all {
             XCTAssertEqual(v.count, 3, k)
