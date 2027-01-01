@@ -199,6 +199,7 @@ body:not([data-view='home']) .cards { display: none; }
 .ring ellipse { fill: none; stroke: var(--stroke-2); stroke-width: 5; }
 .ring .bar { stroke: var(--accent); stroke-linecap: round; stroke-dasharray: 100; stroke-dashoffset: calc(100 - var(--p, 0)); transition: stroke-dashoffset 0.35s linear; }
 .tile.busy .ring { opacity: 1; }
+.tile.paused .obj { opacity: 0.45; filter: saturate(0.4); }
 .tile.busy .st { color: var(--text); font: 700 17px var(--font); }
 .tile.busy .st::before { display: none; }
 .tile.hit .art { animation: hit 0.7s var(--spring); }

@@ -27,6 +27,7 @@
     <string name="ready">Prêt</string>
     <string name="searching">Recherche…</string>
     <string name="away">Introuvable. Ouvre Flitdrop dessus, sur le même wifi.</string>
+    <string name="e_device_limit">En pause : la version gratuite garde un appareil de chaque sorte. Passe à Pro sur l’ordinateur pour garder les deux.</string>
     <string name="removed">Ce téléphone a été retiré sur l’ordinateur. Relie-le à nouveau.</string>
     <string name="need_network">Autorise Flitdrop à trouver ton ordinateur.</string>
     <string name="allow">Autoriser</string>

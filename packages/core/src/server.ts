@@ -413,6 +413,7 @@ const TRANSFER_RATE_PER_MIN = 30_000
 // chemins (sous /api/phone) comptés dans ce budget. Le statut n'en fait pas
 // partie : sans authentification, il reste à la limite stricte par adresse
 // (le téléphone ne le demande qu'après une coupure).
+const RUNNING_TRANSFER_ROUTE = /^\/transfer\/[^/]+\/(?:chunk\/\d+|finish)$/
 const PHONE_TRANSFER_ROUTE = /^\/(?:transfer\/(?:init|[^/]+\/(?:chunk\/\d+|finish))|outbox\/[^/]+\/download)$/
 
 // au-delà, un texte envoyé compte comme un transfert (activité, PC éveillé)
@@ -606,7 +607,12 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
   let lastImageHash = ''
   const imageHash = (png: Buffer): string => `${png.length}:${png.length > 64 ? png.subarray(0, 64).toString('hex') : png.toString('hex')}`
   // ---------- destinataires (plusieurs téléphones) ----------
-  const activeDevices = () => devices.listPublic().filter((d) => d.status === 'active')
+  // gratuit (installation neuve) : un appareil de chaque sorte, les autres en pause
+  const pausedIds = (): Set<string> => (license.oneOfEach() ? devices.paused() : new Set())
+  const activeDevices = () => {
+    const paused = pausedIds()
+    return devices.listPublic().filter((d) => d.status === 'active' && !paused.has(d.id))
+  }
   const activePhones = () => activeDevices().filter((d) => !d.computer)
   // Téléphone proposé par défaut pour un envoi du PC : le dernier choisi,
   // sinon le dernier téléphone vu. 'all' seulement si on l'a choisi.
@@ -1393,6 +1399,9 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
     // ce qui attend le premier téléphone. La page du téléphone, anciennes
     // versions comprises, commence toujours par le hello.
     if (dev.status !== 'active' && req.path !== '/hello') return res.status(403).json({ code: 'authRefused' })
+    // en pause (gratuit : un appareil de chaque sorte) ; un envoi déjà
+    // commencé finit toujours
+    if (dev.status === 'active' && !RUNNING_TRANSFER_ROUTE.test(req.path) && pausedIds().has(dev.id)) return res.status(402).json({ code: 'deviceLimit', error: 'device_limit' })
     next()
   })
 
@@ -2070,6 +2079,13 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
     next()
   })
 
+  // appareil en pause (gratuit : un de chaque sorte) : dit clairement
+  app.use('/api/shortcut', (req, res, next) => {
+    const dev = shortcutDevice(req)
+    if (dev && pausedIds().has(dev.id)) return res.status(402).type('text/plain; charset=utf-8').send(st(req, 'err.deviceLimit'))
+    next()
+  })
+
   const shortcutDevice = (req: Request): Device | undefined => {
     const token = String(req.query.t ?? '')
     if (token.length < 10) return undefined
@@ -2311,8 +2327,9 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
       sendTo: defaultSendTo(),
       // lancement à l'ouverture de session : null hors app de bureau
       autostart: (autostartOn = readAutostart()),
-      // carte « Flitdrop t'aide ? Laisse une note » (app de bureau seulement)
-      rate: !!opts.onHostAction && ratingDue(cfg),
+      // carte « Flitdrop t'aide ? Laisse une note » (installation du Microsoft
+      // Store seulement : c'est là que la note compte)
+      rate: !!opts.onHostAction && telemetry.channel() === 'store' && ratingDue(cfg),
       // pare-feu de Windows : null hors app de bureau sous Windows
       firewall: opts.firewall
         ? {
@@ -2332,7 +2349,7 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
       hostname: os.hostname(),
       host,
       ips: localIPv4s(),
-      devices: devices.listPublic(),
+      devices: ((paused) => devices.listPublic().map((d) => (paused.has(d.id) ? { ...d, paused: true } : d)))(pausedIds()),
       history: history.list(),
       outbox: outbox.listAdmin(),
       clipHistory: clipView(),

@@ -131,6 +131,10 @@ export interface Config {
   // installation d'avant la 0.7.2 (config déjà là), 10 pour une neuve.
   // Jamais baissé ensuite pour une installation existante.
   freeDailyFiles: 10 | 30
+  // appareils de la version gratuite, décidé une fois : « one » (un de chaque
+  // sorte, voir pausedDevices dans pairing.ts) pour une installation neuve
+  // depuis la 0.8.0, « all » (tous, comme avant) pour une plus ancienne.
+  freeDevices: 'one' | 'all'
 }
 
 /** État de la licence tel qu'enregistré (voir LicenseState dans license.ts),
@@ -252,6 +256,7 @@ export function loadConfig(home: string): Config {
     sortPhotosByMonth: stored.sortPhotosByMonth !== false,
     proPromptsShown: promptsFrom(stored.proPromptsShown),
     freeDailyFiles: stored.freeDailyFiles === 10 || stored.freeDailyFiles === 30 ? stored.freeDailyFiles : existed ? 30 : 10,
+    freeDevices: stored.freeDevices === 'one' || stored.freeDevices === 'all' ? stored.freeDevices : existed ? 'all' : 'one',
   }
   // migration : absent d'un config.json plus ancien. Une installation qui a
   // déjà appairé un téléphone ou transféré quelque chose a forcément vu la page

@@ -298,7 +298,7 @@ beforeAll(async () => {
     home,
     disableClipboard: true,
     quiet: true,
-    telemetry: { version: '0.7.0', channel: 'dev', fetchImpl, disabled: false, tickMs: 3_600_000 },
+    telemetry: { version: '0.7.0', channel: 'store', fetchImpl, disabled: false, tickMs: 3_600_000 },
     onHostAction: (a) => actions.push(a),
     autostart: {
       get: () => autostartOn,

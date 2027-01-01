@@ -28,6 +28,7 @@
     <string name="ready">Ready</string>
     <string name="searching">Looking for it…</string>
     <string name="away">Not found. Open Flitdrop on it, on the same Wi-Fi.</string>
+    <string name="e_device_limit">Paused: the free version keeps one device of each kind. Unlock Pro on the computer to use both.</string>
     <string name="removed">This phone was removed on the computer. Link it again.</string>
     <string name="need_network">Allow Flitdrop to find your computer.</string>
     <string name="allow">Allow</string>

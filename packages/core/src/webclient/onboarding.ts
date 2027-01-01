@@ -23,7 +23,7 @@ export function fmtCountdown(ms: number): string {
 
 // ---------- erreur de connexion (page du téléphone) ----------
 
-export type ConnectError = 'expired' | 'revoked' | 'wrongPc' | 'notFound'
+export type ConnectError = 'expired' | 'paused' | 'revoked' | 'wrongPc' | 'notFound'
 
 /** Message à montrer quand le premier échange avec le PC échoue.
  *  `fresh` : la page vient d'arriver avec un code d'appairage neuf (QR scanné
@@ -33,6 +33,7 @@ export type ConnectError = 'expired' | 'revoked' | 'wrongPc' | 'notFound'
 export function connectError(o: { status?: number; code?: string; fresh: boolean; standalone: boolean }): ConnectError {
   if (o.code === 'pairingExpired') return 'expired'
   if (o.status === 409) return 'wrongPc'
+  if (o.status === 402) return 'paused'
   if (o.status === 403) return o.code === 'deviceUnknown' && o.fresh && !o.standalone ? 'expired' : 'revoked'
   return 'notFound'
 }

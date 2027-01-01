@@ -578,6 +578,8 @@ export interface ProState {
   trialDaysLeft?: number
   trialEndsAt?: string
   limit?: number
+  /** un appareil de chaque sorte en gratuit (installation neuve) */
+  oneOfEach?: boolean
   used?: number
   left?: number
   resetAt?: string
@@ -1216,6 +1218,11 @@ export class License {
     return ends === null ? 0 : Math.max(0, Math.ceil((ends - this.latestNow()) / DAY_MS))
   }
 
+  /** Version gratuite d'une installation neuve : un appareil de chaque sorte. */
+  oneOfEach(): boolean {
+    return this.cfg.freeDevices === 'one' && this.limited()
+  }
+
   // ---------- limite du jour ----------
 
   limited(): boolean {
@@ -1718,6 +1725,7 @@ export class License {
       restoreEmail: this.restore?.email ?? null,
     }
     if (this.st.legacy) out.legacy = true
+    if (this.cfg.freeDevices === 'one') out.oneOfEach = true
     if (plan === 'trial') {
       out.trialDaysLeft = this.trialDaysLeft()
       out.trialEndsAt = this.st.trialEndsAt

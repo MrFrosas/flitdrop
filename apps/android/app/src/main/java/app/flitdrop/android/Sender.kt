@@ -529,6 +529,7 @@ fun messageOf(e: Throwable): String = when (e) {
         "tooBig" -> "e_too_big"
         "diskFull" -> "e_disk"
         "diskDenied", "diskWrite" -> "e_disk_denied"
+        "deviceLimit" -> "e_device_limit"
         "deviceUnknown", "authRefused", "wrongPc" -> "removed"
         "itemNotFound", "fileGone", "notAFile" -> "e_gone"
         else -> "e_generic"

@@ -22,6 +22,8 @@ interface DevicePub {
   clipShare?: boolean
   /** un autre ordinateur Flitdrop */
   computer?: boolean
+  /** gratuit : un appareil de chaque sorte, celui-ci attend */
+  paused?: boolean
 }
 interface HistEntry {
   id: string
@@ -143,6 +145,8 @@ interface ProStateUI {
   restoreEmail?: string | null
   /** installation d'avant Flitdrop Pro : presse-papiers complet gratuit */
   legacy?: boolean
+  /** un appareil de chaque sorte en gratuit */
+  oneOfEach?: boolean
 }
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string): T => document.getElementById(id) as T
@@ -406,7 +410,7 @@ function showBusy(id: string) {
   if (b) el.style.setProperty('--p', String(b.pct))
   const st = el.querySelector('.st')
   const d = state?.devices.find((x) => x.id === id)
-  if (st && d) st.textContent = b ? t('home.pct', { pct: Math.round(b.pct) }) : isOnline(d) ? t('radar.online') : rel(d.lastSeenAt)
+  if (st && d) st.textContent = b ? t('home.pct', { pct: Math.round(b.pct) }) : d.paused ? t('home.paused') : isOnline(d) ? t('radar.online') : rel(d.lastSeenAt)
 }
 function setBusy(id: string | undefined, bytes: number, size: number, dir: 'in' | 'out') {
   if (!id || !(size > 0)) return
@@ -466,7 +470,7 @@ function renderDevices() {
     tilesKey = ''
     return
   }
-  const to = sendTarget() ?? active[0]!.id
+  const to = sendTarget() ?? (active.find((d) => !d.paused) ?? active[0]!).id
   // rien de neuf : les tuiles restent en place (pas d'animation rejouée)
   const key = JSON.stringify([lang, active.map((d) => [d.id, d.name, d.platform])])
   const box = $('tiles')
@@ -490,6 +494,8 @@ function renderDevices() {
       st.className = 'st'
       pick.append(b, st)
       pick.onclick = () => {
+        // en pause (gratuit) : ce qui le réveille, c'est Pro
+        if (state?.devices.find((x) => x.id === id)?.paused) return openPro()
         if (sendChoice !== id) void play('tick')
         sendChoice = id
         renderDevices()
@@ -526,7 +532,8 @@ function renderDevices() {
     const d = active.find((x) => x.id === id)
     el.classList.toggle('on', id === to)
     el.querySelector('.pick')?.setAttribute('aria-checked', String(id === to))
-    el.classList.toggle('online', !!d && isOnline(d))
+    el.classList.toggle('online', !!d && !d.paused && isOnline(d))
+    el.classList.toggle('paused', d?.paused === true)
     if (d) showBusy(id)
   }
   // rien encore reçu de ce téléphone : la ligne d'aide dit le premier geste
@@ -869,7 +876,7 @@ const activePhones = (): DevicePub[] => activeDevices().filter((d) => !d.compute
 /** Destinataire des envois du PC : seulement avec plusieurs téléphones. Un
  *  seul téléphone (ou aucun) : rien à choisir, le PC décide comme avant. */
 function sendTarget(): string | undefined {
-  const active = activeDevices()
+  const active = activeDevices().filter((d) => !d.paused)
   if (active.length < 2) return undefined
   if (sendChoice === 'all' || active.some((d) => d.id === sendChoice)) return sendChoice as string
   const proposed = state?.sendTo
@@ -2524,7 +2531,7 @@ function renderProCard() {
     body =
       kind === 'limit'
         ? t('pro.card.limit.body', { price: proPrice() })
-        : t(pro.legacy ? 'pro.card.trial.bodyLegacy' : 'pro.card.trial.body', { limit: pro.limit ?? 30, price: proPrice() })
+        : t(pro.legacy ? 'pro.card.trial.bodyLegacy' : pro.oneOfEach ? 'pro.card.trial.bodyOne' : 'pro.card.trial.body', { limit: pro.limit ?? 30, price: proPrice() })
     button(t('pro.buy', { price: proPrice() }), true, () => void proCheckout(kind))
     button(t('pro.later'), false, () => void proClose())
   } else if (kind === 'welcome') {

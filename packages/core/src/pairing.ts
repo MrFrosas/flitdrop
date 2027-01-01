@@ -64,6 +64,25 @@ export interface Device {
   clipShare?: boolean
 }
 
+/** Version gratuite : un appareil de chaque sorte (un iPhone, un Android, un
+ *  PC Windows, un Mac...). Le dernier relié de chaque sorte sert, les autres
+ *  sont en pause : rien n'est effacé, tout revient avec Pro ou quand on retire
+ *  l'autre. Le même modèle relié deux fois (page web et app du même téléphone,
+ *  données du navigateur effacées) ne compte qu'une fois. Calculé à chaque
+ *  lecture, jamais enregistré. */
+export function pausedDevices(list: readonly Pick<Device, 'id' | 'platform' | 'status' | 'createdAt' | 'hw'>[]): Set<string> {
+  const kept = new Map<string, { hw?: string }>()
+  const paused = new Set<string>()
+  const active = list.filter((d) => d.status === 'active' && d.platform)
+  // plus récent d'abord ; à la même milliseconde, le dernier ajouté
+  for (const d of active.reverse().sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))) {
+    const first = kept.get(d.platform!)
+    if (!first) kept.set(d.platform!, { hw: d.hw })
+    else if (!d.hw || d.hw !== first.hw) paused.add(d.id)
+  }
+  return paused
+}
+
 export class DeviceStore {
   private file: string
   private devices = new Map<string, Device>()
@@ -413,6 +432,10 @@ export class DeviceStore {
     this.devices.clear()
     this.save(true)
     return n
+  }
+
+  paused(): Set<string> {
+    return pausedDevices([...this.devices.values()])
   }
 
   listPublic() {

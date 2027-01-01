@@ -27,6 +27,7 @@
     <string name="ready">Bereit</string>
     <string name="searching">Wird gesucht…</string>
     <string name="away">Nicht gefunden. Öffne dort Flitdrop, im selben WLAN.</string>
+    <string name="e_device_limit">Pausiert: Die kostenlose Version behält ein Gerät jeder Art. Hol dir Pro am Computer, um beide zu nutzen.</string>
     <string name="removed">Dieses Handy wurde am Computer entfernt. Verbinde es neu.</string>
     <string name="need_network">Erlaube Flitdrop, deinen Computer zu finden.</string>
     <string name="allow">Erlauben</string>

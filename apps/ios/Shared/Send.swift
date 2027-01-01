@@ -73,7 +73,7 @@ actor JobRunner {
     private var stopped = false
 
     /// Ce qui ne s'arrange pas en réessayant tout de suite.
-    static let holds: Set<String> = ["dailyLimit", "diskFull", "diskDenied", "diskWrite", "deviceUnknown", "authRefused", "wrongPc", "pairingExpired"]
+    static let holds: Set<String> = ["dailyLimit", "deviceLimit", "diskFull", "diskDenied", "diskWrite", "deviceUnknown", "authRefused", "wrongPc", "pairingExpired"]
     /// Ce qui ne concerne qu'un fichier.
     static let fileErrors: Set<String> = ["tooBig", "badSize", "badSplit", "refused", "fileChanged", "textEmpty"]
 

@@ -512,6 +512,10 @@ async function connect() {
       $('errTitle').textContent = t('ph.err.wrongPc')
       $('errMsg').textContent = t('ph.err.wrongPcMsg')
       $('altHosts').classList.add('hidden')
+    } else if (kind === 'paused') {
+      $('errTitle').textContent = t('ph.err.paused')
+      $('errMsg').textContent = t('ph.err.pausedMsg')
+      $('altHosts').classList.add('hidden')
     } else if (kind === 'revoked') {
       $('errTitle').textContent = t('ph.err.revoked')
       $('errMsg').textContent = t('ph.err.revokedMsg')
