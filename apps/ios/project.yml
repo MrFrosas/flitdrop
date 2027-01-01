@@ -1,0 +1,99 @@
+# Projet Xcode généré par xcodegen : « xcodegen » dans ce dossier.
+name: Flitdrop
+options:
+  bundleIdPrefix: app.flitdrop
+  deploymentTarget: { iOS: "17.0" }
+  developmentLanguage: en
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "0.8.0"
+    CURRENT_PROJECT_VERSION: "1"
+    DEVELOPMENT_TEAM: K2235Q8LU4
+    CODE_SIGN_STYLE: Automatic
+    TARGETED_DEVICE_FAMILY: "1,2"
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+    SWIFT_EMIT_LOC_STRINGS: NO
+    CODE_SIGN_ALLOW_ENTITLEMENTS_MODIFICATION: YES
+targets:
+  Flitdrop:
+    type: application
+    platform: iOS
+    sources: [App, Shared, Resources]
+    dependencies: [{ target: FlitdropShare }]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.flitdrop.ios
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+    info:
+      path: App/Info.plist
+      properties: &common
+        CFBundleDisplayName: Flitdrop
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        CFBundleLocalizations: [en, fr, de]
+        UIAppFonts: &fonts [Onest-Regular.ttf, Onest-Medium.ttf, Onest-SemiBold.ttf, Bricolage-Bold.ttf, Bricolage-SemiBold.ttf]
+        NSAppTransportSecurity: &ats { NSAllowsLocalNetworking: true }
+        NSBonjourServices: &bj [_flitdrop._tcp]
+        UILaunchScreen: { UIColorName: Launch }
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        UIFileSharingEnabled: true
+        LSSupportsOpeningDocumentsInPlace: true
+        NSLocalNetworkUsageDescription: Flitdrop sends your files straight to your computer on the same Wi-Fi.
+        NSCameraUsageDescription: To scan the code shown on your computer.
+        NSPhotoLibraryAddUsageDescription: To put photos from your computer in Photos.
+        NSUserActivityTypes: [INSendMessageIntent]
+    entitlements:
+      path: App/Flitdrop.entitlements
+      properties: &ent
+        com.apple.security.application-groups: [group.app.flitdrop]
+        keychain-access-groups: [$(AppIdentifierPrefix)app.flitdrop.shared]
+  FlitdropShare:
+    type: app-extension
+    platform: iOS
+    sources: [Share, Shared, { path: Resources, excludes: ["Assets.xcassets/AppIcon.appiconset"] }]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.flitdrop.ios.share
+        APPLICATION_EXTENSION_API_ONLY: YES
+        ASSETCATALOG_COMPILER_APPICON_NAME: ""
+    info:
+      path: Share/Info.plist
+      properties:
+        CFBundleDisplayName: Flitdrop
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        CFBundleLocalizations: [en, fr, de]
+        UIAppFonts: *fonts
+        NSAppTransportSecurity: *ats
+        NSBonjourServices: *bj
+        NSLocalNetworkUsageDescription: Flitdrop sends your files straight to your computer on the same Wi-Fi.
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.share-services
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).ShareViewController
+          NSExtensionAttributes:
+            IntentsSupported: [INSendMessageIntent]
+            NSExtensionActivationRule:
+              NSExtensionActivationSupportsFileWithMaxCount: 500
+              NSExtensionActivationSupportsImageWithMaxCount: 500
+              NSExtensionActivationSupportsMovieWithMaxCount: 500
+              NSExtensionActivationSupportsText: true
+              NSExtensionActivationSupportsWebURLWithMaxCount: 10
+              NSExtensionActivationUsesStrictMatching: 0
+    entitlements:
+      path: Share/Share.entitlements
+      properties: *ent
+  FlitdropTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [Tests]
+    dependencies: [{ target: Flitdrop }]
+    settings:
+      base: { PRODUCT_BUNDLE_IDENTIFIER: app.flitdrop.ios.tests, GENERATE_INFOPLIST_FILE: YES }
+schemes:
+  Flitdrop:
+    build: { targets: { Flitdrop: all, FlitdropShare: all, FlitdropTests: [test] } }
+    test: { targets: [FlitdropTests] }

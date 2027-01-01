@@ -1,0 +1,3 @@
+NSLocalNetworkUsageDescription = "Flitdrop sendet deine Dateien direkt an deinen Computer, im selben WLAN.";
+NSCameraUsageDescription = "Um den Code auf deinem Computer zu scannen.";
+NSPhotoLibraryAddUsageDescription = "Um Fotos von deinem Computer in Fotos abzulegen.";

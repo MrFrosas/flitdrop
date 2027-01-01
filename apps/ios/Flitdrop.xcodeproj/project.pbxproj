@@ -1,0 +1,684 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		0406AACE548C25E118EE1971 /* Share.swift in Sources */ = {isa = PBXBuildFile; fileRef = F4B310AFF877F895686BBA09 /* Share.swift */; };
+		04581D5448D16F5696F7B4CC /* Pair.swift in Sources */ = {isa = PBXBuildFile; fileRef = 36732B9975DBDB02308E97F1 /* Pair.swift */; };
+		0CE005686A62FA76810C052A /* CryptoTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 47696FD350687289EE47E993 /* CryptoTests.swift */; };
+		0F6C8B6DCFA938B22B26F6B5 /* Onest-Regular.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 9A84D6410413E049463016E4 /* Onest-Regular.ttf */; };
+		11F562F2C5193C3EFA7F6845 /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = C5C039B812858FFFC22DBB81 /* InfoPlist.strings */; };
+		19B27175855F6F4018A8131D /* Bricolage-SemiBold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 2F69B1878A248BA0CEC9A2EB /* Bricolage-SemiBold.ttf */; };
+		23ED420674EE0160F0175732 /* Link.swift in Sources */ = {isa = PBXBuildFile; fileRef = 70528E5439AB7A4006654637 /* Link.swift */; };
+		285E36F7887F09E48E493B50 /* Look.swift in Sources */ = {isa = PBXBuildFile; fileRef = 198F831FE9E2E15804673234 /* Look.swift */; };
+		2B8DBDDB32497885CE2FA4C8 /* Bricolage-SemiBold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 2F69B1878A248BA0CEC9A2EB /* Bricolage-SemiBold.ttf */; };
+		2ECE04F86DC19BD28EC81508 /* Store.swift in Sources */ = {isa = PBXBuildFile; fileRef = DEB1801DFE1F512B6E03657A /* Store.swift */; };
+		3067B5FB3FBBD7A5841905F5 /* Onest-Medium.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 109FB13ECCCA05D330028EC2 /* Onest-Medium.ttf */; };
+		332A13B0B9420DBE9F6CD78D /* FlitdropShare.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 1D16CEA6008700BB94A62B51 /* FlitdropShare.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		335D7EADB3F90F4D2D427259 /* Onest-SemiBold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = DFD321B598FC850D6DF63351 /* Onest-SemiBold.ttf */; };
+		35FA73BC7446D52B13B9C9CF /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = C5C039B812858FFFC22DBB81 /* InfoPlist.strings */; };
+		56E3E744AC120DE286E30C18 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = D973EEEE0C9A8328CFCF2DFA /* Assets.xcassets */; };
+		59CF5EAE018F765753AFEA12 /* Onest-SemiBold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = DFD321B598FC850D6DF63351 /* Onest-SemiBold.ttf */; };
+		6908917BC8142915EA5CC16C /* Crypto.swift in Sources */ = {isa = PBXBuildFile; fileRef = 90B02535B3A3B478FB8496F0 /* Crypto.swift */; };
+		6D4887885509DB394F849CAE /* Send.swift in Sources */ = {isa = PBXBuildFile; fileRef = CF58429C825B6DBC6CFB64A6 /* Send.swift */; };
+		704A3CE61790CA430E9F24DC /* FlitdropApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0D801AAB0EC878289812D9C1 /* FlitdropApp.swift */; };
+		778BE96C6E3BF93E7856E3BA /* Bricolage-Bold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = B3854353FB4FB8A4F7326555 /* Bricolage-Bold.ttf */; };
+		81BFBB6FE40B0CC2B88DA9A5 /* Onest-Medium.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 109FB13ECCCA05D330028EC2 /* Onest-Medium.ttf */; };
+		8E5D4AB15766F198A85C44B7 /* ShareViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 84CA2F56D641590942BB7EF1 /* ShareViewController.swift */; };
+		A76ABD7B8DA80871D2ED3A5C /* Inbox.swift in Sources */ = {isa = PBXBuildFile; fileRef = DB664654B41652A69AD9C81B /* Inbox.swift */; };
+		BEFE73BC585DC914BE7BCFB5 /* Store.swift in Sources */ = {isa = PBXBuildFile; fileRef = DEB1801DFE1F512B6E03657A /* Store.swift */; };
+		C31A1CF56670427A0B25F33B /* Onest-Regular.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 9A84D6410413E049463016E4 /* Onest-Regular.ttf */; };
+		D869A9E760789CCB4A3B0540 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = D973EEEE0C9A8328CFCF2DFA /* Assets.xcassets */; };
+		DA37E0BBC340D652ACB5723D /* Bricolage-Bold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = B3854353FB4FB8A4F7326555 /* Bricolage-Bold.ttf */; };
+		E96318B2263934EF8D7217DD /* Home.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5FF8A6DA6F376D0DFECB810D /* Home.swift */; };
+		EE92F60AA594CB2FFBD22970 /* Link.swift in Sources */ = {isa = PBXBuildFile; fileRef = 70528E5439AB7A4006654637 /* Link.swift */; };
+		EE9BE3BB350C1719B72C8705 /* Send.swift in Sources */ = {isa = PBXBuildFile; fileRef = CF58429C825B6DBC6CFB64A6 /* Send.swift */; };
+		F0EA608CEAB82AD813F67447 /* Look.swift in Sources */ = {isa = PBXBuildFile; fileRef = 198F831FE9E2E15804673234 /* Look.swift */; };
+		F3AD2FC165511BD314D2426A /* Crypto.swift in Sources */ = {isa = PBXBuildFile; fileRef = 90B02535B3A3B478FB8496F0 /* Crypto.swift */; };
+		FD1AE7C72BAB39F97E5705AC /* Share.swift in Sources */ = {isa = PBXBuildFile; fileRef = F4B310AFF877F895686BBA09 /* Share.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		08812953C16667DB48C30811 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = EA6D036FE5C0A57A0A33B362 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = D1FA94F89369356D68F0E41B;
+			remoteInfo = Flitdrop;
+		};
+		FD04BA055818E45703B24EB8 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = EA6D036FE5C0A57A0A33B362 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = E1960E324FDCFA14A04DFE7E;
+			remoteInfo = FlitdropShare;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		FDCB3C040106733135E6E3FA /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				332A13B0B9420DBE9F6CD78D /* FlitdropShare.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
+/* Begin PBXFileReference section */
+		0C734D8A1E477BEBF2AC08B1 /* Flitdrop.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Flitdrop.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		0D801AAB0EC878289812D9C1 /* FlitdropApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FlitdropApp.swift; sourceTree = "<group>"; };
+		109FB13ECCCA05D330028EC2 /* Onest-Medium.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "Onest-Medium.ttf"; sourceTree = "<group>"; };
+		182E20858D423B3A33C766E2 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+		198F831FE9E2E15804673234 /* Look.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Look.swift; sourceTree = "<group>"; };
+		1D16CEA6008700BB94A62B51 /* FlitdropShare.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = FlitdropShare.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		2F69B1878A248BA0CEC9A2EB /* Bricolage-SemiBold.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "Bricolage-SemiBold.ttf"; sourceTree = "<group>"; };
+		36732B9975DBDB02308E97F1 /* Pair.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Pair.swift; sourceTree = "<group>"; };
+		47696FD350687289EE47E993 /* CryptoTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CryptoTests.swift; sourceTree = "<group>"; };
+		5395985AC31C0A498EE8E7E2 /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/InfoPlist.strings; sourceTree = "<group>"; };
+		5FF8A6DA6F376D0DFECB810D /* Home.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Home.swift; sourceTree = "<group>"; };
+		6ECAFAA038FDAD7960B841A2 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+		70528E5439AB7A4006654637 /* Link.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Link.swift; sourceTree = "<group>"; };
+		84CA2F56D641590942BB7EF1 /* ShareViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShareViewController.swift; sourceTree = "<group>"; };
+		90B02535B3A3B478FB8496F0 /* Crypto.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Crypto.swift; sourceTree = "<group>"; };
+		9A84D6410413E049463016E4 /* Onest-Regular.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "Onest-Regular.ttf"; sourceTree = "<group>"; };
+		9F10ACD5E6E63280FC7ED241 /* Share.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Share.entitlements; sourceTree = "<group>"; };
+		AFA6926F76DEC4ED584FBB32 /* FlitdropTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = FlitdropTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		B3854353FB4FB8A4F7326555 /* Bricolage-Bold.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "Bricolage-Bold.ttf"; sourceTree = "<group>"; };
+		C60BC6ADC73BDB926B0F5292 /* fr */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = fr; path = fr.lproj/InfoPlist.strings; sourceTree = "<group>"; };
+		CF58429C825B6DBC6CFB64A6 /* Send.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Send.swift; sourceTree = "<group>"; };
+		D973EEEE0C9A8328CFCF2DFA /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		DB664654B41652A69AD9C81B /* Inbox.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Inbox.swift; sourceTree = "<group>"; };
+		DEB1801DFE1F512B6E03657A /* Store.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Store.swift; sourceTree = "<group>"; };
+		DFD321B598FC850D6DF63351 /* Onest-SemiBold.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "Onest-SemiBold.ttf"; sourceTree = "<group>"; };
+		E40F3CA73FF4CB8529D257C8 /* Flitdrop.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Flitdrop.entitlements; sourceTree = "<group>"; };
+		F041F9293AB64E70B322003C /* de */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = de; path = de.lproj/InfoPlist.strings; sourceTree = "<group>"; };
+		F4B310AFF877F895686BBA09 /* Share.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Share.swift; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXGroup section */
+		1E6C30C393AB37103C21A378 = {
+			isa = PBXGroup;
+			children = (
+				5B349F04DF18D6A5538C4F06 /* App */,
+				2F3DA313DE085EB3EE1389F2 /* Resources */,
+				BEDBD94F135BAE088D282734 /* Share */,
+				F1276AE84B8BADC33CF04549 /* Shared */,
+				86E73B3B13903E72644D7880 /* Tests */,
+				BF098DCDD2E569E58602C283 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		2F3DA313DE085EB3EE1389F2 /* Resources */ = {
+			isa = PBXGroup;
+			children = (
+				D973EEEE0C9A8328CFCF2DFA /* Assets.xcassets */,
+				8C9DEFFAB8264A4CDE246EE9 /* Fonts */,
+				C5C039B812858FFFC22DBB81 /* InfoPlist.strings */,
+			);
+			path = Resources;
+			sourceTree = "<group>";
+		};
+		5B349F04DF18D6A5538C4F06 /* App */ = {
+			isa = PBXGroup;
+			children = (
+				E40F3CA73FF4CB8529D257C8 /* Flitdrop.entitlements */,
+				0D801AAB0EC878289812D9C1 /* FlitdropApp.swift */,
+				5FF8A6DA6F376D0DFECB810D /* Home.swift */,
+				DB664654B41652A69AD9C81B /* Inbox.swift */,
+				6ECAFAA038FDAD7960B841A2 /* Info.plist */,
+				36732B9975DBDB02308E97F1 /* Pair.swift */,
+			);
+			path = App;
+			sourceTree = "<group>";
+		};
+		86E73B3B13903E72644D7880 /* Tests */ = {
+			isa = PBXGroup;
+			children = (
+				47696FD350687289EE47E993 /* CryptoTests.swift */,
+			);
+			path = Tests;
+			sourceTree = "<group>";
+		};
+		8C9DEFFAB8264A4CDE246EE9 /* Fonts */ = {
+			isa = PBXGroup;
+			children = (
+				B3854353FB4FB8A4F7326555 /* Bricolage-Bold.ttf */,
+				2F69B1878A248BA0CEC9A2EB /* Bricolage-SemiBold.ttf */,
+				109FB13ECCCA05D330028EC2 /* Onest-Medium.ttf */,
+				9A84D6410413E049463016E4 /* Onest-Regular.ttf */,
+				DFD321B598FC850D6DF63351 /* Onest-SemiBold.ttf */,
+			);
+			path = Fonts;
+			sourceTree = "<group>";
+		};
+		BEDBD94F135BAE088D282734 /* Share */ = {
+			isa = PBXGroup;
+			children = (
+				182E20858D423B3A33C766E2 /* Info.plist */,
+				9F10ACD5E6E63280FC7ED241 /* Share.entitlements */,
+				84CA2F56D641590942BB7EF1 /* ShareViewController.swift */,
+			);
+			path = Share;
+			sourceTree = "<group>";
+		};
+		BF098DCDD2E569E58602C283 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				0C734D8A1E477BEBF2AC08B1 /* Flitdrop.app */,
+				1D16CEA6008700BB94A62B51 /* FlitdropShare.appex */,
+				AFA6926F76DEC4ED584FBB32 /* FlitdropTests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		F1276AE84B8BADC33CF04549 /* Shared */ = {
+			isa = PBXGroup;
+			children = (
+				90B02535B3A3B478FB8496F0 /* Crypto.swift */,
+				70528E5439AB7A4006654637 /* Link.swift */,
+				198F831FE9E2E15804673234 /* Look.swift */,
+				CF58429C825B6DBC6CFB64A6 /* Send.swift */,
+				F4B310AFF877F895686BBA09 /* Share.swift */,
+				DEB1801DFE1F512B6E03657A /* Store.swift */,
+			);
+			path = Shared;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		38362C838B7AA6699D9E44DC /* FlitdropTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = D848544ACF79C4EB9187B761 /* Build configuration list for PBXNativeTarget "FlitdropTests" */;
+			buildPhases = (
+				1B01D23F4AA7B2D52A3CC268 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				C80CC4B2C2FBAE48CD50FF6B /* PBXTargetDependency */,
+			);
+			name = FlitdropTests;
+			packageProductDependencies = (
+			);
+			productName = FlitdropTests;
+			productReference = AFA6926F76DEC4ED584FBB32 /* FlitdropTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+		D1FA94F89369356D68F0E41B /* Flitdrop */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 65E55932D9AFFE8FF40FDDE7 /* Build configuration list for PBXNativeTarget "Flitdrop" */;
+			buildPhases = (
+				B81BAC84838E018FD670EE73 /* Sources */,
+				91FE01B64CC9FAB1A4D330CE /* Resources */,
+				FDCB3C040106733135E6E3FA /* Embed Foundation Extensions */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				F6473485C9628DDA8473040B /* PBXTargetDependency */,
+			);
+			name = Flitdrop;
+			packageProductDependencies = (
+			);
+			productName = Flitdrop;
+			productReference = 0C734D8A1E477BEBF2AC08B1 /* Flitdrop.app */;
+			productType = "com.apple.product-type.application";
+		};
+		E1960E324FDCFA14A04DFE7E /* FlitdropShare */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = CC0C665F5E7E386496A3CA3F /* Build configuration list for PBXNativeTarget "FlitdropShare" */;
+			buildPhases = (
+				3A23D9AF85E5262C51A44D47 /* Sources */,
+				EEBF25F9D696C19FA5DF91F6 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = FlitdropShare;
+			packageProductDependencies = (
+			);
+			productName = FlitdropShare;
+			productReference = 1D16CEA6008700BB94A62B51 /* FlitdropShare.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		EA6D036FE5C0A57A0A33B362 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1600;
+				TargetAttributes = {
+					38362C838B7AA6699D9E44DC = {
+						DevelopmentTeam = K2235Q8LU4;
+						ProvisioningStyle = Automatic;
+					};
+					D1FA94F89369356D68F0E41B = {
+						DevelopmentTeam = K2235Q8LU4;
+						ProvisioningStyle = Automatic;
+					};
+					E1960E324FDCFA14A04DFE7E = {
+						DevelopmentTeam = K2235Q8LU4;
+						ProvisioningStyle = Automatic;
+					};
+				};
+			};
+			buildConfigurationList = E3432A8A10A528FA5A46F9EB /* Build configuration list for PBXProject "Flitdrop" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				de,
+				en,
+				fr,
+			);
+			mainGroup = 1E6C30C393AB37103C21A378;
+			minimizedProjectReferenceProxies = 1;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = BF098DCDD2E569E58602C283 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				D1FA94F89369356D68F0E41B /* Flitdrop */,
+				E1960E324FDCFA14A04DFE7E /* FlitdropShare */,
+				38362C838B7AA6699D9E44DC /* FlitdropTests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		91FE01B64CC9FAB1A4D330CE /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				56E3E744AC120DE286E30C18 /* Assets.xcassets in Resources */,
+				778BE96C6E3BF93E7856E3BA /* Bricolage-Bold.ttf in Resources */,
+				2B8DBDDB32497885CE2FA4C8 /* Bricolage-SemiBold.ttf in Resources */,
+				11F562F2C5193C3EFA7F6845 /* InfoPlist.strings in Resources */,
+				3067B5FB3FBBD7A5841905F5 /* Onest-Medium.ttf in Resources */,
+				0F6C8B6DCFA938B22B26F6B5 /* Onest-Regular.ttf in Resources */,
+				59CF5EAE018F765753AFEA12 /* Onest-SemiBold.ttf in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		EEBF25F9D696C19FA5DF91F6 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				D869A9E760789CCB4A3B0540 /* Assets.xcassets in Resources */,
+				DA37E0BBC340D652ACB5723D /* Bricolage-Bold.ttf in Resources */,
+				19B27175855F6F4018A8131D /* Bricolage-SemiBold.ttf in Resources */,
+				35FA73BC7446D52B13B9C9CF /* InfoPlist.strings in Resources */,
+				81BFBB6FE40B0CC2B88DA9A5 /* Onest-Medium.ttf in Resources */,
+				C31A1CF56670427A0B25F33B /* Onest-Regular.ttf in Resources */,
+				335D7EADB3F90F4D2D427259 /* Onest-SemiBold.ttf in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		1B01D23F4AA7B2D52A3CC268 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				0CE005686A62FA76810C052A /* CryptoTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		3A23D9AF85E5262C51A44D47 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				6908917BC8142915EA5CC16C /* Crypto.swift in Sources */,
+				23ED420674EE0160F0175732 /* Link.swift in Sources */,
+				F0EA608CEAB82AD813F67447 /* Look.swift in Sources */,
+				6D4887885509DB394F849CAE /* Send.swift in Sources */,
+				FD1AE7C72BAB39F97E5705AC /* Share.swift in Sources */,
+				8E5D4AB15766F198A85C44B7 /* ShareViewController.swift in Sources */,
+				BEFE73BC585DC914BE7BCFB5 /* Store.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		B81BAC84838E018FD670EE73 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				F3AD2FC165511BD314D2426A /* Crypto.swift in Sources */,
+				704A3CE61790CA430E9F24DC /* FlitdropApp.swift in Sources */,
+				E96318B2263934EF8D7217DD /* Home.swift in Sources */,
+				A76ABD7B8DA80871D2ED3A5C /* Inbox.swift in Sources */,
+				EE92F60AA594CB2FFBD22970 /* Link.swift in Sources */,
+				285E36F7887F09E48E493B50 /* Look.swift in Sources */,
+				04581D5448D16F5696F7B4CC /* Pair.swift in Sources */,
+				EE9BE3BB350C1719B72C8705 /* Send.swift in Sources */,
+				0406AACE548C25E118EE1971 /* Share.swift in Sources */,
+				2ECE04F86DC19BD28EC81508 /* Store.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		C80CC4B2C2FBAE48CD50FF6B /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = D1FA94F89369356D68F0E41B /* Flitdrop */;
+			targetProxy = 08812953C16667DB48C30811 /* PBXContainerItemProxy */;
+		};
+		F6473485C9628DDA8473040B /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = E1960E324FDCFA14A04DFE7E /* FlitdropShare */;
+			targetProxy = FD04BA055818E45703B24EB8 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin PBXVariantGroup section */
+		C5C039B812858FFFC22DBB81 /* InfoPlist.strings */ = {
+			isa = PBXVariantGroup;
+			children = (
+				F041F9293AB64E70B322003C /* de */,
+				5395985AC31C0A498EE8E7E2 /* en */,
+				C60BC6ADC73BDB926B0F5292 /* fr */,
+			);
+			name = InfoPlist.strings;
+			sourceTree = "<group>";
+		};
+/* End PBXVariantGroup section */
+
+/* Begin XCBuildConfiguration section */
+		826D1DEF346C610EE7B31415 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGN_ALLOW_ENTITLEMENTS_MODIFICATION = YES;
+				CODE_SIGN_STYLE = Automatic;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				DEVELOPMENT_TEAM = K2235Q8LU4;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MARKETING_VERSION = 0.8.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		85C3556EAF192C6870F1BF96 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = App/Flitdrop.entitlements;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				INFOPLIST_FILE = App/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = app.flitdrop.ios;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		9C1E7B2D82EA539226C434CD /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = App/Flitdrop.entitlements;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				INFOPLIST_FILE = App/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = app.flitdrop.ios;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		AFBC3F12B9ED85AF411CE344 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				ASSETCATALOG_COMPILER_APPICON_NAME = "";
+				CODE_SIGN_ENTITLEMENTS = Share/Share.entitlements;
+				INFOPLIST_FILE = Share/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = app.flitdrop.ios.share;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		CD728FC63AADC1B1219629C1 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				ASSETCATALOG_COMPILER_APPICON_NAME = "";
+				CODE_SIGN_ENTITLEMENTS = Share/Share.entitlements;
+				INFOPLIST_FILE = Share/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = app.flitdrop.ios.share;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		E20C84F9EC41676B89ED75DA /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = app.flitdrop.ios.tests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Flitdrop.app/Flitdrop";
+			};
+			name = Release;
+		};
+		E3A883E311656ED9BCCCD1C7 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = app.flitdrop.ios.tests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Flitdrop.app/Flitdrop";
+			};
+			name = Debug;
+		};
+		FAEBBCB1D4E357C887307A57 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGN_ALLOW_ENTITLEMENTS_MODIFICATION = YES;
+				CODE_SIGN_STYLE = Automatic;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				DEVELOPMENT_TEAM = K2235Q8LU4;
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MARKETING_VERSION = 0.8.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		65E55932D9AFFE8FF40FDDE7 /* Build configuration list for PBXNativeTarget "Flitdrop" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				9C1E7B2D82EA539226C434CD /* Debug */,
+				85C3556EAF192C6870F1BF96 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		CC0C665F5E7E386496A3CA3F /* Build configuration list for PBXNativeTarget "FlitdropShare" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				AFBC3F12B9ED85AF411CE344 /* Debug */,
+				CD728FC63AADC1B1219629C1 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		D848544ACF79C4EB9187B761 /* Build configuration list for PBXNativeTarget "FlitdropTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				E3A883E311656ED9BCCCD1C7 /* Debug */,
+				E20C84F9EC41676B89ED75DA /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		E3432A8A10A528FA5A46F9EB /* Build configuration list for PBXProject "Flitdrop" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				826D1DEF346C610EE7B31415 /* Debug */,
+				FAEBBCB1D4E357C887307A57 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = EA6D036FE5C0A57A0A33B362 /* Project object */;
+}
