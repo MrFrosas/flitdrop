@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Partage direct : chaque ordinateur relié apparaît dans la feuille de partage -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <share-target android:targetClass="app.flitdrop.android.ShareActivity">
+        <data android:mimeType="*/*" />
+        <category android:name="app.flitdrop.android.COMPUTER" />
+    </share-target>
+</shortcuts>

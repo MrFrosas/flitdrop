@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- L'ordinateur est joint par son adresse du réseau local, en HTTP : tout ce
+     qui passe est déjà chiffré de bout en bout par l'app (Crypto.kt). -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true" />
+</network-security-config>

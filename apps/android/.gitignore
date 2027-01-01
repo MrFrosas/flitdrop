@@ -1,0 +1,14 @@
+.gradle/
+.kotlin/
+.idea/
+build/
+captures-brutes/
+local.properties
+*.iml
+*.apk
+*.aab
+# jamais de clé ni de mot de passe dans le dépôt (voir README.md)
+*.jks
+*.keystore
+*.p12
+signature.properties
