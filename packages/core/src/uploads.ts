@@ -49,15 +49,28 @@ export function saveMultipartFiles(req: Request, destDir: string, maxFileBytes: 
     // quelques-uns, ce sont les premiers envoyés
     const saved: (SavedFile | null)[] = []
     const pending: Promise<void>[] = []
+    // écritures commencées, fichier en cours compris : tout est retiré si
+    // l'envoi échoue, jamais un fichier tronqué qui passe pour arrivé
+    const open = new Map<string, fs.WriteStream>()
     let errored = false
+    let settled = false
 
     const fail = (err: Error & { code?: number }) => {
-      if (errored) return
+      if (errored || settled) return
       errored = true
       req.unpipe(bb)
-      for (const f of saved) if (f) fs.unlink(f.path, () => {})
+      for (const [p, ws] of open) {
+        // Windows refuse d'effacer un fichier encore ouvert : fermeture d'abord
+        if (ws.closed) fs.unlink(p, () => {})
+        else ws.once('close', () => fs.unlink(p, () => {})).destroy()
+      }
       reject(err)
     }
+    // wifi coupé, téléphone verrouillé, Raccourci annulé : la requête se
+    // ferme avant la fin et busboy attendrait la suite pour toujours
+    req.once('close', () => {
+      if (!req.complete) fail(new Error('envoi interrompu'))
+    })
 
     bb.on('file', (_field, stream, info) => {
       const rawName = typeof info.filename === 'string' ? info.filename : ''
@@ -72,6 +85,7 @@ export function saveMultipartFiles(req: Request, destDir: string, maxFileBytes: 
         const reserved = reserveUniquePath(destDir, name)
         finalPath = reserved.path
         ws = fs.createWriteStream('', { fd: reserved.fd })
+        open.set(finalPath, ws)
       } catch (e) {
         stream.resume()
         return fail(Object.assign(new Error('impossible d’écrire le fichier'), { code: 500 }))
@@ -81,18 +95,13 @@ export function saveMultipartFiles(req: Request, destDir: string, maxFileBytes: 
         size += d.length
       })
       stream.on('limit', () => {
-        ws.destroy()
-        fs.unlink(finalPath, () => {})
         fail(Object.assign(new Error('fichier trop volumineux'), { code: 413 }))
       })
       pending.push(
         new Promise<void>((res, rej) => {
           stream.pipe(ws)
           ws.on('finish', () => {
-            if (errored) {
-              fs.unlink(finalPath, () => {})
-              return res()
-            }
+            if (errored) return res()
             saved[slot] = { name: path.basename(finalPath), path: finalPath, size, mime: info.mimeType }
             res()
           })
@@ -104,7 +113,9 @@ export function saveMultipartFiles(req: Request, destDir: string, maxFileBytes: 
     bb.on('close', () => {
       Promise.all(pending)
         .then(() => {
-          if (!errored) resolve(saved.filter((f): f is SavedFile => f !== null))
+          if (errored) return
+          settled = true
+          resolve(saved.filter((f): f is SavedFile => f !== null))
         })
         .catch((e) => fail(e))
     })

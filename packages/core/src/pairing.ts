@@ -1,5 +1,6 @@
 import fs from 'node:fs'
 import path from 'node:path'
+import { readJsonSafe, writeFileSafe } from './safefile.js'
 import { newKey, randomToken } from './crypto.js'
 
 const TWIN_SILENT_MS = 10 * 60 * 1000
@@ -66,12 +67,8 @@ export class DeviceStore {
 
   constructor(home: string) {
     this.file = path.join(home, 'devices.json')
-    try {
-      const list = JSON.parse(fs.readFileSync(this.file, 'utf8')) as Device[]
-      for (const d of list) if (d && d.id && d.keyB64) this.devices.set(d.id, d)
-    } catch {
-      // pas encore d'appareils
-    }
+    const list = readJsonSafe(this.file)
+    if (Array.isArray(list)) for (const d of list as Device[]) if (d && d.id && d.keyB64) this.devices.set(d.id, d)
     this.migrateClipShare()
   }
 
@@ -92,10 +89,13 @@ export class DeviceStore {
     }
   }
 
-  private save(): void {
+  /** `forget` : un appareil vient d'être retiré exprès, la copie de secours
+   *  (qui contient encore sa clé) part avec lui. */
+  private save(forget = false): void {
     // 0600 : le fichier contient les clés des appareils ; on le garde lisible
     // par le seul propriétaire (sans effet sur Windows, utile sur macOS/Linux).
-    fs.writeFileSync(this.file, JSON.stringify([...this.devices.values()], null, 2), { mode: 0o600 })
+    writeFileSafe(this.file, JSON.stringify([...this.devices.values()], null, 2))
+    if (forget) fs.rmSync(`${this.file}.bak`, { force: true })
   }
 
   create(instanceId?: string): Device {
@@ -320,7 +320,7 @@ export class DeviceStore {
 
   revoke(id: string): boolean {
     const ok = this.devices.delete(id)
-    if (ok) this.save()
+    if (ok) this.save(true)
     return ok
   }
 
@@ -361,7 +361,7 @@ export class DeviceStore {
   clear(): number {
     const n = this.devices.size
     this.devices.clear()
-    this.save()
+    this.save(true)
     return n
   }
 

@@ -1,3 +1,4 @@
+import { readJsonSafe, writeFileSafe } from './safefile.js'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -177,11 +178,11 @@ export function loadConfig(home: string): Config {
   const p = path.join(home, 'config.json')
   let stored: Partial<Config> = {}
   let existed = false
-  try {
-    stored = JSON.parse(fs.readFileSync(p, 'utf8'))
+  // fichier abîmé (PC éteint pendant l'écriture) : la copie de secours
+  const read = readJsonSafe(p)
+  if (read && !Array.isArray(read)) {
+    stored = read as Partial<Config>
     existed = true
-  } catch {
-    // premier lancement
   }
   // migration : un config.json écrit par une version antérieure au suivi
   // d'installation n'a pas d'installId. Ce n'est PAS un nouvel utilisateur.
@@ -286,7 +287,7 @@ function promptsFrom(v: unknown): Config['proPromptsShown'] {
 
 export function saveConfig(home: string, cfg: Config): void {
   // 0600 : contient le jeton admin et l'instanceId.
-  fs.writeFileSync(path.join(home, 'config.json'), JSON.stringify(cfg, null, 2), { mode: 0o600 })
+  writeFileSafe(path.join(home, 'config.json'), JSON.stringify(cfg, null, 2))
 }
 
 function validIso(v: unknown): string | undefined {
