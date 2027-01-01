@@ -28,6 +28,7 @@ const { execFileSync } = require('node:child_process')
 const fs = require('node:fs')
 const path = require('node:path')
 const { flipAndVerifyFuses } = require('./fuses.cjs')
+const { buildFinderMenu, signFinderMenu } = require('../mac-menu/build.cjs')
 
 function linuxLauncher(context) {
   const exe = context.packager.executableName
@@ -59,6 +60,14 @@ exports.default = async function afterPack(context) {
   if (context.electronPlatformName !== 'darwin') return
   const appName = context.packager.appInfo.productFilename
   const appPath = path.join(context.appOutDir, `${appName}.app`)
+  // clic droit du Finder : sans les outils de Xcode, l'app s'en passe
+  let finder = null
+  try {
+    finder = buildFinderMenu(appPath, context.arch === 1 ? 'x64' : 'arm64', context.packager.appInfo.version)
+  } catch (e) {
+    fs.rmSync(path.join(appPath, 'Contents', 'PlugIns'), { recursive: true, force: true })
+    console.warn(`  • extension du Finder non construite : ${e.message}`)
+  }
   // Les fusibles ont changé « Electron Framework » : sans nouvelle signature,
   // macOS refuse de lancer l'app sur Apple Silicon. Un échec arrête donc le
   // build au lieu de produire une app morte.
@@ -66,6 +75,12 @@ exports.default = async function afterPack(context) {
     execFileSync('codesign', ['--force', '--deep', '--sign', '-', '--timestamp=none', appPath], {
       stdio: 'inherit',
     })
+    // l'extension reçoit son bac à sable, puis l'app est scellée de nouveau
+    // (sans --deep, qui effacerait les droits de l'extension)
+    if (finder) {
+      signFinderMenu(finder)
+      execFileSync('codesign', ['--force', '--sign', '-', '--timestamp=none', appPath], { stdio: 'inherit' })
+    }
     execFileSync('codesign', ['--verify', '--deep', '--strict', appPath], { stdio: 'inherit' })
   } catch (e) {
     throw new Error(`signature ad-hoc de ${appName}.app échouée : ${e.message}`)

@@ -43,10 +43,8 @@ const nobleEngine: Engine = {
 }
 
 const SIGMA = new Uint32Array([0x61707865, 0x3320646e, 0x79622d32, 0x6b206574])
-const u32 = (b: Uint8Array) => {
-  const c = b.slice()
-  return new Uint32Array(c.buffer, c.byteOffset, c.byteLength >> 2)
-}
+// vraie copie, donc alignée : le slice() d'un Buffer partage sa mémoire
+const u32 = (b: Uint8Array) => new Uint32Array(new Uint8Array(b).buffer)
 function nativeParams(key: Uint8Array, nonce: Uint8Array): { subkey: Buffer; iv: Buffer } {
   const out = new Uint32Array(8)
   hchacha(SIGMA, u32(key), u32(nonce.subarray(0, 16)), out)
@@ -140,6 +138,15 @@ function agreesWithNoble(e: Engine): boolean {
 }
 
 let engine: Engine | null = null
+let forcedByTest: AeadEngine | null = null
+
+/** Moteur imposé (tests, FLITDROP_AEAD), ou 'auto' : suivi par les fils de
+ *  chiffrement (sealpool.ts), qui savent en plus se servir de 'webcrypto'. */
+export function aeadChoice(): string {
+  const forced = forcedByTest ?? process.env.FLITDROP_AEAD ?? ''
+  return /^(?:noble|wasm|native|webcrypto)$/.test(forced) ? forced : 'auto'
+}
+
 function current(): Engine {
   if (engine) return engine
   const forced = process.env.FLITDROP_AEAD
@@ -165,6 +172,7 @@ export function aeadEngine(): AeadEngine {
 /** Tests seulement : force un moteur (null = nouveau choix automatique). */
 export function _setAeadEngine(name: AeadEngine | null): AeadEngine {
   engine = null
+  forcedByTest = name
   if (name === 'noble') engine = nobleEngine
   else if (name === 'native') engine = makeNativeEngine()
   else if (name === 'wasm') engine = makeWasmEngine()

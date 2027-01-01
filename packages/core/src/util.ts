@@ -4,7 +4,9 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { timingSafeEqual, createHash } from 'node:crypto'
 
-const WINDOWS_RESERVED = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\..*)?$/i
+// noms de périphériques, que Windows refuse même suivis d'une extension ou
+// d'espaces (« con .txt »), chiffres en exposant compris
+const WINDOWS_RESERVED = /^(con|prn|aux|nul|conin\$|conout\$|com[1-9¹²³]|lpt[1-9¹²³]) *(\..*)?$/i
 
 /** Nettoie un nom de fichier fourni par un client : pas de chemin, pas de
  *  caractères interdits Windows, pas de noms réservés, longueur bornée. */
@@ -92,21 +94,23 @@ export interface NetIface {
   family: string | number
   internal: boolean
   mac?: string
+  netmask?: string
 }
 
 // Cartes que le téléphone ne peut pas joindre : machines virtuelles, conteneurs,
 // réseaux privés virtuels (VPN, Tailscale, ZeroTier, Hamachi, Radmin). Noms
 // Unix (macOS, Linux) et noms Windows.
 const VIRTUAL_NAME =
-  /^(?:vmnet|vboxnet|docker|br-|veth|virbr|lxcbr|lxdbr|cni|flannel|cali|podman|kube|tun|tap|utun|ppp|ipsec|wg|tailscale|zt|ham|llw|awdl|anpi|gif|stf|feth|bridge0$)|virtualbox|vmware|hyper-v|default switch|\bwsl\b|hamachi|zerotier|tailscale|radmin|wireguard|openvpn|nordlynx|tap-windows|vpn|npcap|loopback/i
+  /^(?:vmnet|vnic|vboxnet|docker|br-|veth|virbr|lxcbr|lxdbr|cni|flannel|cali|podman|kube|tun|tap|utun|ppp|ipsec|wg|tailscale|zt|ham|llw|awdl|anpi|gif|stf|feth|bridge0$)|virtualbox|vmware|hyper-v|default switch|\bwsl\b|hamachi|zerotier|tailscale|radmin|wireguard|openvpn|nordlynx|tap-windows|vpn|npcap|loopback|anyconnect|cisco secure|globalprotect|pangp|fortinet|fortissl|juniper|pulse secure|zscaler|netskope|cloudflare|\bwarp\b|proton|mullvad|expressvpn|surfshark|wintun/i
 // commutateur Hyper-V : « vEthernet (Default Switch) » ou (WSL) sont virtuels
 // (attrapés ci-dessus) ; un autre vEthernet peut porter la vraie carte (commutateur
 // externe) : ni exclu, ni préféré
 const HYPERV_NAME = /^vethernet\b/i
 // fabricants de cartes virtuelles (début de l'adresse MAC) : VirtualBox,
-// VMware, Parallels, Docker, carte TAP d'OpenVPN ; et adresse MAC nulle des
+// VMware, Parallels, Docker, carte TAP d'OpenVPN, VPN d'entreprise Cisco,
+// Palo Alto et Fortinet ; et adresse MAC nulle des
 // tunnels (WireGuard, utun, tun), qu'aucune vraie carte ne porte
-const VIRTUAL_MAC = /^(?:0a:00:27|08:00:27|00:50:56|00:0c:29|00:05:69|00:1c:14|00:1c:42|02:42:|00:ff:|00:00:00:00:00:00$)/i
+const VIRTUAL_MAC = /^(?:0a:00:27|08:00:27|00:50:56|00:0c:29|00:05:69|00:1c:14|00:1c:42|02:42:|00:ff:|00:05:9a:3c:|02:50:41:|00:09:0f:aa:|00:00:00:00:00:00$)/i
 const HYPERV_MAC = /^00:15:5d/i
 // vraies cartes wifi ou filaires, par système
 const PHYSICAL_NAME: Record<string, RegExp> = {
@@ -151,8 +155,10 @@ function legacyScore(ifname: string, ip: string): number {
  *  carte : bridge100 existe aussi quand le Mac partage son wifi vers un
  *  appareil filaire, et un téléphone sur ce wifi ne le joint pas ; l'ancien
  *  classement départage, comme avant. */
-function rankOf(ifname: string, ip: string, mac: string, platform: string): number {
-  if (unreachable(ip)) return 0
+function rankOf(ifname: string, ip: string, mac: string, platform: string, netmask = ''): number {
+  // masque d'une seule adresse : un tunnel point à point, quel que soit son
+  // nom (VPN dont la carte s'appelle « Ethernet 4 » ou « MonEntreprise »)
+  if (unreachable(ip) || netmask === '255.255.255.255') return 0
   if (VIRTUAL_NAME.test(ifname) || VIRTUAL_MAC.test(mac)) return 0
   if (isHotspot(ifname, ip, platform)) return platform === 'darwin' ? 2 : 3
   if (HYPERV_NAME.test(ifname) || HYPERV_MAC.test(mac)) return 1
@@ -173,7 +179,7 @@ export function rankIPv4s(ifaces: Record<string, NetIface[] | undefined>, platfo
   for (const [ifname, addrs] of Object.entries(ifaces)) {
     for (const a of addrs ?? []) {
       if ((a.family !== 'IPv4' && a.family !== 4) || a.internal) continue
-      all.push({ ip: a.address, rank: rankOf(ifname, a.address, a.mac ?? '', platform), score: legacyScore(ifname, a.address), order: all.length })
+      all.push({ ip: a.address, rank: rankOf(ifname, a.address, a.mac ?? '', platform, a.netmask), score: legacyScore(ifname, a.address), order: all.length })
     }
   }
   const legacy = [...all].sort((x, y) => y.score - x.score || x.order - y.order)
@@ -181,6 +187,14 @@ export function rankIPv4s(ifaces: Record<string, NetIface[] | undefined>, platfo
   const good = all.filter((x) => x.rank > 0).sort((x, y) => y.rank - x.rank || y.score - x.score || x.order - y.order)
   const rest = legacy.filter((x) => x.rank === 0 && !linkLocal(x.ip))
   return [...good, ...rest].map((x) => x.ip)
+}
+
+/** IPv4 des vraies cartes de ce PC, sans tunnel ni carte virtuelle : c'est par
+ *  elles que passent les annonces du réseau local. */
+export function cardIPv4s(ifaces = os.networkInterfaces() as Record<string, NetIface[] | undefined>, platform: string = process.platform): string[] {
+  return rankIPv4s(ifaces, platform).filter((ip) =>
+    Object.entries(ifaces).some(([name, addrs]) => addrs?.some((a) => a.address === ip && rankOf(name, ip, a.mac ?? '', platform, a.netmask) > 0))
+  )
 }
 
 /** IPv4 locales de ce PC, la meilleure d'abord (voir rankIPv4s). */

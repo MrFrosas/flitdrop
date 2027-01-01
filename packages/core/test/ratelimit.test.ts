@@ -212,7 +212,7 @@ describe('identifiant du téléphone réutilisé depuis une autre adresse', () =
       expect(status).toBe(200)
       // l'identifiant a été vu passer en clair sur le wifi
       let refused = 0
-      for (let i = 0; i < 6010; i++) {
+      for (let i = 0; i < 30_010; i++) {
         const s = await postFromOther(
           '/api/phone/transfer/nexistepas/chunk/0',
           { 'content-type': 'application/octet-stream', 'x-wd-device': phone.id },

@@ -1,7 +1,7 @@
-import { burst, endFlow, play, puff, setSounds, startFlow, type Flow } from './stage.js'
-import { t as tr, tp, rtf, fmtBytes, resolveLang, langFrom, type Lang } from '../i18n.js'
+import { burst, calm, endFlow, play, puff, setMotion, setSounds, startFlow, type Flow } from './stage.js'
+import { t as tr, sayMac, tp, rtf, fmtBytes, resolveLang, langFrom, type Lang } from '../i18n.js'
 import { applyI18n } from '../i18n-dom.js'
-import { pairCodeState, fmtCountdown, firewallCheckDue, addVisibleMs, firewallStepKeys } from './onboarding.js'
+import { pairCodeState, firewallCheckDue, addVisibleMs, firewallStepKeys } from './onboarding.js'
 import { FIREWALL_CHECK_AFTER_MS } from '../constants.js'
 import { SpeedMeter, progressText } from './speed.js'
 
@@ -75,6 +75,9 @@ interface State {
     /** clic droit de l'Explorateur et du Finder ; absent hors app de bureau */
     shellMenu?: boolean
     sounds: boolean
+    clickSounds: boolean
+    notifications: boolean
+    motion: 'auto' | 'full' | 'reduced'
     basicStats: boolean
     telemetryConsent: boolean
     telemetryAsked: boolean
@@ -154,8 +157,6 @@ let currentDeviceId: string | null = null
 let pairIds = new Set<string>()
 let pairExpiresAt = 0
 let pairPaired = false
-let pairGuide = false
-let pairRenewedAt = 0
 let pairRenewing = false
 let pairTimer: ReturnType<typeof setTimeout> | undefined
 // pare-feu : temps de QR visible depuis l'ouverture, dernier battement du
@@ -232,73 +233,123 @@ const VIEW_KEYS: Record<string, string> = {
   settings: 'nav.settings',
 }
 let currentView = 'home'
-const HERO: Record<string, string> = { activity: 'clock', clip: 'clipboard', settings: 'gear' }
-function viewTitle() {
-  const home = currentView === 'home' && state !== null && state.devices.some((d) => d.status === 'active')
-  $('viewTitle').textContent = home ? t('home.title') : t(VIEW_KEYS[currentView] ?? 'nav.home')
-}
 
-/** Change de section tout de suite. Le clic dans la barre latérale passe par
- *  `glideTo`, qui habille ce changement. */
+/** Change de section tout de suite. Le clic sur un onglet passe par `glideTo`,
+ *  qui habille ce changement. */
 function switchView(view: string) {
   currentView = view
-  document.querySelectorAll<HTMLButtonElement>('.nav-btn').forEach((b) => b.classList.toggle('active', b.dataset.view === view))
+  document.querySelectorAll<HTMLButtonElement>('.nav-btn').forEach((b) => {
+    b.classList.toggle('active', b.dataset.view === view)
+    b.setAttribute('aria-current', b.dataset.view === view ? 'page' : 'false')
+  })
   for (const v of Object.keys(VIEW_KEYS)) $(`view-${v}`).classList.toggle('hidden', v !== view)
   if (view === 'activity') uiEvent('history_opened')
   document.body.dataset.view = view
-  movePill(Object.keys(VIEW_KEYS).indexOf(view))
-  viewTitle()
-  const art = HERO[view]
-  const hero = $('hero') as unknown as HTMLImageElement
-  if (art) hero.src = `/assets/art/${art}.webp`
-  hero.classList.toggle('hidden', !art)
+  placePill(true)
+  // la page Appareils parle d'elle-même : pas de titre
+  $('viewHead').classList.toggle('hidden', view === 'home')
+  $('viewTitle').textContent = t(VIEW_KEYS[view] ?? 'nav.home')
   $('viewSub').classList.toggle('hidden', view !== 'settings')
-  $('btnPair').classList.toggle('hidden', view !== 'home')
   document.querySelector('.main')?.scrollTo({ top: 0 })
+  if (view === 'home') followThread()
 }
 
-/** La pastille de la barre latérale s'étire vers sa cible, puis se resserre :
- *  le bord de tête part avant le bord de queue. */
-const NAV_STEP = 52
-let pillAt = 0
-function movePill(to: number) {
-  const pill = document.querySelector<HTMLElement>('.nav-glow')
-  if (!pill || to < 0 || to === pillAt) return
-  const from = pillAt
-  pillAt = to
-  const y = to * NAV_STEP
+/** La pastille glisse sous l'onglet choisi : elle s'étire vers lui, puis se
+ *  resserre (le bord de tête part avant le bord de queue). */
+let pillX = -1
+let pillW = 0
+function placePill(move: boolean) {
+  const pill = document.querySelector<HTMLElement>('.pill')
+  const on = document.querySelector<HTMLElement>('.nav-btn.active')
+  if (!pill || !on) return
+  const x = on.offsetLeft
+  const w = on.offsetWidth
+  if (x === pillX && w === pillW) return
   const now = pill.getBoundingClientRect()
-  const top = now.height > 0 ? now.top - (pill.parentElement?.getBoundingClientRect().top ?? 0) : from * NAV_STEP
+  const from = pillX < 0 ? x : now.left - (pill.parentElement?.getBoundingClientRect().left ?? 0)
+  const fromW = now.width
+  const first = pillX < 0
+  pillX = x
+  pillW = w
   for (const a of pill.getAnimations()) a.cancel()
-  pill.style.transform = `translateY(${y}px)`
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches || !now.height) return
-  const reach = Math.min(Math.abs(y - top), 30) + 48
-  const mid = top + (y - top) * 0.6 + (48 - reach) / 2
+  pill.style.transform = `translateX(${x}px)`
+  pill.style.width = `${w}px`
+  if (!move || first || calm() || !fromW) return
+  const left = Math.min(from, x)
+  const right = Math.max(from + fromW, x + w)
+  const full = right - left
+  const reach = Math.min(full, Math.max(fromW, w) + 46)
+  const mid = x > from ? Math.min(x + w - reach, from + (x - from) * 0.7) : Math.max(x, from + (x - from) * 0.9)
   pill.animate(
     [
-      { transform: `translateY(${top}px)`, height: `${now.height}px`, easing: 'cubic-bezier(0.4, 0, 0.7, 0.6)' },
-      { transform: `translateY(${mid}px)`, height: `${reach}px`, offset: 0.34, easing: 'cubic-bezier(0.2, 0.9, 0.25, 1)' },
-      { transform: `translateY(${y}px)`, height: '48px' },
+      { transform: `translateX(${from}px)`, width: `${fromW}px`, easing: 'cubic-bezier(0.4, 0, 0.7, 0.6)' },
+      { transform: `translateX(${mid}px)`, width: `${reach}px`, offset: 0.36, easing: 'cubic-bezier(0.2, 0.9, 0.25, 1)' },
+      { transform: `translateX(${x}px)`, width: `${w}px` },
     ],
-    { duration: 460 },
+    { duration: 440 },
   )
 }
 
-/** Passage d'une section à l'autre : l'ancienne se floute et s'efface, le décor
- *  fond vers sa nouvelle couleur, la nouvelle arrive du côté où l'on va et
- *  devient nette. Le système dessine une image de l'ancienne page : aucune
- *  liste n'est recalculée pendant le mouvement. */
+/** Passage d'une section à l'autre : l'ancienne s'efface, la pièce fond vers
+ *  sa nouvelle teinte, la nouvelle arrive du côté où l'on va. Le système
+ *  dessine une image de l'ancienne page : aucune liste n'est recalculée
+ *  pendant le mouvement. */
 function glideTo(view: string) {
   if (view === currentView) return
   const order = Object.keys(VIEW_KEYS)
   const root = document.documentElement
   root.style.setProperty('--dir', order.indexOf(view) > order.indexOf(currentView) ? '1' : '-1')
   const doc = document as Document & { startViewTransition?: (cb: () => void) => { finished: Promise<void>; ready: Promise<void> } }
-  if (!doc.startViewTransition || document.hidden || matchMedia('(prefers-reduced-motion: reduce)').matches) return switchView(view)
+  if (!doc.startViewTransition || document.hidden || calm()) return switchView(view)
   root.classList.add('moved')
   const vt = doc.startViewTransition(() => switchView(view))
   vt.ready.catch(() => {})
   vt.finished.catch(() => {})
+}
+
+// ---------- le fil ----------
+
+// Un trait de lumière va de la zone d'envoi à l'appareil choisi. Il se balance
+// vers le nouveau quand on change, puis s'arrête : rien ne tourne au repos.
+const thread = { x: 0, y: 0, vx: 0, set: false, until: 0, raf: 0, last: 0 }
+function threadEnd(): { x: number; y: number; cx: number; cy: number } | null {
+  const tile = document.querySelector<HTMLElement>('.tile.on')
+  const comp = $('composer')
+  const box = $('tiles')
+  if (!tile || !comp.offsetWidth) return null
+  return { x: box.offsetLeft + tile.offsetLeft + tile.offsetWidth / 2, y: box.offsetTop + tile.offsetTop + tile.offsetHeight + 2, cx: comp.offsetLeft + comp.offsetWidth / 2, cy: comp.offsetTop }
+}
+function drawThread(e: { cx: number; cy: number }) {
+  const gap = e.cy - thread.y
+  const d = `M${e.cx.toFixed(1)} ${e.cy.toFixed(1)}C${e.cx.toFixed(1)} ${(e.cy - gap * 0.85).toFixed(1)} ${(thread.x - thread.vx * 0.05).toFixed(1)} ${(thread.y + gap * 0.85).toFixed(1)} ${thread.x.toFixed(1)} ${thread.y.toFixed(1)}`
+  for (const p of document.querySelectorAll('#thread path')) p.setAttribute('d', d)
+}
+function followThread() {
+  const e = threadEnd()
+  if (!e) return void (thread.set = false)
+  if (!thread.set || calm() || document.hidden) {
+    Object.assign(thread, { x: e.x, y: e.y, vx: 0, set: true })
+    return drawThread(e)
+  }
+  // déjà au bon endroit : rien à dessiner
+  if (!thread.raf && Math.abs(e.x - thread.x) < 0.5 && Math.abs(e.y - thread.y) < 0.5) return drawThread(e)
+  thread.until = performance.now() + 900
+  if (thread.raf) return
+  thread.last = performance.now()
+  const step = (now: number) => {
+    thread.raf = 0
+    const to = threadEnd()
+    if (!to) return
+    const dt = Math.min(0.032, (now - thread.last) / 1000)
+    thread.last = now
+    thread.vx += ((to.x - thread.x) * 260 - thread.vx * 20) * dt
+    thread.x += thread.vx * dt
+    thread.y += (to.y - thread.y) * Math.min(1, dt * 14)
+    if (now > thread.until) Object.assign(thread, { x: to.x, y: to.y, vx: 0 })
+    else thread.raf = requestAnimationFrame(step)
+    drawThread(to)
+  }
+  thread.raf = requestAnimationFrame(step)
 }
 
 const svg = (d: string) =>
@@ -306,6 +357,7 @@ const svg = (d: string) =>
 const ICON = {
   up: svg('<path d="M12 19V6M6.5 11.5 12 6l5.5 5.5"/>'),
   plus: svg('<path d="M12 5v14M5 12h14"/>'),
+  eye: svg('<path d="M3 12c2.400-4.300 5.400-6.500 9-6.500s6.600 2.200 9 6.500c-2.400 4.300-5.400 6.500-9 6.500S5.400 16.300 3 12z"/><circle cx="12" cy="12" r="2.800"/>'),
   more: svg('<path d="M5.5 12h.01M12 12h.01M18.5 12h.01" stroke-width="2.6"/>'),
   close: svg('<path d="m7 7 10 10M17 7 7 17"/>'),
   copy: svg('<rect x="8.5" y="8.5" width="11" height="11" rx="2.5"/><path d="M15.5 8.5V7A2.5 2.5 0 0 0 13 4.500H7A2.500 2.500 0 0 0 4.500 7v6A2.500 2.500 0 0 0 7 15.500h1.500"/>'),
@@ -340,7 +392,12 @@ const rectOf = (el: Element | null | undefined): DOMRect | undefined => {
   return b && b.width > 0 ? b : undefined
 }
 const objRect = (id: string) => rectOf(tileOf(id)?.querySelector('.obj'))
-const hereRect = () => rectOf($('btnQueueText'))
+/** d'où part (et où arrive) ce qui passe par cet ordinateur : le pied du fil */
+const hereRect = () => {
+  const b = rectOf($('composer'))
+  return b && new DOMRect(b.left + b.width / 2 - 24, b.top - 8, 48, 24)
+}
+const passing = () => $('homeMain').classList.toggle('passing', tileBusy.size > 0)
 function showBusy(id: string) {
   const el = tileOf(id)
   const b = tileBusy.get(id)
@@ -357,6 +414,7 @@ function setBusy(id: string | undefined, bytes: number, size: number, dir: 'in' 
   tileBusy.set(id, { pct: Math.min(100, (bytes / size) * 100), until: setTimeout(() => endBusy(id, false), 15_000) })
   startFlow(id, dir === 'out' ? { from: hereRect, to: () => objRect(id) } : { from: () => objRect(id), to: hereRect })
   showBusy(id)
+  passing()
 }
 function bounce(id: string) {
   const el = tileOf(id)
@@ -373,6 +431,7 @@ function endBusy(id: string | undefined, ok: boolean, arrived: 'there' | 'here' 
   tileBusy.delete(id)
   endFlow(id)
   showBusy(id)
+  passing()
   if (!ok) return
   if (arrived === 'there') {
     burst(objRect(id))
@@ -434,6 +493,7 @@ function renderDevices() {
         if (sendChoice !== id) void play('tick')
         sendChoice = id
         renderDevices()
+        followThread()
       }
       el.append(pick)
       if (more) {
@@ -450,7 +510,16 @@ function renderDevices() {
     }
     active.forEach((d, i) => add(d.id, lookOf(d), d.name, deviceArt(lookOf(d), d.platform === 'ipad'), i, true))
     if (active.length > 1) add('all', 'all', t('home.allShort'), deviceArt('all'), active.length, false)
-    box.style.setProperty('--n', String(box.children.length))
+    // ajouter : la dernière place de la rangée, le seul bouton d'ajout
+    const plus = document.createElement('div')
+    plus.className = 'tile add'
+    plus.style.setProperty('--i', String(box.children.length))
+    plus.innerHTML = `<button type="button" class="pick"><span class="obj">${ICON.plus}</span><b></b><span class="st"></span></button>`
+    plus.querySelector('b')!.textContent = t('home.add')
+    const pb = plus.querySelector('button')!
+    pb.setAttribute('aria-label', t('header.add'))
+    pb.onclick = () => void openPairModal()
+    box.append(plus)
   }
   for (const el of box.querySelectorAll<HTMLElement>('.tile[data-id]')) {
     const id = el.dataset.id!
@@ -460,6 +529,9 @@ function renderDevices() {
     el.classList.toggle('online', !!d && isOnline(d))
     if (d) showBusy(id)
   }
+  // rien encore reçu de ce téléphone : la ligne d'aide dit le premier geste
+  $('homeHint').textContent = t(state.config.firstTransferDone === false && activePhones().length > 0 ? 'guide.title' : 'home.hint')
+  followThread()
 }
 
 /** Famille d'un fichier d'après son extension : vignette et filtres. */
@@ -576,7 +648,7 @@ function histStatus(e: HistEntry): { text: string; bad: boolean } | null {
   if (e.status !== 'error') return null
   const key = 'err.' + (e.error ?? '')
   const known = t(key)
-  return { text: known !== key ? known : e.error || t('err.internal'), bad: true }
+  return { text: known !== key ? known : e.error || t('err.internal'), bad: e.error !== 'paused' }
 }
 
 function renderHistory() {
@@ -584,7 +656,8 @@ function renderHistory() {
   const all = state.history
   $('histEmpty').classList.toggle('hidden', all.length > 0)
   const filters = $('histFilters')
-  filters.classList.toggle('hidden', all.length === 0)
+  filters.parentElement!.classList.toggle('hidden', all.length === 0)
+  $('histTip').classList.toggle('hidden', !all.some((e) => e.dir === 'in' && e.kind === 'file' && e.status === 'ok'))
   filters.innerHTML = ''
   for (const f of ['all', 'media', 'files', 'texts'] as const) {
     const b = document.createElement('button')
@@ -622,6 +695,7 @@ function renderHistory() {
 
 function historyRow(e: HistEntry): HTMLLIElement {
   const li = document.createElement('li')
+  li.dataset.id = e.id
   const fname = e.name ?? ''
   const preview = e.preview ?? ''
   const link = e.kind !== 'file' && isLink(preview)
@@ -654,14 +728,128 @@ function historyRow(e: HistEntry): HTMLLIElement {
   }
   if (e.dir === 'in' && e.kind === 'file' && e.status === 'ok') {
     // fichier reçu : la ligne l'ouvre, le bouton dossier le montre
-    li.append(receivedOpener(e.id, fname, receivedThumb(e.id, fname, badge), main), revealButton(e.id, fname))
+    li.dataset.look = '1'
+    li.onpointerenter = () => markRow(li)
+    li.append(receivedOpener(e.id, fname, receivedThumb(e.id, fname, badge), main), iconButton(ICON.eye, t('look.title'), () => void openLook(e.id)), revealButton(e.id, fname))
     return li
+  }
+  const video = link ? youtubeId(preview) : undefined
+  if (video) {
+    badge = youtubeThumb(video)
+    void youtubeTitle(video).then((title) => {
+      if (title) name.textContent = title
+    })
   }
   li.append(badge, main)
   if (link) li.append(iconButton(ICON.open, t('clip.open'), () => void postJSON('/open-url', { url: preview.trim() }).catch((err) => toast((err as Error).message))))
   // aperçu de 160 caractères : proposé à la copie seulement s'il est entier
   if (e.kind !== 'file' && preview && preview.length < 160) li.append(iconButton(ICON.copy, t('clip.copy'), () => void copy(preview)))
   return li
+}
+
+// ---------- vidéos YouTube : vignette et titre ----------
+
+const youtubeId = (text: string): string | undefined =>
+  /^https?:\/\/(?:www\.|m\.|music\.)?(?:youtube\.com\/(?:watch\?[^ ]*v=|shorts\/|live\/)|youtu\.be\/)([\w-]{11})/i.exec(text.trim())?.[1]
+function youtubeThumb(id: string): HTMLImageElement {
+  const img = document.createElement('img')
+  img.className = 'hthumb wide'
+  img.alt = ''
+  img.loading = 'lazy'
+  img.src = `https://i.ytimg.com/vi/${id}/mqdefault.jpg`
+  img.onerror = () => img.replaceWith(typeBadge('link'))
+  return img
+}
+const titles = new Map<string, Promise<string>>()
+function youtubeTitle(id: string): Promise<string> {
+  let p = titles.get(id)
+  if (!p) {
+    p = api<{ title?: string }>(`/youtube/${id}`).then((r) => r.title ?? '').catch(() => '')
+    titles.set(id, p)
+  }
+  return p
+}
+
+// ---------- aperçu (barre d'espace) ----------
+
+// ligne visée : celle sous la souris, ou celle choisie aux flèches
+let lookId: string | null = null
+const lookRows = () => [...document.querySelectorAll<HTMLElement>('#historyList li[data-look]')]
+function markRow(li: HTMLElement | undefined, scroll = false) {
+  if (!li) return
+  lookId = li.dataset.id ?? null
+  for (const r of document.querySelectorAll('#historyList li.at')) r.classList.remove('at')
+  if (!scroll) return
+  li.classList.add('at')
+  li.scrollIntoView({ block: 'nearest' })
+}
+const lookOpen = () => !$('look').classList.contains('hidden')
+function closeLook() {
+  $('look').classList.add('hidden')
+  // vidéo et son s'arrêtent, le fichier est rendu au système
+  $('lookStage').innerHTML = ''
+}
+let lookTurn = 0
+async function openLook(id: string) {
+  lookId = id
+  const turn = ++lookTurn
+  let r: { view: string; name?: string; size?: number }
+  try {
+    r = (await postJSON('/preview', { id })) as unknown as typeof r
+  } catch {
+    return toast(t('toast.fileGone'))
+  }
+  // Mac : le Coup d'œil du système vient de s'ouvrir
+  if (r.view === 'system' || turn !== lookTurn) return
+  const name = r.name ?? ''
+  const src = `/api/admin/received/${encodeURIComponent(id)}`
+  const stage = $('lookStage')
+  stage.innerHTML = ''
+  const el = <K extends keyof HTMLElementTagNameMap>(tag: K, set: Partial<HTMLElementTagNameMap[K]>) => Object.assign(document.createElement(tag), set)
+  const none = () => {
+    const box = el('div', { className: 'look-none' })
+    box.append(fileBadge(name), el('b', { textContent: name }), el('small', { textContent: t('look.none') }))
+    stage.replaceChildren(box)
+  }
+  if (r.view === 'image') stage.append(el('img', { src, alt: name, onerror: none }))
+  else if (r.view === 'thumb') stage.append(el('img', { src: `/api/admin/thumb/${encodeURIComponent(id)}?big=1`, alt: name, onerror: none }))
+  else if (r.view === 'video') stage.append(el('video', { src, controls: true, autoplay: true, onerror: none }))
+  else if (r.view === 'audio') stage.append(el('audio', { src, controls: true, autoplay: true, onerror: none }))
+  else if (r.view === 'pdf') stage.append(el('iframe', { src: `${src}#toolbar=0&navpanes=0`, title: name }))
+  else if (r.view === 'text') {
+    const text = await fetch(src).then((x) => (x.ok ? x.text() : Promise.reject(new Error()))).catch(() => null)
+    if (turn !== lookTurn) return
+    if (text === null) none()
+    else stage.append(el('pre', { textContent: text }))
+  } else none()
+  $('lookName').textContent = name
+  $('lookSub').textContent = fmtSize(r.size ?? 0)
+  $('lookOpen').onclick = () => openReceived(id, name, false)
+  $('lookReveal').onclick = () => openReceived(id, name, true)
+  $('look').classList.remove('hidden')
+}
+/** Espace, flèches et Échap dans l'historique, comme dans le Finder. */
+function lookKeys(e: KeyboardEvent): boolean {
+  if (e.metaKey || e.ctrlKey || e.altKey) return false
+  if (lookOpen() && (e.key === 'Escape' || e.key === ' ')) {
+    if (e.key === ' ' && (e.target as HTMLElement).closest?.('video, audio')) return false
+    closeLook()
+    return true
+  }
+  if (currentView !== 'activity' || document.querySelector('.modal:not(.hidden), .welcome:not(.hidden)')) return false
+  if (/^(input|textarea|select)$/i.test((e.target as HTMLElement).tagName ?? '')) return false
+  const rows = lookRows()
+  const at = rows.findIndex((x) => x.dataset.id === lookId)
+  if (e.key === ' ') {
+    if (at < 0) return false
+    void openLook(lookId!)
+    return true
+  }
+  if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return false
+  const to = rows[Math.max(0, Math.min(rows.length - 1, at + (e.key === 'ArrowDown' ? 1 : -1)))]
+  markRow(to, true)
+  if (lookOpen() && to?.dataset.id) void openLook(to.dataset.id)
+  return true
 }
 
 function iconButton(icon: string, label: string, onclick: () => void): HTMLButtonElement {
@@ -760,12 +948,29 @@ function applyTheme(theme: 'system' | 'light' | 'dark') {
   else document.documentElement.setAttribute('data-theme', theme)
 }
 
+/** Un champ où l'on est en train d'écrire n'est jamais réécrit. */
+const fill = (id: string, v: string) => {
+  const el = $(id) as unknown as HTMLInputElement
+  if (document.activeElement !== el) el.value = v
+}
+
+/** Animations : au choix, sinon réduites si le système le demande ou si
+ *  l'ordinateur est peu puissant. */
+function applyMotion(choice: State['config']['motion'] | undefined) {
+  const nav = navigator as Navigator & { deviceMemory?: number }
+  const weak = (nav.hardwareConcurrency || 8) <= 2 || (nav.deviceMemory ?? 8) <= 2
+  const reduced = choice === 'reduced' || (choice !== 'full' && (weak || matchMedia('(prefers-reduced-motion: reduce)').matches))
+  setMotion(!reduced)
+  if (reduced) document.documentElement.dataset.motion = 'reduced'
+  else delete document.documentElement.dataset.motion
+}
+
 function renderSettings() {
   if (!state) return
   ;($('setTheme') as unknown as HTMLSelectElement).value = state.config.theme
   ;($('setLang') as unknown as HTMLSelectElement).value = state.config.lang
-  ;($('setName') as unknown as HTMLInputElement).value = state.config.deviceName
-  ;($('setDir') as unknown as HTMLInputElement).value = state.config.downloadDir
+  fill('setName', state.config.deviceName)
+  fill('setDir', state.config.downloadDir)
   ;($('setMax') as unknown as HTMLSelectElement).value = String(state.config.maxFileMB)
   ;($('setApproval') as unknown as HTMLInputElement).checked = state.config.requireApproval
   // Flitdrop Pro : synchro automatique du presse-papiers réservée à Pro en
@@ -790,12 +995,18 @@ function renderSettings() {
     row.classList.toggle('locked', rowLocked)
     row.querySelector('[data-pro-badge]')?.classList.toggle('hidden', free || (plan !== 'free' && plan !== 'trial'))
     row.title = rowLocked ? t('pro.only') : ''
+    // réglage réservé à Pro : la ligne mène à la fiche, pas dans le vide
+    row.onclick = rowLocked ? () => openPro() : null
   }
   ;($('setShortcuts') as unknown as HTMLInputElement).checked = state.config.shortcutsEnabled
   ;($('setAutoUpdate') as unknown as HTMLInputElement).checked = state.config.autoUpdate
   $('setShellMenuRow').classList.toggle('hidden', typeof state.config.shellMenu !== 'boolean' || hostOs === 'linux')
   ;($('setSounds') as unknown as HTMLInputElement).checked = state.config.sounds
-  setSounds(state.config.sounds)
+  ;($('setClicks') as unknown as HTMLInputElement).checked = state.config.clickSounds
+  ;($('setNotifs') as unknown as HTMLInputElement).checked = state.config.notifications !== false
+  ;($('setMotion') as unknown as HTMLSelectElement).value = state.config.motion ?? 'auto'
+  setSounds(state.config.sounds, state.config.clickSounds)
+  applyMotion(state.config.motion)
   ;($('setShellMenu') as unknown as HTMLInputElement).checked = state.config.shellMenu !== false
   $('setShellMenuHint').textContent = t(hostOs === 'mac' ? 'set.shellMenuMac' : 'set.shellMenuWin')
   ;($('setClipHistory') as unknown as HTMLInputElement).checked = state.config.clipHistoryEnabled
@@ -833,8 +1044,8 @@ function classifyClip(text: string): ClipKind {
 }
 function classifyShort(text: string): ClipKind {
   const t = text.trim()
-  const yt = t.match(/^https?:\/\/(?:www\.|m\.)?(?:youtube\.com\/watch\?[^ ]*v=|youtu\.be\/)([\w-]{11})/i)
-  if (yt) return { kind: 'youtube', label: tr(lang, 'clip.kind.youtube'), domain: 'youtube.com', thumb: `https://i.ytimg.com/vi/${yt[1]}/mqdefault.jpg` }
+  const yt = youtubeId(t)
+  if (yt) return { kind: 'youtube', label: tr(lang, 'clip.kind.youtube'), domain: 'youtube.com', thumb: `https://i.ytimg.com/vi/${yt}/mqdefault.jpg` }
   if (/^https?:\/\/\S+$/i.test(t) && !/\s/.test(t)) {
     let domain = t
     try {
@@ -896,8 +1107,15 @@ function renderClipHistory() {
     if (c.domain) {
       const dom = document.createElement('span')
       dom.className = 'clip-domain'
-      dom.append(typeBadge('link'), c.domain)
+      const label = document.createElement('span')
+      label.textContent = c.domain
+      dom.append(typeBadge(c.kind === 'youtube' ? 'video' : 'link'), label)
       body.append(dom)
+      const video = c.kind === 'youtube' ? youtubeId(e.text) : undefined
+      if (video)
+        void youtubeTitle(video).then((title) => {
+          if (title) label.textContent = title
+        })
     }
     if (!isImg) {
       const txt = document.createElement('div')
@@ -988,6 +1206,7 @@ function renderAll() {
   if (wanted !== lang) {
     lang = wanted
     applyI18n(lang)
+    placePill(false)
   }
   applyTheme(state.config.theme)
   $('pcNameHead').textContent = state.config.deviceName
@@ -995,31 +1214,13 @@ function renderAll() {
   $('versionTag').textContent = 'v' + state.version
   renderDevices()
   renderHistory()
-  viewTitle()
+  $('viewTitle').textContent = t(VIEW_KEYS[currentView] ?? 'nav.home')
   renderOutbox()
   renderClipHistory()
   renderSettings()
   renderHost()
-  renderGuide()
   renderProSection()
   renderProCard()
-}
-
-// ---------- premier envoi guidé ----------
-
-/** Un téléphone appairé et rien encore échangé : une seule grande étape
- *  (carte du radar). Dans la fenêtre d'appairage qui vient de réussir, la
- *  même étape en grand, puis « ça marche » dès que le premier envoi arrive. */
-function renderGuide() {
-  if (!state) return
-  // absent d'un coeur plus ancien : pas de guide
-  const done = state.config.firstTransferDone !== false
-  $('guideCard').classList.toggle('hidden', done || activePhones().length === 0)
-  const next = $('pairNext')
-  next.classList.toggle('hidden', !(pairPaired && pairGuide))
-  next.classList.toggle('done', done)
-  $('pairNextTitle').textContent = done ? t('guide.done') : t('guide.title')
-  $('pairNextBody').textContent = done ? t('guide.doneBody') : t('guide.body')
 }
 
 // ---------- demande de note ----------
@@ -1189,12 +1390,11 @@ window.addEventListener('blur', () => document.documentElement.classList.add('pa
 
 // ---------- question « aider à améliorer » ----------
 
-/** Carte en haut de la fenêtre (pas une fenêtre surgissante) pour les
- *  personnes qui n'ont jamais répondu, par ex. après une mise à jour. Masquée
- *  tant que l'écran d'accueil, qui pose la même question, est ouvert. */
+/** Une seule question, posée quand Flitdrop vient de rendre service (premier
+ *  transfert réussi), jamais à l'accueil. Carte discrète, pas de fenêtre. */
 function renderConsentCard() {
   const welcomePending = localStorage.getItem('fd_onboard') !== '1' || !$('welcomeModal').classList.contains('hidden')
-  $('consentCard').classList.toggle('hidden', !state || state.config.telemetryAsked || welcomePending)
+  $('consentCard').classList.toggle('hidden', !state || state.config.telemetryAsked || state.config.firstTransferDone !== true || welcomePending)
   noticeSeen()
 }
 
@@ -1202,12 +1402,12 @@ function renderConsentCard() {
  *  accueil) réellement affichée, fenêtre visible : on le signale au serveur
  *  local, une seule fois. Fenêtre cachée (lancement à l'ouverture de session),
  *  on attend qu'elle apparaisse. */
+/** réellement à l'écran : ni caché, ni dans une autre section */
+const seen = (id: string) => $(id).getClientRects().length > 0
 let noticePosted = false
 function noticeSeen() {
   if (noticePosted || !state || state.config.basicNoticeShown || document.visibilityState !== 'visible') return
-  const card = !$('consentCard').classList.contains('hidden')
-  const welcome = !$('welcomeModal').classList.contains('hidden') && !$('welcomeConsent').classList.contains('hidden')
-  if (!card && !welcome) return
+  if (!seen('consentCard') && !seen('welcomeNote')) return
   noticePosted = true
   void postJSON('/telemetry/notice', {})
     .then(() => {
@@ -1335,17 +1535,12 @@ function connectWS() {
           currentPairingId = pid
           pairPaired = true
           // appairé, c'est tout : « Connecté » un instant, puis la fenêtre se
-          // ferme seule (le nom se change dans la fiche du téléphone, et la
-          // première étape s'affiche en grand sur le radar)
-          pairGuide = false
+          // ferme seule et l'appareil apparaît dans la pièce
           clearTimeout(pairTimer)
-          $('pairHint').classList.add('hidden')
-          $('pairScan').classList.add('hidden')
-          $('pairCopy').classList.add('hidden')
+          for (const id of ['addKind', 'pairScan', 'pairCopy', 'pairFw']) $(id).classList.add('hidden')
           const st = $('pairState')
           st.classList.add('ok')
           st.textContent = t('pair.connected')
-          renderGuide()
           setTimeout(() => {
             if (isPairOpen() && pairPaired && currentPairingId === pid) {
               closePairModal()
@@ -1358,8 +1553,15 @@ function connectWS() {
         if ((data as { computer?: boolean }).computer) {
           if (isPairOpen()) closePairModal()
           toast(t('peer.done', { name: (data as { name?: string }).name ?? '' }))
-        } else toast(t('toast.devicePaired'), (data as { name?: string }).name)
-        void refresh()
+        }
+        void refresh().then(() => {
+          if (!pid || currentView !== 'home') return
+          // la fenêtre d'ajout s'efface d'abord, puis l'appareil éclot
+          setTimeout(() => {
+            burst(objRect(pid))
+            bounce(pid)
+          }, (data as { computer?: boolean }).computer ? 500 : 1900)
+        })
         break
       }
       case 'device-online':
@@ -1394,12 +1596,16 @@ function connectWS() {
         void refresh()
         break
       case 'transfer-error': {
-        const d = data as { id: string; name: string; reason: string }
+        const d = data as { id: string; name: string; reason: string; code?: string }
         const card = progressCards.get(d.id)
         if (card) {
-          card.li.classList.add('err')
-          card.sub.textContent = d.reason
-          progressCards.delete(d.id)
+          const why = t('err.' + (d.code ?? ''))
+          card.sub.textContent = why.startsWith('err.') ? d.reason : why
+          // en pause : la même carte repartira, ce n'est pas un échec
+          if (d.code !== 'paused') {
+            card.li.classList.add('err')
+            progressCards.delete(d.id)
+          }
         }
         void refresh()
         break
@@ -1549,6 +1755,7 @@ function openDeviceModal(id: string) {
   $('devTitle').textContent = dev.name
   $('devSeen').textContent = t('device.pairedSeen', { paired: rel(dev.createdAt), seen: rel(dev.lastSeenAt) })
   ;($('devRenameInput') as unknown as HTMLInputElement).value = dev.name
+  $('devArt').innerHTML = deviceArt(lookOf(dev), dev.platform === 'ipad')
   ;($('devClipShare') as unknown as HTMLInputElement).checked = dev.clipShare === true
   $('devClipShareLabel').textContent = t(dev.computer ? 'device.clipSharePc' : 'device.clipShare')
   $('devClipShareHint').textContent = t(dev.computer ? 'device.clipSharePcHint' : 'device.clipShareHint')
@@ -1571,9 +1778,7 @@ async function showPairCode(renew: boolean) {
   currentPairingId = res.deviceId
   currentPairUrl = res.url
   pairExpiresAt = Date.now() + (typeof res.ttlMs === 'number' && res.ttlMs > 0 ? res.ttlMs : 3 * 60 * 1000)
-  if (renew) pairRenewedAt = Date.now()
   ;($('qrImg') as unknown as HTMLImageElement).src = `/api/admin/pair/${res.deviceId}/qr.svg`
-  $('pairUrlText').textContent = res.url.split('#')[0] + t('pair.orScan')
   // code à 6 chiffres (absent d'un coeur plus ancien)
   $('pairCodeText').textContent = res.code ?? ''
   $('pairCodeBox').classList.toggle('hidden', !res.code)
@@ -1590,8 +1795,15 @@ function setAddKind(kind: 'phone' | 'computer') {
   if (kind === 'computer') {
     $('peerMsg').classList.add('hidden')
     void loadNearby()
-    ;($('peerCode') as unknown as HTMLInputElement).focus()
   }
+}
+
+/** Le champ du code n'apparaît qu'une fois l'ordinateur choisi (ou son
+ *  adresse tapée) : une seule chose à faire à la fois. */
+function syncPeerForm() {
+  const ready = !!peerTag || ($('peerAddrBox') as unknown as HTMLDetailsElement).open
+  $('peerForm').classList.toggle('hidden', !ready)
+  return ready
 }
 
 interface NearbyPc {
@@ -1604,7 +1816,7 @@ interface NearbyPc {
 async function loadNearby() {
   const items = ((await api('/nearby').catch(() => ({ items: [] }))) as { items: NearbyPc[] }).items
   const free = items.filter((i) => !i.linked)
-  if (!free.some((i) => i.tag === peerTag)) peerTag = free.length === 1 ? free[0]!.tag : null
+  if (!free.some((i) => i.tag === peerTag)) peerTag = null
   const list = $('nearbyList')
   list.innerHTML = ''
   for (const i of items) {
@@ -1624,14 +1836,16 @@ async function loadNearby() {
     }
     b.onclick = () => {
       peerTag = i.tag
-      void loadNearby()
-      ;($('peerCode') as unknown as HTMLInputElement).focus()
+      for (const o of list.querySelectorAll('button')) o.setAttribute('aria-pressed', String(o === b))
+      syncPeerForm()
+      $('peerCode').focus()
     }
     const li = document.createElement('li')
     li.append(b)
     list.append(li)
   }
   $('nearbyLooking').classList.toggle('hidden', items.length > 0)
+  syncPeerForm()
 }
 
 async function linkComputer() {
@@ -1675,7 +1889,6 @@ function tickPair() {
     void postJSON('/firewall/check', { auto: true }).catch(() => {})
   }
   const st = pairCodeState(now, pairExpiresAt)
-  const el = $('pairRenew')
   if (st.renewNow) {
     pairRenewing = true
     void showPairCode(true)
@@ -1695,17 +1908,12 @@ function tickPair() {
       })
     return
   }
-  const fresh = now - pairRenewedAt < 5000
-  el.classList.toggle('fresh', fresh)
-  el.textContent = fresh ? t('pair.renewed') : t('pair.renewIn', { time: fmtCountdown(st.renewInMs) })
   pairTimer = setTimeout(tickPair, 1000)
 }
 
 async function openPairModal() {
   pairIds = new Set()
   pairPaired = false
-  pairGuide = false
-  pairRenewedAt = 0
   pairVisibleMs = 0
   pairLastTick = 0
   pairFwAsked = false
@@ -1713,12 +1921,8 @@ async function openPairModal() {
   const st = $('pairState')
   st.classList.remove('ok')
   st.innerHTML = '<span class="spin"></span>' + t('pair.waiting')
-  $('pairRenameRow').classList.add('hidden')
-  $('pairHint').classList.remove('hidden')
-  $('pairScan').classList.remove('hidden')
-  $('pairCopy').classList.remove('hidden')
-  $('pairNext').classList.add('hidden')
-  $('pairRenew').textContent = ''
+  for (const id of ['addKind', 'pairScan', 'pairCopy']) $(id).classList.remove('hidden')
+  ;($('pairCopy') as unknown as HTMLDetailsElement).open = false
   $('pairRenewSr').textContent = ''
   $('pairModal').classList.remove('hidden')
   setAddKind('phone')
@@ -1736,6 +1940,16 @@ function closePairModal() {
 
 // ---------- interactions ----------
 
+/** Coche verte au bout de la ligne d'un réglage qui vient d'être gardé. */
+function saved(el: HTMLElement) {
+  const row = el.closest<HTMLElement>('.line')
+  if (!row) return
+  row.classList.remove('saved')
+  void row.offsetWidth
+  row.classList.add('saved')
+  setTimeout(() => row.classList.remove('saved'), 1500)
+}
+
 function initUI() {
   document.querySelectorAll<HTMLButtonElement>('.nav-btn').forEach((b) => {
     b.onclick = () => {
@@ -1744,18 +1958,36 @@ function initUI() {
     }
   })
 
-  $('btnPair').onclick = () => void openPairModal()
   $('btnPair2').onclick = () => void openPairModal()
   for (const b of document.querySelectorAll<HTMLElement>('#addKind button')) b.onclick = () => setAddKind(b.dataset.kind === 'computer' ? 'computer' : 'phone')
+  $('peerAddrBox').ontoggle = () => void syncPeerForm()
+  // six chiffres tapés : rien d'autre à cliquer
+  $('peerCode').oninput = () => {
+    const el = $('peerCode') as unknown as HTMLInputElement
+    if (el.value.replace(/\D/g, '').length === 6 && !($('btnPeerLink') as unknown as HTMLButtonElement).disabled) void linkComputer()
+  }
   $('peerForm').onsubmit = (e) => {
     e.preventDefault()
     void linkComputer()
   }
   window.addEventListener('keydown', (e) => {
+    if (lookKeys(e)) return e.preventDefault()
     if (e.key !== 'Escape') return
     if (isPairOpen()) closePairModal()
+    if (proOpen) closePro()
     $('devModal').classList.add('hidden')
   })
+  // clic à côté d'une fenêtre : elle se ferme (sauf une réception à valider)
+  for (const [id, close] of [['pairModal', closePairModal], ['proModal', closePro], ['devModal', () => $('devModal').classList.add('hidden')]] as const)
+    $(id).onpointerdown = (e) => {
+      if (e.target === $(id)) close()
+    }
+  $('lookClose').onclick = closeLook
+  $('lookStage').onclick = (e) => {
+    if (e.target === $('lookStage')) closeLook()
+  }
+  new ResizeObserver(() => placePill(false)).observe(document.querySelector('.tabs')!)
+  new ResizeObserver(() => followThread()).observe($('homeMain'))
   $('btnPairCancel').onclick = () => {
     closePairModal()
     void refresh()
@@ -1770,22 +2002,16 @@ function initUI() {
       toast(t('pair.copyFailed'))
     }
   }
-  $('btnPairDone').onclick = async () => {
-    const name = ($('pairRenameInput') as unknown as HTMLInputElement).value.trim()
-    if (currentPairingId && name) await postJSON(`/device/${currentPairingId}/rename`, { name }).catch(() => {})
-    closePairModal()
+  $('btnDevClose').onclick = () => $('devModal').classList.add('hidden')
+  const devName = $('devRenameInput') as unknown as HTMLInputElement
+  devName.onchange = async () => {
+    const name = devName.value.trim()
+    if (!currentDeviceId || !name) return
+    await postJSON(`/device/${currentDeviceId}/rename`, { name }).catch((e) => toast((e as Error).message))
     void refresh()
   }
-
-  $('btnDevClose').onclick = () => $('devModal').classList.add('hidden')
-  $('btnDevRename').onclick = async () => {
-    const name = ($('devRenameInput') as unknown as HTMLInputElement).value.trim()
-    if (currentDeviceId && name) {
-      await postJSON(`/device/${currentDeviceId}/rename`, { name })
-      toast(t('toast.renamed'))
-      $('devModal').classList.add('hidden')
-      void refresh()
-    }
+  devName.onkeydown = (e) => {
+    if (e.key === 'Enter') devName.blur()
   }
   $('btnDevRevoke').onclick = async () => {
     if (!currentDeviceId) return
@@ -1800,7 +2026,7 @@ function initUI() {
     if (!currentDeviceId) return
     try {
       await postJSON(`/device/${currentDeviceId}/clipshare`, { enabled: box.checked })
-      toast(t('set.saved'))
+      saved(box)
     } catch (e) {
       box.checked = !box.checked
       toast((e as Error).message)
@@ -1812,7 +2038,7 @@ function initUI() {
     const box = $('setAutostart') as unknown as HTMLInputElement
     try {
       await postJSON('/autostart', { enabled: box.checked })
-      toast(t('set.saved'))
+      saved(box)
     } catch (e) {
       box.checked = !box.checked
       toast(t('set.saveFailed'), (e as Error).message)
@@ -1880,7 +2106,9 @@ function initUI() {
   window.addEventListener('dragenter', (e) => {
     e.preventDefault()
     if (!e.dataTransfer?.types.includes('Files')) return
-    if (dragDepth++ === 0 && currentView !== 'home') switchView('home')
+    if (dragDepth++ > 0) return
+    document.body.classList.add('dragging')
+    if (currentView !== 'home') switchView('home')
   })
   window.addEventListener('dragover', (e) => {
     e.preventDefault()
@@ -1891,11 +2119,14 @@ function initUI() {
   })
   window.addEventListener('dragleave', () => {
     dragDepth = Math.max(0, dragDepth - 1)
-    if (dragDepth === 0) setOver(undefined)
+    if (dragDepth > 0) return
+    document.body.classList.remove('dragging')
+    setOver(undefined)
   })
   window.addEventListener('drop', (e) => {
     e.preventDefault()
     dragDepth = 0
+    document.body.classList.remove('dragging')
     const id = overId
     setOver(undefined)
     if (!e.dataTransfer?.files.length) return
@@ -1942,50 +2173,55 @@ function initUI() {
     }
   }
 
-  $('btnSaveSettings').onclick = async () => {
-    try {
-      await postJSON('/settings', {
-        theme: ($('setTheme') as unknown as HTMLSelectElement).value,
-        lang: ($('setLang') as unknown as HTMLSelectElement).value,
-        deviceName: ($('setName') as unknown as HTMLInputElement).value,
-        downloadDir: ($('setDir') as unknown as HTMLInputElement).value,
-        maxFileMB: Number(($('setMax') as unknown as HTMLSelectElement).value),
-        requireApproval: ($('setApproval') as unknown as HTMLInputElement).checked,
-        // réglages Pro grisés : jamais renvoyés (le choix d'avant est gardé)
-        ...(($('setClipboard') as unknown as HTMLInputElement).disabled
-          ? {}
-          : { clipboardAutoPush: ($('setClipboard') as unknown as HTMLInputElement).checked }),
-        ...(($('setMonthFolders') as unknown as HTMLInputElement).disabled || $('setMonthRow').classList.contains('hidden')
-          ? {}
-          : { sortPhotosByMonth: ($('setMonthFolders') as unknown as HTMLInputElement).checked }),
-        shortcutsEnabled: ($('setShortcuts') as unknown as HTMLInputElement).checked,
-        autoUpdate: ($('setAutoUpdate') as unknown as HTMLInputElement).checked,
-        sounds: ($('setSounds') as unknown as HTMLInputElement).checked,
-        shellMenu: ($('setShellMenu') as unknown as HTMLInputElement).checked,
-        clipHistoryEnabled: ($('setClipHistory') as unknown as HTMLInputElement).checked,
-        clipHistoryMaxItems: Number(($('setClipMax') as unknown as HTMLSelectElement).value),
-        clipHistoryMaxDays: Number(($('setClipDays') as unknown as HTMLSelectElement).value),
-      })
-      toast(t('set.saved'))
+  // chaque réglage est gardé dès qu'il change : une coche verte le confirme
+  const auto = (id: string, key: string, read: (el: HTMLInputElement) => unknown) => {
+    const el = $(id) as unknown as HTMLInputElement
+    el.onchange = async () => {
+      try {
+        await postJSON('/settings', { [key]: read(el) })
+        saved(el)
+      } catch (e) {
+        toast(t('set.saveFailed'), (e as Error).message)
+      }
       void refresh()
-    } catch (e) {
-      toast(t('set.saveFailed'), (e as Error).message)
     }
+    if (el.tagName === 'INPUT' && el.type !== 'checkbox')
+      el.onkeydown = (e) => {
+        if (e.key === 'Enter') el.blur()
+      }
   }
+  const on = (el: HTMLInputElement) => el.checked
+  const text = (el: HTMLInputElement) => el.value
+  const num = (el: HTMLInputElement) => Number(el.value)
+  auto('setName', 'deviceName', text)
+  auto('setDir', 'downloadDir', text)
+  auto('setTheme', 'theme', text)
+  auto('setMax', 'maxFileMB', num)
+  auto('setApproval', 'requireApproval', on)
+  auto('setClipboard', 'clipboardAutoPush', on)
+  auto('setMonthFolders', 'sortPhotosByMonth', on)
+  auto('setShortcuts', 'shortcutsEnabled', on)
+  auto('setAutoUpdate', 'autoUpdate', on)
+  auto('setShellMenu', 'shellMenu', on)
+  auto('setNotifs', 'notifications', on)
+  auto('setSounds', 'sounds', on)
+  auto('setClicks', 'clickSounds', on)
+  auto('setMotion', 'motion', text)
+  auto('setClipHistory', 'clipHistoryEnabled', on)
+  auto('setClipMax', 'clipHistoryMaxItems', num)
+  auto('setClipDays', 'clipHistoryMaxDays', num)
   ;($('shortcutDevice') as unknown as HTMLSelectElement).onchange = () => {
     currentDeviceId = ($('shortcutDevice') as unknown as HTMLSelectElement).value
     renderShortcutSection()
   }
 
-  ;($('setTheme') as unknown as HTMLSelectElement).onchange = (e) => {
-    applyTheme((e.target as HTMLSelectElement).value as 'system' | 'light' | 'dark')
-  }
   // langue : bascule en direct ET persiste tout de suite (sinon renderAll/refresh
   // ré-alignent la langue sur state.config.lang et annulent le changement).
   ;($('setLang') as unknown as HTMLSelectElement).onchange = (e) => {
     const v = (e.target as HTMLSelectElement).value as 'auto' | 'fr' | 'en' | 'de'
     lang = resolveLang(v, langFrom(navigator.language))
     applyI18n(lang)
+    placePill(false)
     if (state) {
       state.config.lang = v
       renderAll()
@@ -2018,29 +2254,29 @@ function initUI() {
   // coupe aussi le détaillé
   const basicBox = $('setBasicStats') as unknown as HTMLInputElement
   const fullBox = $('setTelemetry') as unknown as HTMLInputElement
-  basicBox.onchange = () => {
-    if (!basicBox.checked) fullBox.checked = false
-  }
-  fullBox.onchange = () => {
-    if (fullBox.checked) basicBox.checked = true
-  }
-  $('btnSavePrivacy').onclick = async () => {
+  const savePrivacy = async (box: HTMLInputElement) => {
     const choice = fullBox.checked ? 'full' : basicBox.checked ? 'basic_only' : 'none'
     try {
       await chooseTelemetry(choice, 'settings')
-      toast(t('help.savedPref'))
+      saved(box)
     } catch (e) {
       toast(t('set.saveFailed'), (e as Error).message)
     }
     void refresh()
   }
-  // la carte ne disparaît et « Choix enregistré » ne s'affiche qu'une fois le
-  // choix réellement enregistré ; sinon la question reste posée
+  basicBox.onchange = () => {
+    if (!basicBox.checked) fullBox.checked = false
+    void savePrivacy(basicBox)
+  }
+  fullBox.onchange = () => {
+    if (fullBox.checked) basicBox.checked = true
+    void savePrivacy(fullBox)
+  }
+  // la carte ne disparaît qu'une fois le choix réellement enregistré
   const answerCard = (choice: 'full' | 'basic_only') => async () => {
     try {
       await chooseTelemetry(choice, 'prompt')
       $('consentCard').classList.add('hidden')
-      toast(t('consent.saved'))
     } catch (e) {
       toast(t('set.saveFailed'), (e as Error).message)
     }
@@ -2158,6 +2394,7 @@ const fmtDay = (iso?: string): string => {
 
 // « J'ai déjà acheté » ouvert, et dernier message sous la restauration
 let restoreOpen = false
+let thanked = false
 let restoreMsg: { text: string; err: boolean; code?: string } | null = null
 // message sous la carte d'attente du paiement
 let claimStatus = ''
@@ -2167,27 +2404,42 @@ let claimTimer: ReturnType<typeof setTimeout> | undefined
 // invitations déjà signalées vues pendant ce chargement de la page
 const proSeen = new Set<string>()
 
+// la fiche Pro : ouverte par la personne, ou par un paiement qui aboutit
+let proOpen = false
+function openPro() {
+  proOpen = true
+  $('proModal').classList.remove('hidden')
+  renderProSection()
+  renderProCard()
+}
+function closePro() {
+  proOpen = false
+  $('proModal').classList.add('hidden')
+  // merci lu : la carte ne revient pas
+  if (state?.pro?.card === 'success') void proClose()
+  else renderProCard()
+}
+
 function renderProSection() {
   const pro = state?.pro
   const plan = proPlan()
   $('proSection').classList.toggle('hidden', plan === 'off')
+  $('btnProChip').classList.toggle('hidden', plan !== 'trial' && plan !== 'free')
   if (!pro || plan === 'off') return
-  const status = $('proStatus')
-  status.classList.toggle('ok', plan === 'pro')
-  status.textContent =
+  $('proStatus').textContent =
     plan === 'pro'
       ? t('pro.status.pro')
       : plan === 'trial'
         ? tp(lang, 'pro.status.trial', pro.trialDaysLeft ?? 0)
         : t('pro.status.free', { used: pro.used ?? 0, limit: pro.limit ?? 30 })
-  $('proOffer').classList.toggle('hidden', plan === 'pro')
-  $('proFree').textContent = t('pro.free', { n: pro.limit ?? 30 })
+  $('proSee').classList.toggle('hidden', plan === 'pro')
+  $('proBuyBox').classList.toggle('hidden', plan === 'pro')
+  $('proHave').classList.toggle('hidden', plan !== 'pro')
   const early = $('proEarly')
-  early.classList.toggle('hidden', !pro.earlyPrice || !pro.price)
+  early.classList.toggle('hidden', plan === 'pro' || !pro.earlyPrice || !pro.price)
   if (pro.earlyPrice && pro.price) early.textContent = t('pro.early', { early: pro.earlyPrice, price: pro.price, date: fmtDay(pro.earlyUntil) })
   const buy = $('btnProBuy') as unknown as HTMLButtonElement
   buy.textContent = t('pro.buy', { price: proPrice() })
-  buy.disabled = !!pro.waiting
   renderRestore()
 }
 
@@ -2220,7 +2472,24 @@ function renderProCard() {
   const kind = proPlan() === 'off' ? null : (pro?.card ?? null)
   const card = $('proCard')
   const welcomeOpen = !$('welcomeModal').classList.contains('hidden')
-  const hidden = !kind || (welcomeOpen && kind !== 'waiting')
+  // un paiement qui aboutit ouvre la fiche : c'est le moment de dire merci
+  if (kind === 'success' && !proOpen && !welcomeOpen) {
+    proOpen = true
+    $('proModal').classList.remove('hidden')
+    renderProSection()
+  }
+  if (kind === 'success' && !thanked && document.visibilityState === 'visible') {
+    thanked = true
+    void play('linked')
+    setTimeout(() => burst(rectOf(document.querySelector('.pro-hero img'))), 500)
+  }
+  // dans la fiche ouverte, la suite de l'achat remplace l'offre ; ailleurs, la
+  // carte se pose en haut des appareils
+  const inSheet = proOpen && (kind === 'waiting' || kind === 'success' || kind === 'used' || kind === 'devices')
+  const home = inSheet ? $('proSlot') : $('cards')
+  if (card.parentElement !== home) home.append(card)
+  $('proOffer').classList.toggle('hidden', inSheet)
+  const hidden = !kind || (welcomeOpen && kind !== 'waiting') || (proOpen && !inSheet)
   card.classList.toggle('hidden', hidden)
   if (kind !== 'waiting') {
     clearTimeout(claimTimer)
@@ -2236,7 +2505,7 @@ function renderProCard() {
   const button = (label: string, buy: boolean, onclick: () => void) => {
     const b = document.createElement('button')
     b.type = 'button'
-    b.className = buy ? 'btn pro-buy' : 'btn'
+    b.className = buy ? 'btn primary' : 'btn ghost'
     b.textContent = label
     b.onclick = onclick
     actions.appendChild(b)
@@ -2281,8 +2550,7 @@ function renderProCard() {
       restoreOpen = true
       restoreMsg = null
       void proClose().then(() => {
-        switchView('settings')
-        $('proSection').scrollIntoView({ block: 'start' })
+        openPro()
         ;($('proRestoreEmail') as unknown as HTMLInputElement).focus()
       })
     })
@@ -2312,7 +2580,7 @@ function renderProCard() {
  *  qui la compte au plus une fois par jour. */
 function noteProSeen() {
   const kind = state?.pro?.card
-  if ((kind !== 'limit' && kind !== 'trial' && kind !== 'welcome') || document.visibilityState !== 'visible' || $('proCard').classList.contains('hidden')) return
+  if ((kind !== 'limit' && kind !== 'trial' && kind !== 'welcome') || document.visibilityState !== 'visible' || !seen('proCard')) return
   if (proSeen.has(kind)) return
   proSeen.add(kind)
   void postJSON('/pro/seen', { where: kind }).catch(() => proSeen.delete(kind))
@@ -2326,7 +2594,7 @@ function pollClaim() {
     claimTimer = undefined
     const w = state?.pro?.waiting
     if (state?.pro?.card !== 'waiting' || !w?.polling) return
-    if (document.hidden || $('proCard').classList.contains('hidden')) return
+    if (document.hidden || !seen('proCard')) return
     const r = (await postJSON('/pro/claim', {}).catch(() => null)) as { status?: string } | null
     if (r?.status === 'unlocked' || r?.status === 'used' || r?.status === 'devices') return void refresh()
     if (r?.status === 'stopped') {
@@ -2345,8 +2613,9 @@ async function proCheckout(where: 'limit' | 'trial' | 'settings') {
   } catch (e) {
     toast((e as Error).message)
   }
+  proOpen = true
+  $('proModal').classList.remove('hidden')
   await refresh()
-  $('proCard').scrollIntoView({ block: 'nearest' })
 }
 
 async function proClaim(manual: boolean) {
@@ -2369,6 +2638,9 @@ async function proClose() {
 
 function initProUI() {
   $('btnProBuy').onclick = () => void proCheckout('settings')
+  $('btnProChip').onclick = openPro
+  $('proSection').onclick = openPro
+  $('btnProClose').onclick = closePro
   $('btnProRestore').onclick = () => {
     restoreOpen = !restoreOpen
     restoreMsg = null
@@ -2428,37 +2700,23 @@ function maybeWelcome() {
   // la question du lancement à l'ouverture de session, cochée par défaut,
   // n'est appliquée qu'au moment où la personne continue
   const autostartOffer = typeof state?.autostart === 'boolean' && state.config.autostartAsked === false
+  // déjà servi (un appareil relié, l'annonce des statistiques vue) : pas de
+  // second accueil si le port, donc la mémoire de la page, a changé
+  if (!autostartOffer && state?.config.basicNoticeShown === true && activeDevices().length > 0) localStorage.setItem('fd_onboard', '1')
   if (localStorage.getItem('fd_onboard') === '1' && !autostartOffer) return
-  $('welcomeModal').classList.remove('hidden')
+  const modal = $('welcomeModal')
+  modal.classList.remove('hidden')
   $('welcomeAutostart').classList.toggle('hidden', !autostartOffer)
+  $('welcomeNote').classList.toggle('hidden', state?.config.basicNoticeShown === true)
   renderConsentCard()
   renderRate()
   // invitation Pro : jamais par-dessus l'accueil (reprise à sa fermeture)
   renderProCard()
-  // la question n'est posée qu'une fois : déjà répondue, on ne la remontre pas
-  const asked = state?.config.telemetryAsked === true
-  $('welcomeConsent').classList.toggle('hidden', asked)
-  // welcome_shown est un événement détaillé : sans accord il est ignoré par le
-  // serveur, on le renvoie donc au moment où la personne dit oui.
   uiEvent('welcome_shown')
   noticeSeen()
-  const answer = (choice: 'full' | 'basic_only') => async () => {
-    try {
-      await chooseTelemetry(choice, 'welcome')
-    } catch (e) {
-      // pas enregistré : la question reste affichée, on peut réessayer
-      toast(t('set.saveFailed'), (e as Error).message)
-      return
-    }
-    $('welcomeConsent').classList.add('hidden')
-    $('welcomeConsentDone').classList.remove('hidden')
-    if (choice === 'full') uiEvent('welcome_shown')
-  }
-  $('btnConsentYesW').onclick = answer('full')
-  $('btnConsentNoW').onclick = answer('basic_only')
-  const close = () => {
+  $('btnWelcome').onclick = () => {
+    uiEvent('welcome_pair_clicked')
     localStorage.setItem('fd_onboard', '1')
-    $('welcomeModal').classList.add('hidden')
     if (autostartOffer) {
       const enabled = ($('welcomeAutostartBox') as unknown as HTMLInputElement).checked
       if (state) state.config.autostartAsked = true
@@ -2466,19 +2724,20 @@ function maybeWelcome() {
         .catch(() => {})
         .then(() => refresh())
     }
-    // pas de réponse dans l'accueil : la carte reprend la question, une fois
-    renderConsentCard()
-    renderRate()
-    renderProCard()
-  }
-  $('btnWelcome').onclick = () => {
-    uiEvent('welcome_pair_clicked')
-    close()
-    void openPairModal()
-  }
-  $('btnWelcomeSkip').onclick = () => {
-    uiEvent('welcome_skipped')
-    close()
+    // un seul bouton, une seule suite : le code à scanner. Déjà un appareil
+    // (mise à jour) : directement la fenêtre.
+    if (activeDevices().length === 0) void openPairModal()
+    modal.classList.add('leaving')
+    setTimeout(
+      () => {
+        modal.classList.add('hidden')
+        modal.classList.remove('leaving')
+        renderConsentCard()
+        renderRate()
+        renderProCard()
+      },
+      calm() ? 0 : 340,
+    )
   }
 }
 
@@ -2505,11 +2764,14 @@ function detectHostOs() {
   const param = new URLSearchParams(location.search).get('os')
   hostOs = param === 'mac' || param === 'linux' || param === 'win' ? param : /Mac/i.test(navigator.platform) ? 'mac' : /Linux/i.test(navigator.platform) ? 'linux' : 'win'
   document.documentElement.setAttribute('data-platform', hostOs)
+  sayMac(hostOs === 'mac')
 }
 
 detectHostOs()
 applyI18n(lang)
+applyMotion(undefined)
 initUI()
+switchView('home')
 history.replaceState(null, '', location.pathname)
 void refresh().then(() => {
   connectWS()

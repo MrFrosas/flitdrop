@@ -29,13 +29,14 @@ import { History } from './history.js'
 import { Outbox } from './outbox.js'
 import { Hub } from './events.js'
 import { TransferManager, ApiError } from './transfers.js'
-import { NonceCache, open, seal, openFreshJSON, sealJSON, randomToken } from './crypto.js'
+import { NonceCache, openFreshJSON, sealJSON, randomToken } from './crypto.js'
+import { freePart, sealFromFile, stopSealPool } from './sealpool.js'
 import { createClipboardText, type ClipboardTextBackend } from './clip.js'
 import { ClipHistory } from './cliphistory.js'
 import { TransferActivity } from './activity.js'
 import { HOST_ACTIONS, type HostAction, type HostPatch, type HostState } from './host.js'
 import { repairProfiles, type FirewallStatus, type RepairResult } from './firewall.js'
-import { PeerClient, PeerError, claimCode, cleanHosts, cleanPeerLink, isLanHost, type PeerLink } from './peer.js'
+import { PeerClient, PeerError, claimCode, cleanHosts, cleanPeerLink, isLanHost, type PeerLink, type SendMemo } from './peer.js'
 import { Discovery } from './discovery.js'
 import { zipFolder } from './zip.js'
 import { saveMultipartFiles } from './uploads.js'
@@ -80,7 +81,7 @@ export {
   type HostState,
   type HostAction,
 } from './host.js'
-export { syncShellMenu, parseShareArgs, type MenuTarget, type ShellMenuOptions } from './shellmenu.js'
+export { syncShellMenu, parseShareArgs, writeFinderList, takeFinderJobs, ANY_DEVICE, type MenuTarget, type ShellMenuOptions } from './shellmenu.js'
 export { checkWindowsFirewall, repairWindowsFirewall, type FirewallStatus, type RepairResult } from './firewall.js'
 export { License, type Plan, type ProState } from './license.js'
 
@@ -209,7 +210,19 @@ const CSP = [
 const CSP_ADMIN = CSP.replace("img-src 'self' data: blob:", "img-src 'self' data: blob: https://i.ytimg.com").replace(
   "connect-src 'self' ws: wss:",
   "connect-src 'self' ws://127.0.0.1:* ws://localhost:*"
-)
+).replace('media-src blob:', "media-src 'self' blob:")
+
+// Aperçu d'un fichier reçu, servi à la seule page du PC : rien ne s'y exécute
+// et rien n'en sort, quel que soit son contenu.
+const CSP_PREVIEW = "default-src 'none'; img-src 'self'; media-src 'self'; style-src 'unsafe-inline'; object-src 'self'; frame-ancestors 'self'"
+const PREVIEW_TYPES: Record<string, string> = {
+  jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', gif: 'image/gif', webp: 'image/webp', avif: 'image/avif', bmp: 'image/bmp',
+  mp4: 'video/mp4', m4v: 'video/mp4', mov: 'video/mp4', webm: 'video/webm', mkv: 'video/webm',
+  mp3: 'audio/mpeg', m4a: 'audio/mp4', aac: 'audio/aac', wav: 'audio/wav', flac: 'audio/flac', ogg: 'audio/ogg', opus: 'audio/ogg',
+  pdf: 'application/pdf',
+}
+const PREVIEW_TEXT = /\.(txt|md|csv|log|json|xml|ya?ml|ini|srt|html?|css|js|ts|tsx|jsx|py|sh|c|h|cpp|java|kt|swift|go|rs|php|rb|sql)$/i
+const PREVIEW_TEXT_MAX = 256 * 1024
 
 // Le Worker de chiffrement du téléphone (cw.js) compile son module
 // WebAssembly : lui seul reçoit 'wasm-unsafe-eval' (compiler du WebAssembly,
@@ -220,7 +233,14 @@ const CSP_WORKER = CSP.replace("script-src 'self'", "script-src 'self' 'wasm-uns
 // Fonctions de cette version que la page du téléphone peut utiliser (annoncées
 // au hello) : une page plus ancienne les ignore, une page plus récente ne les
 // propose pas à un PC qui ne les annonce pas.
-const PHONE_FEATURES = ['speedtest', 'peer']
+// 'resume' : un envoi coupé reprend, même après un redémarrage du PC (meta.resume).
+// 'dlresume' : un téléchargement reprend à la trame `from`, vérifié par `tag`.
+const PHONE_FEATURES = ['speedtest', 'peer', 'resume', 'dlresume']
+// trames du téléchargement : toutes de cette taille de clair, sauf la dernière
+const DL_FRAME = 4 * 1024 * 1024
+// trames lues et chiffrées d'avance, et trames confiées d'avance au réseau
+const DL_AHEAD = 4
+const DL_QUEUED = 2
 // test de vitesse : octets aléatoires, bornés
 const SPEEDTEST_DOWN_MAX = 64 * 1024 * 1024
 const SPEEDTEST_UP_MAX = 8 * 1024 * 1024
@@ -307,6 +327,11 @@ export interface StartOptions {
   /** App de bureau : ouvre le dossier d'un fichier, le fichier sélectionné
    *  (shell.showItemInFolder). */
   revealPath?: (file: string) => void
+  /** App de bureau : aperçu du système (Coup d'œil sur Mac) d'un fichier reçu. */
+  previewPath?: (file: string, name: string) => void
+  /** App de bureau : tout ce qui est annoncé à la fenêtre, pour les
+   *  notifications d'arrivée. */
+  onEvent?: (type: string, data: unknown) => void
   /** App de bureau : cherche les autres ordinateurs Flitdrop du réseau
    *  (mDNS), seulement pendant un ajout ou quand un ordinateur est relié. */
   discovery?: boolean
@@ -327,7 +352,7 @@ export interface RunningServer {
    *  « Envoyer vers », glisser sur l'icône, ligne de commande). */
   addLocalFiles: (paths: string[], to?: string) => Promise<number>
   /** Appareils qui peuvent recevoir, pour les menus du système (clic droit). */
-  sendTargets: () => { id: string; name: string; computer: boolean }[]
+  sendTargets: () => { id: string; name: string; computer: boolean; kind: 'phone' | 'tablet' | 'computer' }[]
   /** Enregistre une image copiée sur le PC dans l'historique du presse-papiers
    *  (appelé par l'app de bureau qui lit l'image via Electron). `fp` :
    *  empreinte de la copie, pour ne pas ajouter deux fois la même image. */
@@ -381,10 +406,10 @@ function rateLimit(max: number, windowMs: number, keyOf?: (req: Request) => stri
   }
 }
 
-// budget des requêtes de transfert d'un téléphone appairé, par minute : environ
-// 100 par seconde, bien au-delà de ce que le wifi permet (morceaux de 8 Mo),
-// et assez pour 2 000 petites photos par minute.
-const TRANSFER_RATE_PER_MIN = 6000
+// budget des requêtes de transfert d'un appareil appairé, par minute : 500 par
+// seconde, au-delà de ce qu'un câble 10 Gbit/s permet entre deux ordinateurs
+// (morceaux de 8 Mo), et assez pour 10 000 petites photos par minute.
+const TRANSFER_RATE_PER_MIN = 30_000
 // chemins (sous /api/phone) comptés dans ce budget. Le statut n'en fait pas
 // partie : sans authentification, il reste à la limite stricte par adresse
 // (le téléphone ne le demande qu'après une coupure).
@@ -421,7 +446,7 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
   devices.pruneIdle(DEVICE_MAX_IDLE_MS)
   const history = new History(home)
   const outbox = new Outbox(home)
-  const hub = new Hub()
+  const hub = new Hub(opts.onEvent)
   const nonces = new NonceCache()
   const activity = new TransferActivity()
   const transfers = new TransferManager(() => cfg, history, hub, activity)
@@ -525,6 +550,8 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
   // téléphone, sinon date d'arrivée
   transfers.folderFor = (t) =>
     license.monthFolders() && isMedia(t.mime, t.name) ? path.join(cfg.downloadDir, monthFolder(photoDate(t.lastModified, Date.now()))) : cfg.downloadDir
+
+  transfers.deviceKnown = (id) => !!devices.get(id)
 
   // même règle pour un fichier reçu par le Raccourci iOS (pas de date du
   // téléphone : celle d'arrivée)
@@ -658,7 +685,9 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
   }
   const clientFor = (d: Device): { client: PeerClient; link: PeerLink } => {
     const link: PeerLink = { ...d.link!, hosts: [...d.link!.hosts] }
-    return { link, client: new PeerClient(link, () => discovery.hostsOf(link.instanceId)) }
+    // adresses relues à chaque essai : l'autre ordinateur a pu en changer et
+    // nous le dire (peerHosts) pendant un envoi
+    return { link, client: new PeerClient(link, () => [...(devices.get(d.id)?.link?.hosts ?? []), ...discovery.hostsOf(link.instanceId)]) }
   }
   const online = new Map<string, boolean>()
   const markOnline = (id: string, on: boolean) => {
@@ -666,7 +695,7 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
     if (online.get(id) === on) return
     online.set(id, on)
     hub.broadcast('device-online', { id, online: on })
-    if (on) void pumpPeer(id)
+    if (on) pumpPeer(id)
   }
   const greeting = new Set<string>()
   /** Bonjour à un ordinateur relié : en ligne ou non, adresses à jour. */
@@ -689,13 +718,21 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
     }
   }
   const greetAll = () => devices.computers().forEach((d) => void greet(d.id))
-  const peerTimer = setInterval(greetAll, 60_000)
+  // Un ordinateur est relié : bonjour chaque minute, et tout de suite quand
+  // notre adresse change (autre wifi, câble branché), pour qu'il sache où
+  // continuer ses envois. Personne de relié : rien à faire, rien ne part.
+  let addresses = localIPv4s().join()
+  let ticks = 0
+  const peerTimer = setInterval(() => {
+    if (devices.computers().length === 0) return
+    const now = localIPv4s().join()
+    const moved = now !== addresses
+    addresses = now
+    // repart sur les nouvelles cartes si elles ont changé
+    if (moved) syncDiscovery()
+    if (++ticks % 4 === 0 || moved) greetAll()
+  }, 15_000)
   peerTimer.unref?.()
-  // un envoi attend un ordinateur éteint ou en veille : on guette son retour
-  const waitTimer = setInterval(() => {
-    for (const [id, q] of peerQueues) if (q.jobs.length > 0 && !q.running) void greet(id)
-  }, 8_000)
-  waitTimer.unref?.()
 
   interface PeerJob {
     file: string
@@ -704,81 +741,122 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
     historyId: string
     /** copie ou .zip temporaire : effacé une fois parti */
     temp: boolean
+    /** dernier signe d'avancement */
     since: number
+    busy: boolean
+    /** montré « en attente » dans l'historique */
+    waiting?: boolean
+    memo: SendMemo
   }
-  const peerQueues = new Map<string, { jobs: PeerJob[]; running: boolean }>()
+  const peerQueues = new Map<string, PeerJob[]>()
   const PEER_WAIT_MS = 24 * 60 * 60 * 1000
+  // petits fichiers envoyés en même temps (500 photos n'attendent pas chacune
+  // leur tour) ; un gros a le lien pour lui seul
+  const PEER_SMALL = CHUNK_SIZE
+  const PEER_TOGETHER = 3
   const peerStop = new AbortController()
-  const endPeerJob = (job: PeerJob) => {
+  // un envoi attend un ordinateur éteint ou en veille : on guette son retour,
+  // seulement tant que quelque chose attend
+  let waitTimer: ReturnType<typeof setTimeout> | null = null
+  const watchReturn = () => {
+    if (waitTimer || peerStop.signal.aborted) return
+    waitTimer = setTimeout(() => {
+      waitTimer = null
+      for (const [id, jobs] of peerQueues) {
+        if (jobs.length === 0) continue
+        if (!jobs.some((j) => j.busy)) void greet(id).then((ok) => (ok ? pumpPeer(id) : undefined))
+        watchReturn()
+      }
+    }, 5_000)
+    waitTimer.unref?.()
+  }
+  const endPeerJob = (jobs: PeerJob[], job: PeerJob) => {
+    const i = jobs.indexOf(job)
+    if (i >= 0) jobs.splice(i, 1)
     if (job.temp) fs.unlink(job.file, () => {})
   }
-  const queueFileTo = (id: string, file: string, name: string, size: number, temp: boolean) => {
+  const queueFileTo = (id: string, file: string, name: string, size: number, temp: boolean, folder = false) => {
     const d = devices.get(id)
     if (!d) return
     const entry = history.add({ dir: 'out', kind: 'file', name, size, deviceId: id, deviceName: d.name, status: 'progress', ...(temp ? {} : { path: file }) })
-    const q = peerQueues.get(id) ?? { jobs: [], running: false }
-    peerQueues.set(id, q)
-    q.jobs.push({ file, name, size, historyId: entry.id, temp, since: Date.now() })
+    const jobs = peerQueues.get(id) ?? []
+    peerQueues.set(id, jobs)
+    jobs.push({ file, name, size, historyId: entry.id, temp, since: Date.now(), busy: false, memo: folder ? { folder } : {} })
     hub.broadcast('history-changed', {})
-    void pumpPeer(id)
+    pumpPeer(id)
   }
-  const pumpPeer = async (id: string): Promise<void> => {
-    const q = peerQueues.get(id)
-    if (!q || q.running) return
-    q.running = true
+  const pumpPeer = (id: string): void => {
+    const jobs = peerQueues.get(id)
+    if (!jobs || peerStop.signal.aborted) return
+    for (;;) {
+      const busy = jobs.filter((j) => j.busy)
+      const job = jobs.find((j) => !j.busy)
+      if (!job || busy.length >= PEER_TOGETHER) return
+      if (busy.length > 0 && (job.size > PEER_SMALL || busy.some((j) => j.size > PEER_SMALL))) return
+      job.busy = true
+      void sendPeerJob(id, jobs, job)
+        .catch(() => false)
+        .then((goOn) => {
+          job.busy = false
+          if (goOn) pumpPeer(id)
+          else watchReturn()
+        })
+    }
+  }
+  /** Un envoi de la file. Rend false s'il doit attendre (ordinateur éteint). */
+  const sendPeerJob = async (id: string, jobs: PeerJob[], job: PeerJob): Promise<boolean> => {
+    const d = devices.get(id)
+    if (!d?.link || Date.now() - job.since > PEER_WAIT_MS) {
+      history.update(job.historyId, { status: 'error', error: d?.link ? 'peerUnreachable' : 'deviceUnknown' })
+      endPeerJob(jobs, job)
+      return true
+    }
+    const actKey = `peer:${job.historyId}`
+    let lastPush = 0
     try {
-      for (let job = q.jobs[0]; job; job = q.jobs[0]) {
-        const d = devices.get(id)
-        if (!d?.link || Date.now() - job.since > PEER_WAIT_MS) {
-          q.jobs.shift()
-          history.update(job.historyId, { status: 'error', error: d?.link ? 'peerUnreachable' : 'deviceUnknown' })
-          endPeerJob(job)
-          continue
-        }
-        const actKey = `peer:${job.historyId}`
-        let lastPush = 0
-        try {
-          const { client } = clientFor(d)
-          await client.sendFile(
-            job.file,
-            job.name,
-            (bytes, size) => {
-              activity.update(actKey, bytes, size)
-              if (Date.now() - lastPush < 200 && bytes < size) return
-              lastPush = Date.now()
-              hub.broadcast('peer-progress', { deviceId: id, historyId: job.historyId, name: job.name, bytes, size, deviceName: d.name })
-            },
-            peerStop.signal
-          )
-          q.jobs.shift()
-          history.update(job.historyId, { status: 'ok', error: undefined })
-          transferOk('pc_to_phone', kindOf(undefined), job.size)
-          endPeerJob(job)
-          online.set(id, true)
-          devices.seen(id)
-          hub.broadcast('peer-sent', { deviceId: id, historyId: job.historyId, name: job.name, deviceName: d.name })
-        } catch (e) {
-          const err = e instanceof PeerError ? e : new PeerError((e as NodeJS.ErrnoException)?.code === 'ENOENT' ? 'fileGone' : 'internal')
-          if (err.key === 'cancelled') return
-          if (err.key === 'peerUnreachable' || err.key === 'tooManyTransfers') {
-            // éteint ou en veille : l'envoi attend son retour
-            history.update(job.historyId, { error: 'waiting' })
+      await clientFor(d).client.sendFile(
+        job.file,
+        job.name,
+        (bytes, size) => {
+          job.since = Date.now()
+          if (job.waiting) {
+            job.waiting = false
+            history.update(job.historyId, { error: undefined })
             hub.broadcast('history-changed', {})
-            if (err.key === 'peerUnreachable') markOnline(id, false)
-            return
           }
-          q.jobs.shift()
-          history.update(job.historyId, { status: 'error', error: err.key })
-          telemetry.transferFail('pc_to_phone', 'file', err.status, err.key)
-          endPeerJob(job)
-          hub.broadcast('peer-failed', { deviceId: id, historyId: job.historyId, name: job.name, deviceName: d.name, code: err.key })
-        } finally {
-          activity.end(actKey)
-        }
-        hub.broadcast('history-changed', {})
+          activity.update(actKey, bytes, size)
+          if (Date.now() - lastPush < 200 && bytes < size) return
+          lastPush = Date.now()
+          hub.broadcast('peer-progress', { deviceId: id, historyId: job.historyId, name: job.name, bytes, size, deviceName: d.name })
+        },
+        peerStop.signal,
+        job.memo
+      )
+      history.update(job.historyId, { status: 'ok', error: undefined })
+      transferOk('pc_to_phone', kindOf(undefined), job.size)
+      endPeerJob(jobs, job)
+      online.set(id, true)
+      devices.seen(id)
+      hub.broadcast('peer-sent', { deviceId: id, historyId: job.historyId, name: job.name, deviceName: d.name })
+      return true
+    } catch (e) {
+      const err = e instanceof PeerError ? e : new PeerError((e as NodeJS.ErrnoException)?.code === 'ENOENT' ? 'fileGone' : 'internal')
+      if (err.key === 'cancelled') return false
+      if (err.key === 'peerUnreachable' || err.key === 'tooManyTransfers') {
+        // éteint ou en veille : l'envoi attend son retour
+        job.waiting = true
+        history.update(job.historyId, { error: 'waiting' })
+        if (err.key === 'peerUnreachable') markOnline(id, false)
+        return false
       }
+      history.update(job.historyId, { status: 'error', error: err.key })
+      telemetry.transferFail('pc_to_phone', 'file', err.status, err.key)
+      endPeerJob(jobs, job)
+      hub.broadcast('peer-failed', { deviceId: id, historyId: job.historyId, name: job.name, deviceName: d.name, code: err.key })
+      return true
     } finally {
-      q.running = false
+      activity.end(actKey)
+      hub.broadcast('history-changed', {})
     }
   }
   /** Texte vers un ordinateur. `quiet` : copie automatique, aucun message si
@@ -1105,6 +1183,32 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
     }
     req.on('newListener', onNew)
   }
+  /** Corps d'un morceau, dans un ArrayBuffer à lui seul. null : connexion
+   *  coupée avant la fin. */
+  const readChunkBody = (req: Request, max: number): Promise<Uint8Array | 'tooBig' | null> =>
+    new Promise((resolve) => {
+      const announced = Number(req.headers['content-length'])
+      if (announced > max) return resolve('tooBig')
+      let buf = new Uint8Array(Number.isInteger(announced) ? announced : 0)
+      let got = 0
+      req.on('data', (c: Buffer) => {
+        if (got + c.length > max) {
+          req.pause()
+          return resolve('tooBig')
+        }
+        if (got + c.length > buf.length) {
+          // longueur non annoncée : le tampon grandit au fur et à mesure
+          const bigger = new Uint8Array(Math.min(max, Math.max(got + c.length, buf.length * 2)))
+          bigger.set(buf.subarray(0, got))
+          buf = bigger
+        }
+        buf.set(c, got)
+        got += c.length
+      })
+      req.once('end', () => resolve(got === buf.length ? buf : buf.slice(0, got)))
+      req.once('close', () => resolve(null))
+      req.once('error', () => resolve(null))
+    })
   // Corps d'au moins `minBytes` (envoi par Raccourci) : compté comme un
   // transfert, avec sa progression quand la taille est annoncée. `allow` :
   // seulement pour un expéditeur reconnu, sinon n'importe qui sur le wifi
@@ -1299,6 +1403,7 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
   const sameDeviceReplaced = (oldIds: string[], newId: string) => {
     if (oldIds.length === 0) return
     outbox.shareTargets(oldIds, newId)
+    transfers.adopt(oldIds, newId)
     if (oldIds.includes(cfg.lastSendTo)) {
       cfg.lastSendTo = newId
       saveConfig(home, cfg)
@@ -1425,6 +1530,7 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
     res.json({ p: sealJSON(key, { ok: true }, aad(dev.id, 'bye:res')) })
     if (!dev.link) return
     devices.revoke(dev.id)
+    void transfers.dropDevice(dev.id)
     hub.broadcast('device-revoked', { id: dev.id })
     devicesChanged()
   })
@@ -1435,13 +1541,15 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
     // début du transfert (jamais en route : un transfert commencé finit). Le
     // téléphone garde le reste en attente. Pas de `code` : une page plus
     // ancienne montre « Erreur 402 » plutôt qu'un texte faux.
-    if (!license.canStartFile(transfers.activeCount())) {
+    // Un transfert repris a déjà été compté.
+    if (!transfers.resumes(dev.id, payload.meta) && !license.canStartFile(transfers.activeCount())) {
       license.noteRefused()
       return res.status(402).json(license.limitBody())
     }
     try {
       const t = await transfers.init(dev, payload.meta as never)
-      res.json({ p: sealJSON(key, { transferId: t.id }, aad(dev.id, 'init:res')) })
+      // `have` : morceaux déjà écrits ici, à ne pas renvoyer
+      res.json({ p: sealJSON(key, { transferId: t.id, have: t.have, ...(t.resumed ? { resumed: true } : {}) }, aad(dev.id, 'init:res')) })
     } catch (e) {
       const err = e as ApiError
       const meta = payload.meta as { mime?: unknown } | undefined
@@ -1486,53 +1594,42 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
       res.once('close', release)
       next()
     },
-    express.raw({ type: () => true, limit: MAX_CHUNK_BODY }),
     async (req, res) => {
-      const id = String(req.headers['x-wd-device'] ?? '')
-      const dev = id ? devices.get(id) : undefined
+      const release = (req as Request & { wdRelease?: () => void }).wdRelease ?? (() => {})
+      // corps rassemblé dans un tampon à lui seul : il est ensuite donné tel
+      // quel au fil qui le déchiffre et l'écrit, sans autre copie
+      const body = await readChunkBody(req, MAX_CHUNK_BODY)
+      if (body === null) return // connexion coupée en route
+      if (body === 'tooBig') return res.status(413).json({ code: 'internal' })
+      // l'appareil ou le transfert a pu partir pendant la réception
+      const dev = devices.get(String(req.headers['x-wd-device'] ?? ''))
       if (!dev) return res.status(403).json({ code: 'deviceUnknown' })
       const t = transfers.get(String(req.params.tid))
       if (!t || t.deviceId !== dev.id) return res.status(404).json({ code: 'transferNotFound' })
       const n = Number(req.params.n)
-      if (!Number.isInteger(n) || n < 0 || n >= t.chunks) return res.status(400).json({ code: 'badIndex' })
-      // ré-émission d'un chunk déjà écrit (reprise / envoi parallèle) : ack idempotent
-      if (t.have.has(n)) return res.json({ received: t.received })
-      if (!Buffer.isBuffer(req.body)) return res.status(400).json({ code: 'missingBody' })
-      // même déchiffrement double-clé que phoneAuth (fenêtre de rotation).
-      // req.body (Buffer) EST déjà un Uint8Array : pas de copie inutile de 8 Mo.
-      let plain: Uint8Array | undefined
-      for (const cand of devices.candidateKeys(dev.id)) {
-        try {
-          plain = open(cand.key, req.body, aad(dev.id, 'chunk', `${t.id}|${n}`))
-          if (cand.pending) devices.promoteKey(dev.id)
-          break
-        } catch {
-          // clé suivante
-        }
-      }
-      const release = (req as Request & { wdRelease?: () => void }).wdRelease ?? (() => {})
-      if (!plain) {
-        release()
-        // le téléphone abandonnera : si le transfert expire ensuite, c'est la raison
-        t.lastErrorKey = 'badChunk'
-        t.lastErrorStatus = 403
-        return res.status(403).json({ code: 'badChunk' })
-      }
-      // morceau authentique : les octets en route depuis cette adresse
-      // comptent désormais dans la progression du PC
-      ;(t.trustedFrom ??= new Set()).add(req.socket.remoteAddress ?? '')
+      if (body.length === 0 && !t.have.has(n)) return res.status(400).json({ code: 'missingBody' })
+      // même essai double-clé que phoneAuth (fenêtre de rotation)
+      const keys = devices.candidateKeys(dev.id)
+      const from = req.socket.remoteAddress ?? ''
       try {
         // octets en route retirés au moment même où le morceau compte dans
         // t.bytes : la barre du PC ne recule pas entre les deux
-        await transfers.writeChunk(t, n, plain, release)
-        release()
+        const used = await transfers.receive(t, n, body, keys.map((k) => k.key), aad(dev.id, 'chunk', `${t.id}|${n}`), release)
+        if (used >= 0) {
+          if (keys[used]?.pending) devices.promoteKey(dev.id)
+          // morceau authentique : les octets en route depuis cette adresse
+          // comptent désormais dans la progression du PC
+          ;(t.trustedFrom ??= new Set()).add(from)
+        }
         res.json({ received: t.received })
       } catch (e) {
-        release()
         const err = e as ApiError
+        // si le transfert expire ensuite, c'est la raison
         t.lastErrorKey = err.key ?? 'internal'
         t.lastErrorStatus = httpStatus(err.code)
-        res.status(httpStatus(err.code)).json({ error: err.message })
+        res.status(httpStatus(err.code)).json({ code: err.key ?? 'internal', error: err.message })
+      } finally {
+        release()
       }
     }
   )
@@ -1545,22 +1642,35 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
     const dev = id ? devices.get(id) : undefined
     if (!dev) return res.status(403).json({ code: 'deviceUnknown' })
     const t = transfers.get(String(req.params.tid))
-    if (!t || t.deviceId !== dev.id) return res.status(404).json({ code: 'transferNotFound' })
+    if (!t || t.deviceId !== dev.id) {
+      // déjà rangé, mais la réponse s'est perdue : tout est là, il ne reste
+      // qu'à redemander « fini »
+      const d = transfers.finished(String(req.params.tid), dev.id)
+      if (d) return res.json({ received: d.chunks, chunks: d.chunks, bytes: d.size, size: d.size, have: Array.from({ length: d.chunks }, (_, i) => i) })
+      return res.status(404).json({ code: 'transferNotFound' })
+    }
     // `have` = indices déjà reçus : le téléphone reprend en ne renvoyant QUE ce
     // qui manque (envoi parallèle, reprise après coupure), à l'octet près.
-    res.json({ received: t.received, chunks: t.chunks, bytes: t.bytes, size: t.size, have: [...t.have] })
+    res.json({ received: t.received, chunks: t.chunks, bytes: t.bytes, size: t.size, have: [...t.have].sort((a, b) => a - b) })
   })
 
   app.post('/api/phone/transfer/:tid/finish', jsonSmall, phoneAuth('finish'), async (req, res) => {
     const { dev, key, payload } = wd(req)
-    const t = transfers.get(String(req.params.tid))
+    const tid = String(req.params.tid)
+    const t = transfers.get(tid)
+    const before = payload.transferId === tid ? transfers.finished(tid, dev.id) : undefined
+    if (before) return res.json({ p: sealJSON(key, { ok: true, name: before.name }, aad(dev.id, 'finish:res')) })
     if (!t || t.deviceId !== dev.id || payload.transferId !== t.id)
       return res.status(404).json({ code: 'transferNotFound' })
     try {
       const finalPath = await transfers.finish(t)
-      devices.touch(dev.id)
-      transferOk('phone_to_pc', kindOf(t.mime), t.size)
-      license.countFiles(1)
+      if (!t.counted) {
+        t.counted = true
+        devices.touch(dev.id)
+        transferOk('phone_to_pc', kindOf(t.mime), t.size)
+        license.countFiles(1)
+      }
+      if (res.destroyed || req.socket.destroyed) transfers.noteUnacked(t.id)
       res.json({ p: sealJSON(key, { ok: true, name: path.basename(finalPath) }, aad(dev.id, 'finish:res')) })
     } catch (e) {
       const err = e as ApiError
@@ -1713,75 +1823,114 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
     // un élément destiné à un autre téléphone répond comme un élément absent
     if (!item || payload.itemId !== item.id || !outbox.visibleTo(item, dev.id)) return dlFail(404, 'itemNotFound')
     if (item.kind !== 'file' || !item.filePath) return dlFail(400, 'notAFile')
-    // createReadStream ne lève rien pour un fichier absent (l'erreur arrive
-    // pendant la lecture) : on vérifie avant d'envoyer le moindre octet
+    // reprise : première trame voulue (les précédentes sont déjà au téléphone)
+    const first = payload.from === undefined ? 0 : Number(payload.from)
+    if (!Number.isInteger(first) || first < 0) return dlFail(400, 'badIndex')
+    let fh: fs.promises.FileHandle
+    let st: fs.Stats
     try {
-      if (!(await fs.promises.stat(item.filePath)).isFile()) return dlFail(410, 'fileGone')
+      fh = await fs.promises.open(item.filePath, 'r')
     } catch {
       return dlFail(410, 'fileGone')
     }
+    const closeFile = () => fh.close().catch(() => {})
+    try {
+      st = await fh.stat()
+    } catch {
+      await closeFile()
+      return dlFail(410, 'fileGone')
+    }
+    if (!st.isFile()) {
+      await closeFile()
+      return dlFail(410, 'fileGone')
+    }
+    const size = st.size
+    const frames = Math.ceil(size / DL_FRAME)
+    // fichier modifié depuis que le téléphone a lu la liste : elle est remise à
+    // jour, et une reprise ne mélange jamais l'ancien et le nouveau
+    const tag = outbox.refresh(item, st)
+    if ((typeof payload.tag === 'string' && payload.tag !== tag) || first > frames) {
+      await closeFile()
+      return typeof payload.tag === 'string' && payload.tag !== tag ? dlFail(409, 'fileChanged') : dlFail(400, 'badIndex')
+    }
     const dlKey = `${item.id}|${dev.id}`
-    const stream = fs.createReadStream(item.filePath, { highWaterMark: 4 * 1024 * 1024 })
     res.setHeader('Content-Type', 'application/octet-stream')
     res.setHeader('Cache-Control', 'no-store')
-    // si le client se déconnecte (téléphone qui quitte le wifi, onglet fermé),
-    // on détruit le flux disque immédiatement : sinon fuite de descripteur.
+    // le client se déconnecte (téléphone qui quitte le wifi, onglet fermé) :
+    // tout s'arrête, et ce qui attend le réseau est réveillé
     let aborted = false
+    let wakeUp: (() => void) | null = null
     const onClose = () => {
       aborted = true
-      stream.destroy()
+      wakeUp?.()
     }
     res.once('close', onClose)
-    let index = 0
     // clé propre à CE téléchargement : deux téléphones (ou deux essais) du même
     // fichier ont chacun leur progression
     const actKey = `dl:${randomToken(6)}`
-    let sentBytes = 0
+    let sentBytes = Math.min(size, first * DL_FRAME)
     let lastPush = 0
     let completed = false
+    // trames lues et chiffrées d'avance, envoyées dans l'ordre
+    const ahead: Promise<Uint8Array[]>[] = []
+    let queued = 0
+    let next = first
+    const fill = () => {
+      while (ahead.length < DL_AHEAD && next < frames) {
+        const n = next++
+        const job = sealFromFile(fh.fd, n * DL_FRAME, Math.min(DL_FRAME, size - n * DL_FRAME), key, aad(dev.id, 'dl', `${item.id}|${n}`))
+        job.catch(() => {})
+        ahead.push(job)
+      }
+    }
     try {
-      for await (const chunk of stream) {
-        if (aborted || res.writableEnded) break
-        sentBytes += (chunk as Buffer).length
-        activity.update(actKey, sentBytes, item.size ?? 0)
+      for (let n = first; n < frames && !aborted; n++) {
+        fill()
+        const parts = await ahead.shift()!
+        if (aborted) break
+        const plain = Math.min(DL_FRAME, size - n * DL_FRAME)
+        const len = Buffer.alloc(4)
+        len.writeUInt32BE(plain + 40, 0)
+        queued++
+        res.cork()
+        res.write(len)
+        parts.forEach((p, i) =>
+          res.write(p, (err) => {
+            if (!err) freePart(p)
+            if (i < parts.length - 1) return
+            queued--
+            wakeUp?.()
+          })
+        )
+        res.uncork()
+        // une trame d'avance dans la file du réseau : il n'en manque jamais
+        while (!aborted && queued >= DL_QUEUED) await new Promise<void>((resolve) => (wakeUp = resolve))
+        wakeUp = null
+        sentBytes += plain
+        activity.update(actKey, sentBytes, size)
         // progression et vitesse sur la page du PC, 2 fois par seconde au plus
         const now = Date.now()
         if (now - lastPush > 500) {
           lastPush = now
-          hub.broadcast('outbox-progress', { itemId: item.id, bytes: sentBytes, size: item.size ?? 0, deviceName: dev.name })
+          hub.broadcast('outbox-progress', { itemId: item.id, bytes: sentBytes, size, deviceName: dev.name })
         }
-        const sealed = seal(key, chunk as Buffer, aad(dev.id, 'dl', `${item.id}|${index}`))
-        const len = Buffer.alloc(4)
-        len.writeUInt32BE(sealed.length, 0)
-        // deux écritures (entête + charge) : évite un Buffer.concat/copie par frame
-        res.write(len)
-        const okWrite = res.write(sealed)
-        if (!okWrite) {
-          // attendre le drain, mais débloquer si la connexion se ferme
-          await new Promise<void>((resolve) => {
-            const done = () => {
-              res.off('drain', done)
-              res.off('close', done)
-              resolve()
-            }
-            res.once('drain', done)
-            res.once('close', done)
-          })
-        }
-        index++
       }
       if (aborted) return
+      // modifié pendant l'envoi : la réponse est coupée net, jamais finie
+      // comme si elle était bonne
+      const end = await fh.stat()
+      if (end.size !== size || end.mtimeMs !== st.mtimeMs) throw new Error('fichier modifié')
       res.end()
       // réussite comptée seulement quand le téléphone confirme avoir tout reçu
       // et déchiffré (/api/phone/report). Re-téléchargement du même fichier par
       // le même téléphone : pas recompté.
-      if (!item.downloads[dev.id]) awaitingPhoneOk.set(dlKey, { ts: Date.now(), kind: kindOf(item.mime), size: item.size })
+      if (!item.downloads[dev.id]) awaitingPhoneOk.set(dlKey, { ts: Date.now(), kind: kindOf(item.mime), size })
       outbox.markDownloaded(item.id, dev.id)
       history.add({
         dir: 'out',
         kind: 'file',
         name: item.name,
-        size: item.size,
+        size,
         deviceId: dev.id,
         deviceName: dev.name,
         status: 'ok',
@@ -1798,7 +1947,8 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
       if (!res.writableEnded) res.destroy()
     } finally {
       res.off('close', onClose)
-      stream.destroy()
+      // un fil lit peut-être encore ce fichier : refermé après lui
+      void Promise.allSettled(ahead).then(closeFile)
       activity.end(actKey)
       // téléchargement interrompu (téléphone parti, page fermée, morceau
       // refusé) : la page du PC retire sa ligne « Vers iPhone : 42 % »
@@ -2141,6 +2291,9 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
         autoUpdate: cfg.autoUpdate,
         // absent hors app de bureau : pas de clic droit à régler
         sounds: cfg.sounds,
+        clickSounds: cfg.clickSounds,
+        notifications: cfg.notifications,
+        motion: cfg.motion,
         shellMenu: opts.onDevicesChanged ? cfg.shellMenu : undefined,
         basicStats: cfg.basicStats,
         telemetryConsent: cfg.telemetryConsent,
@@ -2450,6 +2603,7 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
     // un ordinateur : prévenu, pour que la liaison parte des deux côtés
     if (gone?.link) void clientFor(gone).client.bye().catch(() => {})
     if (!devices.revoke(String(req.params.id))) return res.status(404).json({ code: 'deviceNotFound' })
+    void transfers.dropDevice(String(req.params.id))
     hub.broadcast('device-revoked', { id: String(req.params.id) })
     devicesChanged()
     res.json({ ok: true })
@@ -2542,24 +2696,25 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
   // de la page) : « Ouvrir » l'ouvre avec son application habituelle, seulement
   // pour les photos, vidéos, sons et documents ; un programme ou un script n'est
   // jamais lancé d'un clic, il est montré dans son dossier.
+  const receivedFile = (id: unknown): { path: string; name: string; st: fs.Stats } | null => {
+    const e = typeof id === 'string' ? history.list(300).find((x) => x.id === id) : undefined
+    if (!e || e.dir !== 'in' || e.kind !== 'file' || e.status !== 'ok' || !e.path || !path.isAbsolute(e.path)) return null
+    try {
+      const st = fs.statSync(e.path)
+      return st.isFile() ? { path: e.path, name: e.name ?? path.basename(e.path), st } : null
+    } catch {
+      return null
+    }
+  }
   admin.post('/open-received', jsonSmall, (req, res) => {
     const body = (req.body ?? {}) as { id?: unknown; reveal?: unknown }
-    const e = typeof body.id === 'string' ? history.list(300).find((x) => x.id === body.id) : undefined
-    if (!e || e.dir !== 'in' || e.kind !== 'file' || e.status !== 'ok' || !e.path || !path.isAbsolute(e.path)) {
-      return res.status(404).json({ code: 'fileGone' })
-    }
-    let st: fs.Stats
-    try {
-      st = fs.statSync(e.path)
-    } catch {
-      return res.status(404).json({ code: 'fileGone' })
-    }
-    if (!st.isFile()) return res.status(404).json({ code: 'fileGone' })
-    const open = body.reveal !== true && opensDirectly(e.path)
-    if (open && opts.openPath) opts.openPath(e.path)
-    else if (!open && opts.revealPath) opts.revealPath(e.path)
+    const f = receivedFile(body.id)
+    if (!f) return res.status(404).json({ code: 'fileGone' })
+    const open = body.reveal !== true && opensDirectly(f.path)
+    if (open && opts.openPath) opts.openPath(f.path)
+    else if (!open && opts.revealPath) opts.revealPath(f.path)
     else {
-      const [cmd, args] = open ? [systemOpener(), [e.path]] : revealCommand(e.path)
+      const [cmd, args] = open ? [systemOpener(), [f.path]] : revealCommand(f.path)
       const child = spawn(cmd, args, { detached: true, stdio: 'ignore' })
       child.on('error', () => {})
       child.unref()
@@ -2567,38 +2722,84 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
     res.json({ ok: true, opened: open })
   })
 
+  // Aperçu d'un fichier reçu (barre d'espace) : celui du système quand il
+  // existe (Coup d'œil du Mac), sinon la fenêtre le dessine elle-même à partir
+  // de /received/:id. `view` dit comment.
+  admin.post('/preview', jsonSmall, (req, res) => {
+    const f = receivedFile((req.body as { id?: unknown } | undefined)?.id)
+    if (!f) return res.status(404).json({ code: 'fileGone' })
+    if (opts.previewPath) {
+      opts.previewPath(f.path, f.name)
+      return res.json({ ok: true, view: 'system' })
+    }
+    const ext = path.extname(f.path).slice(1).toLowerCase()
+    const type = PREVIEW_TYPES[ext]
+    const view = type ? (type === 'application/pdf' ? 'pdf' : type.split('/')[0]) : PREVIEW_TEXT.test(f.path) ? 'text' : isMedia(undefined, f.path) && opts.thumbnail ? 'thumb' : 'none'
+    res.json({ ok: true, view, name: f.name, size: f.st.size })
+  })
+  admin.get('/received/:id', (req, res) => {
+    const f = receivedFile(String(req.params.id))
+    if (!f) return res.status(404).end()
+    res.setHeader('Content-Security-Policy', CSP_PREVIEW)
+    res.setHeader('Cache-Control', 'private, no-store')
+    const type = PREVIEW_TYPES[path.extname(f.path).slice(1).toLowerCase()]
+    if (type) {
+      // lecture par morceaux (Range) : une vidéo de 4 Go démarre tout de suite
+      res.type(type)
+      return res.sendFile(f.path, { dotfiles: 'allow', cacheControl: false }, (err) => {
+        if (err && !res.headersSent) res.status(404).end()
+      })
+    }
+    if (!PREVIEW_TEXT.test(f.path)) return res.status(415).end()
+    res.type('text/plain; charset=utf-8')
+    fs.createReadStream(f.path, { end: PREVIEW_TEXT_MAX - 1 }).on('error', () => res.destroy()).pipe(res)
+  })
+
   // Miniature d'une photo ou d'une vidéo reçue, pour la barre latérale et
   // l'historique : celle du système (app de bureau : HEIC, vidéos), sinon le
   // fichier lui-même quand le navigateur sait l'afficher. Gardée en mémoire.
   const thumbCache = new Map<string, Buffer>()
   admin.get('/thumb/:id', async (req, res) => {
-    const e = history.list(300).find((x) => x.id === String(req.params.id))
-    if (!e || e.dir !== 'in' || e.kind !== 'file' || e.status !== 'ok' || !e.path || !path.isAbsolute(e.path) || !isMedia(undefined, e.path)) {
-      return res.status(404).end()
-    }
-    let st: fs.Stats
-    try {
-      st = fs.statSync(e.path)
-    } catch {
-      return res.status(404).end()
-    }
-    if (!st.isFile()) return res.status(404).end()
+    const f = receivedFile(String(req.params.id))
+    if (!f || !isMedia(undefined, f.path)) return res.status(404).end()
+    const big = req.query.big === '1'
     res.setHeader('Cache-Control', 'private, max-age=3600')
-    const cacheKey = `${e.id}|${st.mtimeMs}|${st.size}`
+    const cacheKey = `${req.params.id}|${big ? 'g' : ''}|${f.st.mtimeMs}|${f.st.size}`
     const hit = thumbCache.get(cacheKey)
     if (hit) return res.type('png').send(hit)
     if (opts.thumbnail) {
-      const png = await opts.thumbnail(e.path, 160).catch(() => null)
+      const png = await opts.thumbnail(f.path, big ? 1400 : 160).catch(() => null)
       if (png && png.length > 0) {
-        thumbCache.set(cacheKey, png)
+        if (!big) thumbCache.set(cacheKey, png)
         if (thumbCache.size > 300) thumbCache.delete(thumbCache.keys().next().value as string)
         return res.type('png').send(png)
       }
     }
-    const ext = /\.(jpe?g|png|gif|webp|avif|bmp)$/i.exec(e.path)?.[1]?.toLowerCase()
-    if (!ext || st.size > 40 * 1024 * 1024) return res.status(404).end()
+    const ext = /\.(jpe?g|png|gif|webp|avif|bmp)$/i.exec(f.path)?.[1]?.toLowerCase()
+    if (!ext || f.st.size > 40 * 1024 * 1024) return res.status(404).end()
     res.type(ext === 'jpg' ? 'jpeg' : ext)
-    fs.createReadStream(e.path).on('error', () => res.destroy()).pipe(res)
+    fs.createReadStream(f.path).on('error', () => res.destroy()).pipe(res)
+  })
+
+  // Titre d'une vidéo YouTube copiée ou reçue, à côté de sa vignette. Seule
+  // cette adresse fixe est jointe, sans cookie ; l'identifiant est vérifié.
+  const ytTitles = new Map<string, string>()
+  admin.get('/youtube/:id', async (req, res) => {
+    const id = String(req.params.id)
+    if (!/^[\w-]{11}$/.test(id)) return res.status(400).end()
+    let title = ytTitles.get(id)
+    if (title === undefined) {
+      try {
+        const r = await fetch(`https://www.youtube.com/oembed?format=json&url=${encodeURIComponent('https://www.youtube.com/watch?v=' + id)}`, { signal: AbortSignal.timeout(4000), redirect: 'error' })
+        const j = r.ok ? ((await r.json()) as { title?: unknown }) : {}
+        title = typeof j.title === 'string' ? j.title.slice(0, 200) : ''
+        ytTitles.set(id, title)
+        if (ytTitles.size > 300) ytTitles.delete(ytTitles.keys().next().value as string)
+      } catch {
+        title = ''
+      }
+    }
+    res.json({ title })
   })
 
   admin.post('/open-url', jsonSmall, (req, res) => {
@@ -2680,6 +2881,9 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
     if (typeof body.autoUpdate === 'boolean') cfg.autoUpdate = body.autoUpdate
     if (typeof body.shellMenu === 'boolean') cfg.shellMenu = body.shellMenu
     if (typeof body.sounds === 'boolean') cfg.sounds = body.sounds
+    if (typeof body.clickSounds === 'boolean') cfg.clickSounds = body.clickSounds
+    if (typeof body.notifications === 'boolean') cfg.notifications = body.notifications
+    if (body.motion === 'auto' || body.motion === 'full' || body.motion === 'reduced') cfg.motion = body.motion
     if (typeof body.basicStats === 'boolean' || typeof body.telemetryConsent === 'boolean') {
       const basic = typeof body.basicStats === 'boolean' ? body.basicStats : cfg.basicStats
       // couper la base coupe aussi le détaillé, sauf « oui » explicite dans la même requête
@@ -2909,6 +3113,10 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
   // été quitté, l'ancien Flitdrop le tient encore un instant. Basculer tout
   // de suite (et mémoriser l'autre port) cassait l'appairage des téléphones
   // et leur icône d'écran d'accueil, qui visent l'adresse et le port d'avant.
+  // transferts interrompus relus avant la première requête (5 s au plus : un
+  // disque externe endormi ne retarde pas l'ouverture de la fenêtre)
+  await Promise.race([transfers.ready, new Promise<void>((r) => setTimeout(r, 5000).unref?.())])
+
   const candidates = portCandidates(wantedPort)
   const waitWanted = opts.port === undefined ? PORT_WAIT_MS : 0
   const firstTry = Date.now()
@@ -2970,7 +3178,7 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
       try {
         const st = await fs.promises.stat(p)
         if (!st.isFile() && !st.isDirectory()) continue
-        if (st.isFile() && (st.size === 0 || st.size > cfg.maxFileMB * 1024 * 1024)) continue
+        if (st.isFile() && st.size > cfg.maxFileMB * 1024 * 1024) continue
         const base = sanitizeFilename(path.basename(path.resolve(p)))
         const copy = async (): Promise<{ file: string; name: string; size: number }> => {
           const name = st.isDirectory() ? `${base}.zip` : base
@@ -2985,7 +3193,7 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
           if (st.isFile()) queueFileTo(id, path.resolve(p), base, st.size, false)
           else {
             const z = await copy()
-            queueFileTo(id, z.file, z.name, z.size, true)
+            queueFileTo(id, z.file, z.name, z.size, true, true)
           }
         }
         if (to.toPhones) {
@@ -3024,7 +3232,7 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
     home,
     adminUrl,
     addLocalFiles,
-    sendTargets: () => activeDevices().map((d) => ({ id: d.id, name: d.name, computer: d.computer })),
+    sendTargets: () => activeDevices().map((d) => ({ id: d.id, name: d.name, computer: d.computer, kind: d.computer ? 'computer' : d.platform === 'ipad' ? 'tablet' : 'phone' })),
     addClipboardImage,
     pollClipboard,
     telemetry,
@@ -3040,15 +3248,20 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
       clearInterval(clipPurgeTimer)
       clearInterval(pendingTimer)
       clearInterval(peerTimer)
-      clearInterval(waitTimer)
       peerStop.abort()
+      if (waitTimer) clearTimeout(waitTimer)
       discovery.stop()
       await transfers.closeAll()
       wss.close()
       const closed = new Promise<void>((resolve) => server.close(() => resolve()))
       // connexions gardées ouvertes (65 s) mais inactives : fermées tout de suite
       server.closeIdleConnections?.()
+      // un morceau encore en route sur un lien lent ne retient pas la fermeture :
+      // il sera redemandé
+      const cut = setTimeout(() => server.closeAllConnections?.(), 400)
       await closed
+      clearTimeout(cut)
+      stopSealPool()
     },
   }
 }

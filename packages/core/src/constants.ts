@@ -13,9 +13,12 @@ export const DEFAULT_MAX_FILE_MB = 8192
 export const MAX_TEXT_BYTES = 1024 * 1024
 export const OUTBOX_MAX_ITEMS = 50
 export const MAX_ACTIVE_TRANSFERS_PER_DEVICE = 4
-// large fenêtre : un téléphone qui se met en veille puis revient reprend son
-// transfert tant qu'il ne dépasse pas ce délai d'inactivité.
+// sans nouvelles depuis ce délai, un transfert est mis en pause : la fenêtre ne
+// le montre plus « en cours », mais ses morceaux restent sur le disque.
 export const TRANSFER_IDLE_TIMEOUT_MS = 30 * 60 * 1000
+// un transfert en pause garde ses morceaux pendant ce délai : le même fichier
+// renvoyé (ou le même transfert repris) ne repart pas de zéro.
+export const TRANSFER_KEEP_MS = 3 * 24 * 60 * 60 * 1000
 // un QR d'appairage non scanné expire vite : la fenêtre où une photo du QR
 // serait exploitable reste minimale (le vrai téléphone scanne en quelques sec).
 export const PENDING_PAIRING_TTL_MS = 3 * 60 * 1000

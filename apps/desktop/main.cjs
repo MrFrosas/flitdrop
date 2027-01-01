@@ -6,6 +6,7 @@ const {
   Notification,
   clipboard,
   nativeImage,
+  nativeTheme,
   shell,
   dialog,
   powerMonitor,
@@ -15,6 +16,7 @@ const {
 const path = require('node:path')
 const fs = require('node:fs')
 const os = require('node:os')
+const { execFile } = require('node:child_process')
 
 let win = null
 let tray = null
@@ -31,6 +33,9 @@ let macUpdate = null
 // la première ouverture de la fenêtre
 let dockHidden = false
 const isMacOS = process.platform === 'darwin'
+// Windows n'affiche les notifications que sous l'identité du raccourci posé
+// par l'installeur (appId d'electron-builder.yml)
+if (process.platform === 'win32') app.setAppUserModelId('app.flitdrop.desktop')
 
 // i18n : fonctions du bundle coeur, chargées au démarrage. `tr` traduit selon le
 // réglage de langue du PC, sinon la locale du système d'exploitation.
@@ -152,6 +157,57 @@ function watchTransfers() {
     keepAwake = null
   }
 }
+
+// Notification quand quelque chose arrive, sauf si la fenêtre est déjà devant.
+// Un clic montre le fichier dans son dossier ; un texte ouvre la fenêtre.
+// Gardées en mémoire tant qu'elles sont affichées (sinon le clic se perd).
+const shownNotices = new Set()
+let arrivals = null
+function onCoreEvent(type, data) {
+  if (!host || !host.ArrivalNotices) return
+  if (type !== 'transfer-done' && type !== 'text-received') return
+  arrivals = arrivals || new host.ArrivalNotices({ show: showArrival })
+  arrivals.event(type, data)
+}
+function showArrival(a) {
+  if (!core || core.cfg.notifications === false || !Notification.isSupported()) return null
+  if (win && !win.isDestroyed() && win.isVisible() && win.isFocused()) return null
+  const n = a.files.length
+  const note = new Notification({
+    title: n === 0 ? tr(a.text && a.text.copied ? 'notif.textCopied' : 'notif.text') : n === 1 ? a.files[0].name : tr('notif.arrived', { n }),
+    body: n === 0 ? tr('notif.from', { name: a.device }) : tr('notif.fromOpen', { name: a.device }),
+    silent: a.update || core.cfg.sounds === false,
+  })
+  const done = () => shownNotices.delete(note)
+  note.on('click', () => {
+    done()
+    const last = a.files[n - 1]
+    if (last && fs.existsSync(last.path)) shell.showItemInFolder(last.path)
+    else showWindow()
+  })
+  note.on('close', done)
+  note.on('failed', done)
+  shownNotices.add(note)
+  if (shownNotices.size > 20) shownNotices.delete(shownNotices.values().next().value)
+  note.show()
+  return () => note.close()
+}
+
+// Windows : boutons réduire, agrandir et fermer, posés sur la page.
+function titleBarLook() {
+  return { color: '#00000000', symbolColor: nativeTheme.shouldUseDarkColors ? '#eef3ff' : '#0d1b3e', height: 40 }
+}
+// Le thème choisi dans Flitdrop vaut aussi pour le cadre de la fenêtre, les
+// menus et les boîtes de dialogue.
+function followTheme() {
+  const theme = core && core.cfg.theme
+  nativeTheme.themeSource = theme === 'light' || theme === 'dark' ? theme : 'system'
+}
+nativeTheme.on('updated', () => {
+  if (!win || win.isDestroyed()) return
+  win.setBackgroundColor(nativeTheme.shouldUseDarkColors ? '#0a1022' : '#f6f9ff')
+  if (process.platform === 'win32') win.setTitleBarOverlay(titleBarLook())
+})
 
 // Montre la fenêtre, et l'icône du Dock si elle était cachée (lancement à
 // l'ouverture de session sur Mac).
@@ -297,6 +353,13 @@ async function shareFiles(paths, to) {
     return
   }
   const n = await core.addLocalFiles(paths, to)
+  // rien de relié : la fenêtre d'ajout s'ouvre, et les fichiers partent dès
+  // que le téléphone est là
+  if (core.sendTargets().length === 0 && win) {
+    showWindow()
+    win.webContents.executeJavaScript("document.querySelector('dialog[open], .modal:not(.hidden)') || (document.querySelector('.tile.add .pick') || document.getElementById('btnPair2'))?.click()").catch(() => {})
+    return
+  }
   // appareil choisi, et le seul à recevoir : son nom dans la notification
   const target = to ? core.sendTargets().find((d) => d.id === to) : undefined
   // Flitdrop Pro, version gratuite : limite du jour atteinte, le reste n'a
@@ -320,20 +383,70 @@ async function shareFiles(paths, to) {
   }
 }
 
-// « Envoyer vers mon iPhone » dans le clic droit (Explorateur, Finder) : une
-// entrée par appareil, à jour à chaque ajout, renommage ou retrait. Jamais en
-// développement : les menus viseraient Electron.
+// Flitdrop dans le clic droit (Explorateur, Finder) : toujours là, à jour à
+// chaque ajout, renommage ou retrait d'appareil. Jamais en développement : les
+// menus viseraient Electron.
+// Mac : une extension du Finder (mac-menu/), au premier niveau du clic droit.
+// Si macOS ne l'a pas activée, les actions rapides prennent le relais.
+const FINDER_ID = 'app.flitdrop.desktop.finder'
+const finderDir = () => path.join(os.homedir(), '.flitdrop', 'menu')
+const pluginkit = (...args) =>
+  new Promise((resolve) => execFile('/usr/bin/pluginkit', args, { timeout: 10_000 }, (_e, out) => resolve(String(out || ''))))
+let finderState = '' // '' pas encore regardé, 'on', 'off'
+let finderWatch = null
+
+async function enableFinderMenu(on) {
+  const ext = path.resolve(process.execPath, '..', '..', 'PlugIns', 'FlitdropFinder.appex')
+  if (!fs.existsSync(ext)) return false
+  const mark = path.join(finderDir(), 'active')
+  if (!on) {
+    await pluginkit('-e', 'ignore', '-i', FINDER_ID)
+    fs.rmSync(mark, { force: true })
+    return false
+  }
+  await pluginkit('-a', ext)
+  // activée une seule fois : coupée ensuite dans les Réglages de macOS, elle
+  // le reste
+  if (!fs.existsSync(mark)) {
+    await pluginkit('-e', 'use', '-i', FINDER_ID)
+    fs.writeFileSync(mark, '')
+  }
+  return /^\s*\+/m.test(await pluginkit('-m', '-i', FINDER_ID))
+}
+
+function takeFinderJobs() {
+  if (!core || !host.takeFinderJobs) return
+  for (const j of host.takeFinderJobs(finderDir())) void shareFiles(j.paths, j.to)
+}
+
+let menuQueue = Promise.resolve()
 function syncContextMenu() {
+  menuQueue = menuQueue.then(syncContextMenuNow).catch(() => {})
+}
+async function syncContextMenuNow() {
   if (!core || !host || !host.syncShellMenu || !app.isPackaged) return
   const on = !core.cfg || core.cfg.shellMenu !== false
-  void host.syncShellMenu(on ? core.sendTargets() : [], {
+  const devices = core.sendTargets()
+  let targets = on ? devices : []
+  if (on && devices.length === 0 && host.ANY_DEVICE) targets = [{ id: host.ANY_DEVICE, name: tr('menu.send') }]
+  if (isMacOS && host.writeFinderList) {
+    host.writeFinderList(finderDir(), devices, devices.length > 1 ? 'Flitdrop' : tr('menu.send'), tr('menu.sendTo', { name: '%@' }))
+    const wanted = on ? 'on' : 'off'
+    if (!finderState.startsWith(wanted)) finderState = (await enableFinderMenu(on)) ? 'on' : on ? 'on-sans' : 'off'
+    if (finderState === 'on') {
+      targets = []
+      if (!finderWatch) finderWatch = fs.watch(finderDir(), () => takeFinderJobs())
+    }
+    takeFinderJobs()
+  }
+  await host.syncShellMenu(targets, {
     platform: process.platform,
     exe: process.execPath,
     appPath: isMacOS ? path.resolve(process.execPath, '..', '..', '..') : undefined,
     homeDir: os.homedir(),
     sendToDir: process.platform === 'win32' ? path.join(app.getPath('appData'), 'Microsoft', 'Windows', 'SendTo') : undefined,
     writeShortcut: (file, o) => shell.writeShortcutLink(file, 'create', { target: o.target, args: o.args, icon: o.icon, iconIndex: o.iconIndex }),
-    label: (name) => tr('menu.sendTo', { name }),
+    label: (name) => (name === tr('menu.send') ? name : tr('menu.sendTo', { name })),
   })
 }
 
@@ -463,7 +576,17 @@ if (!gotLock) {
       onSettingsChanged: () => {
         if (clipWatcher) clipWatcher.poke()
         syncContextMenu()
+        followTheme()
       },
+      onEvent: onCoreEvent,
+      // barre d'espace dans l'historique : Coup d'œil du Mac
+      ...(isMacOS
+        ? {
+            previewPath: (file, name) => {
+              if (win && !win.isDestroyed()) win.previewFile(file, name)
+            },
+          }
+        : {}),
       // autres ordinateurs Flitdrop du réseau, et menus du clic droit
       discovery: true,
       onDevicesChanged: () => syncContextMenu(),
@@ -574,37 +697,33 @@ if (!gotLock) {
     const winOpts = {
       width: 1160,
       height: 760,
-      minWidth: 940,
-      minHeight: 620,
+      minWidth: 420,
+      minHeight: 560,
       autoHideMenuBar: true,
       title: 'Flitdrop',
       show: false,
       // Windows exige un .ico pour l'icône de fenêtre/barre des tâches ; un .png
       // y laisse l'icône par défaut. macOS/Linux prennent le .png.
       icon: path.join(__dirname, 'build', process.platform === 'win32' ? 'icon.ico' : 'icon.png'),
-      webPreferences: { contextIsolation: true, nodeIntegration: false, backgroundThrottling: true, preload: path.join(__dirname, 'preload.cjs') },
+      webPreferences: { contextIsolation: true, nodeIntegration: false, backgroundThrottling: true, plugins: true, preload: path.join(__dirname, 'preload.cjs') },
       // démarrage caché : la page ne dessine rien (ni l'animation du radar)
       // avant la première ouverture. Seulement dans ce cas : sinon
       // 'ready-to-show' ne viendrait jamais et la fenêtre ne s'afficherait pas.
       paintWhenInitiallyHidden: !startHidden,
     }
+    // la page est opaque : un fond uni (celui de la page, clair ou sombre) évite
+    // le flash à l'ouverture et épargne la carte graphique, que les matériaux
+    // translucides (vibrancy, Mica) faisaient travailler en permanence
+    followTheme()
+    winOpts.backgroundColor = nativeTheme.shouldUseDarkColors ? '#0a1022' : '#f6f9ff'
     if (isMac) {
-      // rendu natif macOS : feux tricolores intégrés + matériau "vibrancy"
-      // (Liquid Glass) visible derrière l'interface translucide. La vibrancy
-      // exige transparent:true (sinon aucun effet).
       winOpts.titleBarStyle = 'hiddenInset'
       winOpts.trafficLightPosition = { x: 18, y: 18 }
-      winOpts.vibrancy = 'under-window'
-      winOpts.visualEffectState = 'active'
-      winOpts.transparent = true
-      winOpts.backgroundColor = '#00000000'
     } else if (isWin) {
-      // rendu natif Windows 11 : matériau Mica derrière la fenêtre (22H2+).
-      // Mica exige transparent:false (défaut), on ne le passe donc pas.
-      winOpts.backgroundMaterial = 'mica'
-      winOpts.backgroundColor = '#00000000'
-    } else {
-      winOpts.backgroundColor = '#1b1b1b'
+      // comme sur Mac : la page monte jusqu'en haut, Windows ne dessine que
+      // ses trois boutons par-dessus
+      winOpts.titleBarStyle = 'hidden'
+      winOpts.titleBarOverlay = titleBarLook()
     }
     win = new BrowserWindow(winOpts)
     // la fenêtre ne montre que la page de Flitdrop : ni nouvelle fenêtre, ni

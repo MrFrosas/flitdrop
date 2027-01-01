@@ -638,3 +638,46 @@ describe('aucune nouvelle minuterie', () => {
     expect(on).toBe(off)
   })
 })
+
+describe('limite du jour et reprise', () => {
+  let c: Ctx
+  let phone: Phone
+  beforeAll(async () => {
+    c = await boot()
+    phone = await c.pair()
+    c.setClock(c.clock() + 15 * DAY)
+  })
+  afterAll(() => shutdown(c))
+  const begin = (name: string, resume: string) => phone.post('/api/phone/transfer/init', 'init', { meta: { name, size: 20, chunkSize: 10, chunks: 2, resume } })
+  const body = async (r: Response) => openJSON<{ transferId: string; have: number[]; resumed?: boolean }>(phone.key, ((await r.json()) as { p: string }).p, phone.aad('init:res'))
+  const put = (tid: string, n: number) =>
+    fetch(`${c.base}/api/phone/transfer/${tid}/chunk/${n}`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/octet-stream', 'x-wd-device': phone.id },
+      body: seal(phone.key, Buffer.alloc(10, n), phone.aad('chunk', `${tid}|${n}`)) as unknown as BodyInit,
+    })
+
+  it('un envoi coupé reprend même si la limite est atteinte entre-temps, compté une fois', async () => {
+    c.srv.license.countFiles(29)
+    const first = await body(await begin('dernier.bin', 'r'.repeat(20)))
+    expect((await put(first.transferId, 0)).status).toBe(200)
+    // 29 comptés et un en cours : plus de place pour un autre fichier
+    expect((await begin('de trop.bin', 's'.repeat(20))).status).toBe(402)
+    const again = await body(await begin('dernier.bin', 'r'.repeat(20)))
+    expect(again).toEqual({ transferId: first.transferId, have: [0], resumed: true })
+    expect((await put(first.transferId, 1)).status).toBe(200)
+    const end = () => phone.post(`/api/phone/transfer/${first.transferId}/finish`, 'finish', { transferId: first.transferId })
+    expect((await end()).status).toBe(200)
+    expect((await end()).status).toBe(200)
+    expect(c.srv.license.dailyUsed()).toBe(30)
+    expect((await begin('demain.bin', 't'.repeat(20))).status).toBe(402)
+  })
+
+  it('avec Flitdrop Pro : plus de limite', async () => {
+    c.claimAnswer.token = tokenFor(deviceIdFrom(MACHINE), c.clock())
+    c.srv.license.checkout('settings')
+    await c.srv.license.claim(true)
+    expect(c.srv.license.plan()).toBe('pro')
+    expect((await begin('pro.bin', 'u'.repeat(20))).status).toBe(200)
+  })
+})

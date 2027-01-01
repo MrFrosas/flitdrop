@@ -450,3 +450,58 @@ export function refreshLinuxAutostart(file: string, execTarget: string): boolean
     return false
   }
 }
+
+// ---------- notifications d'arrivée ----------
+
+/** Ce qui vient d'arriver d'un même appareil, à montrer en une notification. */
+export interface Arrival {
+  device: string
+  /** fichiers arrivés depuis le début de la série */
+  files: { name: string; path: string }[]
+  /** texte arrivé (aucun fichier), déjà dans le presse-papiers ou non */
+  text?: { preview: string; copied: boolean }
+  /** suite d'une série déjà annoncée : remplace la notification, sans son */
+  update: boolean
+}
+
+/** Regroupe les arrivées : un lot de 200 photos donne une notification qui se
+ *  met à jour, pas 200. `show` rend de quoi fermer celle qu'on remplace. */
+export class ArrivalNotices {
+  private groups = new Map<string, { files: Arrival['files']; text?: Arrival['text']; at: number; shown: (() => void) | null; timer?: ReturnType<typeof setTimeout> }>()
+
+  constructor(private readonly o: { show: (a: Arrival) => (() => void) | null; quietMs?: number; seriesMs?: number; now?: () => number }) {}
+
+  event(type: string, data: unknown): void {
+    const d = (data ?? {}) as { deviceName?: unknown; name?: unknown; path?: unknown; text?: unknown; copied?: unknown }
+    const device = typeof d.deviceName === 'string' ? d.deviceName : ''
+    if (!device) return
+    if (type === 'transfer-done' && typeof d.name === 'string' && typeof d.path === 'string') this.add(device, { name: d.name, path: d.path })
+    else if (type === 'text-received' && typeof d.text === 'string') this.add(device, undefined, { preview: d.text.trim().slice(0, 120), copied: d.copied === true })
+  }
+
+  private add(device: string, file?: Arrival['files'][number], text?: Arrival['text']): void {
+    const now = (this.o.now ?? Date.now)()
+    let g = this.groups.get(device)
+    // longtemps sans rien, ou texte et fichiers mêlés : nouvelle série
+    if (!g || now - g.at > (this.o.seriesMs ?? 30_000) || !!text || !!g.text) {
+      if (g?.timer) this.flush(device)
+      g = { files: [], at: now, shown: null }
+      this.groups.set(device, g)
+    }
+    g.at = now
+    if (file) g.files.push(file)
+    if (text) g.text = text
+    g.timer ??= setTimeout(() => this.flush(device), this.o.quietMs ?? 1200)
+    g.timer.unref?.()
+  }
+
+  private flush(device: string): void {
+    const g = this.groups.get(device)
+    if (!g) return
+    clearTimeout(g.timer)
+    g.timer = undefined
+    const update = g.shown !== null
+    g.shown?.()
+    g.shown = this.o.show({ device, files: [...g.files], ...(g.text ? { text: g.text } : {}), update }) ?? null
+  }
+}

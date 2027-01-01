@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>CFBundleIdentifier</key><string>app.flitdrop.desktop.finder</string>
+<key>CFBundleName</key><string>Flitdrop</string>
+<key>CFBundleDisplayName</key><string>Flitdrop</string>
+<key>CFBundleExecutable</key><string>FlitdropFinder</string>
+<key>CFBundlePackageType</key><string>XPC!</string>
+<key>CFBundleShortVersionString</key><string>VERSION</string>
+<key>CFBundleVersion</key><string>VERSION</string>
+<key>LSMinimumSystemVersion</key><string>11.0</string>
+<key>LSUIElement</key><true/>
+<key>NSExtension</key><dict>
+<key>NSExtensionPointIdentifier</key><string>com.apple.FinderSync</string>
+<key>NSExtensionPrincipalClass</key><string>FinderMenu</string>
+</dict>
+</dict></plist>

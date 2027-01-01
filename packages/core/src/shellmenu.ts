@@ -18,6 +18,10 @@ export interface MenuTarget {
   name: string
 }
 
+/** Aucun appareil relié : l'entrée reste là, et l'app propose d'en ajouter
+ *  un (les fichiers choisis partent dès qu'il est relié). */
+export const ANY_DEVICE = 'any-device'
+
 const safeId = (id: string): boolean => /^[A-Za-z0-9_-]{4,64}$/.test(id)
 /** 12 appareils au plus : un menu plus long ne se lit plus. */
 const usable = (list: MenuTarget[]): MenuTarget[] => list.filter((t) => safeId(t.id)).slice(0, 12)
@@ -42,20 +46,28 @@ const WIN_ROOTS = ['HKCU\\Software\\Classes\\*\\shell\\Flitdrop', 'HKCU\\Softwar
 export const SENDTO_SUFFIX = ' (Flitdrop).lnk'
 
 /** Appels de reg.exe (arguments séparés, aucun interpréteur de commandes). */
-export function windowsRegistryCalls(targets: MenuTarget[], exe: string): string[][] {
+export function windowsRegistryCalls(targets: MenuTarget[], exe: string, label: (name: string) => string = (n) => n): string[][] {
   const calls: string[][] = WIN_ROOTS.map((r) => ['delete', r, '/f'])
   const list = usable(targets)
   if (list.length === 0 || exe.includes('"')) return calls
   const set = (key: string, name: string, data: string) => calls.push(['add', key, ...(name ? ['/v', name] : ['/ve']), '/t', 'REG_SZ', '/d', data, '/f'])
+  // « & » souligne une lettre, « @ » en tête lit une ressource de DLL
+  const text = (n: string) => n.replace(/[\u0000-\u001f]/g, ' ').replace(/^@+/, '').replace(/&/g, '&&').trim() || 'Flitdrop'
   for (const root of WIN_ROOTS) {
-    set(root, 'MUIVerb', 'Flitdrop')
     set(root, 'Icon', `"${exe}",0`)
+    // un seul choix : directement dans le clic droit, sans sous-menu
+    if (list.length === 1) {
+      set(root, 'MUIVerb', text(label(list[0]!.name)))
+      set(root, 'MultiSelectModel', 'Player')
+      set(`${root}\\command`, '', `"${exe}" --to=${list[0]!.id} "%1"`)
+      continue
+    }
+    set(root, 'MUIVerb', 'Flitdrop')
     set(root, 'SubCommands', '')
     set(root, 'MultiSelectModel', 'Player')
     list.forEach((t, i) => {
       const key = `${root}\\shell\\${String(i + 1).padStart(2, '0')}`
-      // « & » souligne une lettre, « @ » en tête lit une ressource de DLL
-      set(key, 'MUIVerb', t.name.replace(/[\u0000-\u001f]/g, ' ').replace(/^@+/, '').replace(/&/g, '&&').trim() || 'Flitdrop')
+      set(key, 'MUIVerb', text(t.name))
       set(key, 'MultiSelectModel', 'Player')
       set(`${key}\\command`, '', `"${exe}" --to=${t.id} "%1"`)
     })
@@ -209,7 +221,7 @@ export function syncShellMenu(targets: MenuTarget[], o: ShellMenuOptions): Promi
       if (o.platform === 'darwin' && o.appPath) {
         if (syncMacServices(path.join(o.homeDir, 'Library', 'Services'), targets, o.appPath, o.label)) await run('/System/Library/CoreServices/pbs', ['-update'])
       } else if (o.platform === 'win32') {
-        for (const args of windowsRegistryCalls(targets, o.exe)) await run('reg.exe', args)
+        for (const args of windowsRegistryCalls(targets, o.exe, o.label)) await run('reg.exe', args)
         if (o.sendToDir && o.writeShortcut) {
           const links = windowsSendToLinks(targets)
           for (const f of fs.readdirSync(o.sendToDir)) if (f.endsWith(SENDTO_SUFFIX) && !links.some((l) => l.file === f)) fs.rmSync(path.join(o.sendToDir, f), { force: true })
@@ -222,6 +234,55 @@ export function syncShellMenu(targets: MenuTarget[], o: ShellMenuOptions): Promi
     }
   })
   return queue
+}
+
+// ---------- extension du Finder (apps/desktop/mac-menu) ----------
+
+export interface FinderTarget extends MenuTarget {
+  kind: 'phone' | 'tablet' | 'computer'
+}
+const JOB_RE = /^envoi-[0-9A-Fa-f-]{36}\.json$/
+
+/** Liste lue par l'extension à chaque clic droit. */
+export function writeFinderList(dir: string, targets: FinderTarget[], title: string, sendTo: string): void {
+  fs.mkdirSync(dir, { recursive: true, mode: 0o700 })
+  const data = JSON.stringify({ title, sendTo, devices: targets.filter((t) => safeId(t.id)).slice(0, 12).map(({ id, name, kind }) => ({ id, name, kind })) })
+  const file = path.join(dir, 'liste.json')
+  try {
+    if (fs.readFileSync(file, 'utf8') === data) return
+  } catch {
+    // première fois
+  }
+  fs.writeFileSync(`${file}.tmp`, data, { mode: 0o600 })
+  fs.renameSync(`${file}.tmp`, file)
+}
+
+/** Demandes déposées par l'extension : prises une seule fois. Une demande
+ *  de plus de 5 minutes (app restée fermée) est oubliée, jamais envoyée par
+ *  surprise. */
+export function takeFinderJobs(dir: string, now = Date.now()): { to?: string; paths: string[] }[] {
+  const out: { to?: string; paths: string[] }[] = []
+  let names: string[] = []
+  try {
+    names = fs.readdirSync(dir).filter((n) => JOB_RE.test(n))
+  } catch {
+    return out
+  }
+  for (const n of names) {
+    const file = path.join(dir, n)
+    try {
+      const age = now - fs.statSync(file).mtimeMs
+      const raw = JSON.parse(fs.readFileSync(file, 'utf8')) as { to?: unknown; paths?: unknown }
+      fs.rmSync(file, { force: true })
+      if (age > 5 * 60_000 || !Array.isArray(raw.paths)) continue
+      const paths = raw.paths.filter((p): p is string => typeof p === 'string' && path.isAbsolute(p) && fs.existsSync(p)).slice(0, 2000)
+      const to = typeof raw.to === 'string' && safeId(raw.to) ? raw.to : undefined
+      if (paths.length > 0) out.push({ to, paths })
+    } catch {
+      fs.rmSync(file, { force: true })
+    }
+  }
+  return out
 }
 
 /** `--to=<appareil>` et chemins passés par le clic droit. Les dossiers sont
@@ -241,5 +302,5 @@ export function parseShareArgs(argv: string[], self = ''): { to?: string; paths:
       // argument d'Electron ou fichier disparu
     }
   }
-  return { to, paths }
+  return { to: to === ANY_DEVICE ? undefined : to, paths }
 }

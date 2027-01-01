@@ -281,3 +281,29 @@ describe('adresse du QR code : jamais pire qu’avant', () => {
 afterEach(() => {
   vi.restoreAllMocks()
 })
+
+describe('ordinateur sous VPN', () => {
+  const tunnel = (address: string, mac: string, netmask = '255.255.255.0'): NetIface => ({ address, family: 'IPv4', internal: false, mac, netmask })
+  const wifi = (address: string): NetIface => ({ address, family: 'IPv4', internal: false, mac: '11:22:33:44:55:66', netmask: '255.255.255.0' })
+
+  it('Windows : le wifi passe avant un VPN au nom banal, reconnu à sa carte ou à son masque', () => {
+    for (const vpn of [
+      tunnel('192.168.77.2', '00:05:9A:3C:7A:00'), // Cisco
+      tunnel('192.168.77.2', '02:50:41:00:00:01'), // GlobalProtect
+      tunnel('192.168.77.2', '00:09:0F:AA:00:01'), // Fortinet
+      tunnel('192.168.77.2', '11:22:33:44:55:77', '255.255.255.255'), // point à point
+    ])
+      expect(rankIPv4s({ 'Ethernet 4': [vpn], 'Wi-Fi': [wifi('10.0.0.8')] }, 'win32')).toEqual(['10.0.0.8', '192.168.77.2'])
+  })
+
+  it('Mac : utun et Tailscale en dernier, mais toujours là', () => {
+    const t = { utun4: [tunnel('10.9.0.2', '00:00:00:00:00:00', '255.255.255.255')], utun6: [tunnel('100.90.1.2', '00:00:00:00:00:00', '255.255.255.255')], en0: [wifi('172.20.10.3')] }
+    const ips = rankIPv4s(t, 'darwin')
+    expect(ips[0]).toBe('172.20.10.3')
+    expect(ips).toContain('100.90.1.2')
+  })
+
+  it('Linux : seul le tunnel répond, il reste proposé', () => {
+    expect(rankIPv4s({ wg0: [tunnel('10.9.0.2', '00:00:00:00:00:00', '255.255.255.255')] }, 'linux')).toEqual(['10.9.0.2'])
+  })
+})

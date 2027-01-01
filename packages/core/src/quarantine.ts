@@ -22,3 +22,15 @@ export function markFromOutside(file: string, platform: NodeJS.Platform = proces
     }
   })
 }
+
+/** La même marque sur tous les fichiers d'un dossier reçu. */
+export async function markFolderFromOutside(dir: string, files: string[], platform: NodeJS.Platform = process.platform): Promise<void> {
+  if (platform === 'darwin') {
+    const stamp = Math.floor(Date.now() / 1000).toString(16)
+    await new Promise<void>((resolve) => {
+      execFile('/usr/bin/xattr', ['-r', '-w', 'com.apple.quarantine', `0081;${stamp};Flitdrop;`, dir], { timeout: 60_000 }, () => resolve())
+    }).catch(() => {})
+  } else if (platform === 'win32') {
+    for (let i = 0; i < files.length; i += 32) await Promise.all(files.slice(i, i + 32).map((f) => markFromOutside(f, platform)))
+  }
+}

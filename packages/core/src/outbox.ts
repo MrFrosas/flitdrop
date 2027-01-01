@@ -1,5 +1,6 @@
 import fs from 'node:fs'
 import path from 'node:path'
+import { createHash } from 'node:crypto'
 import { randomToken } from './crypto.js'
 import { OUTBOX_MAX_ITEMS } from './constants.js'
 
@@ -14,6 +15,9 @@ export interface OutboxItem {
   size?: number
   mime?: string
   filePath?: string
+  /** empreinte courte du fichier (taille et date) : un téléchargement repris
+   *  plus tard ne mélange pas deux versions */
+  tag?: string
   createdAt: string
   downloads: Record<string, string>
   // téléphones qui voient cet élément. Absent : tous (un seul téléphone ou
@@ -22,6 +26,9 @@ export interface OutboxItem {
   // déjà là (restrictUntargeted) : le nouveau venu ne voit pas le passé.
   to?: string[]
 }
+
+/** Empreinte courte d'un fichier : change dès qu'il est modifié. */
+export const fileTag = (st: { size: number; mtimeMs: number }): string => createHash('sha256').update(`${st.size}|${st.mtimeMs}`).digest('base64url').slice(0, 16)
 
 /** File d'attente PC -> téléphone. Les fichiers sont copiés dans un dossier
  *  interne pour rester disponibles même si l'original bouge. */
@@ -76,6 +83,11 @@ export class Outbox {
       createdAt: new Date().toISOString(),
       downloads: {},
     }
+    try {
+      item.tag = fileTag(fs.statSync(filePath))
+    } catch {
+      // illisible : le téléchargement le dira
+    }
     if (to) item.to = [...to]
     this.items.unshift(item)
     this.prune()
@@ -116,6 +128,18 @@ export class Outbox {
     return this.items.find((i) => i.id === id)
   }
 
+  /** Le fichier tel qu'il est maintenant. S'il a changé, la liste vue par les
+   *  téléphones est à relire. Rend son empreinte. */
+  refresh(item: OutboxItem, st: { size: number; mtimeMs: number }): string {
+    const tag = fileTag(st)
+    if (item.tag !== tag) {
+      item.tag = tag
+      item.size = st.size
+      this.version++
+    }
+    return tag
+  }
+
   markDownloaded(id: string, deviceId: string): void {
     const item = this.get(id)
     if (item) item.downloads[deviceId] = new Date().toISOString()
@@ -152,6 +176,7 @@ export class Outbox {
       name: i.name,
       size: i.size,
       mime: i.mime,
+      tag: i.tag,
       text: i.kind === 'text' ? i.text : undefined,
       createdAt: i.createdAt,
     }))

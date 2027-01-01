@@ -24,6 +24,12 @@ export interface Config {
   shellMenu: boolean
   // sons de la fenêtre (envoi, arrivée, appareil relié)
   sounds: boolean
+  // petits sons au clic et au survol : coupés par défaut
+  clickSounds: boolean
+  // notification du système quand quelque chose arrive
+  notifications: boolean
+  // animations : 'auto' les réduit sur un ordinateur peu puissant
+  motion: 'auto' | 'full' | 'reduced'
   // la personne l'a déjà coupé elle-même : un achat de Flitdrop Pro ne le
   // rallume jamais tout seul
   clipboardAutoPushOffByUser: boolean
@@ -204,6 +210,9 @@ export function loadConfig(home: string): Config {
     clipboardAutoPush: stored.clipboardAutoPush === true,
     shellMenu: stored.shellMenu !== false,
     sounds: stored.sounds !== false,
+    clickSounds: stored.clickSounds === true,
+    notifications: stored.notifications !== false,
+    motion: stored.motion === 'full' || stored.motion === 'reduced' ? stored.motion : 'auto',
     clipboardAutoPushOffByUser: stored.clipboardAutoPushOffByUser === true,
     clipHistoryEnabled: stored.clipHistoryEnabled !== false,
     clipHistoryMaxItems: clampInt(stored.clipHistoryMaxItems, 10, 1000, 200),

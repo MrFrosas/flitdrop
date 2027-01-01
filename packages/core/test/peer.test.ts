@@ -108,7 +108,7 @@ describe('liaison entre deux ordinateurs', () => {
     expect(fs.existsSync(src)).toBe(true)
   })
 
-  it('un dossier arrive en .zip lisible', async () => {
+  it('un dossier arrive ouvert, et son .zip reste lisible ailleurs', async () => {
     const dir = path.join(root, 'Mes photos')
     fs.mkdirSync(path.join(dir, 'été'), { recursive: true })
     fs.writeFileSync(path.join(dir, 'a.txt'), 'bonjour')
@@ -116,8 +116,13 @@ describe('liaison entre deux ordinateurs', () => {
     fs.writeFileSync(path.join(dir, 'été', 'b.bin'), randomBytes(300_000))
     const [p] = await peerOf(a)
     expect(await a.srv.addLocalFiles([dir], p.id)).toBe(1)
-    const zip = path.join(b.dl, 'Mes photos.zip')
-    await until(() => fs.existsSync(zip))
+    const got = path.join(b.dl, 'Mes photos')
+    await until(async () => (await admin(b, '/state')).json.history[0].path === got)
+    expect(fs.readFileSync(path.join(got, 'été', 'b.bin')).equals(fs.readFileSync(path.join(dir, 'été', 'b.bin')))).toBe(true)
+    expect(fs.existsSync(path.join(b.dl, 'Mes photos.zip'))).toBe(false)
+    // le même .zip, celui des téléphones, se lit avec un autre logiciel
+    const zip = path.join(root, 'lisible.zip')
+    await zipFolder(dir, zip)
     const out = path.join(root, 'sorti')
     fs.mkdirSync(out)
     execFileSync('python3', ['-I', '-c', 'import sys,zipfile; z=zipfile.ZipFile(sys.argv[1]); assert z.testzip() is None; z.extractall(sys.argv[2])', zip, out])

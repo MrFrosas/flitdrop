@@ -2,7 +2,12 @@
 // appareil pendant un transfert, gerbe à l'arrivée, et les sons. Le canevas ne
 // dessine que tant qu'il y a quelque chose à voir : au repos, zéro image.
 
-const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches
+let moving = true
+/** Animations réduites (réglage, système, ou ordinateur peu puissant). */
+export const calm = () => !moving
+export function setMotion(on: boolean) {
+  moving = on
+}
 
 interface Mote {
   ax: number
@@ -42,7 +47,10 @@ const sparks: Spark[] = []
 const waves: Wave[] = []
 const flows = new Map<string, Flow>()
 // du cyan au blanc, une pointe de rose et d'or : les reflets des objets 3D
-const HUES = ['160,236,255', '255,255,255', '96,190,255', '255,186,232', '255,232,170']
+// (la nuit) ; de jour, des encres vives : du blanc ne se verrait pas
+const NIGHT = ['160,236,255', '255,255,255', '96,190,255', '255,186,232', '255,232,170']
+const DAY = ['20,110,255', '23,195,242', '92,80,245', '255,92,166', '255,176,40']
+let HUES = DAY
 const pick = () => Math.floor(Math.random() ** 1.6 * HUES.length)
 
 let cv: HTMLCanvasElement | null = null
@@ -56,6 +64,7 @@ function begin() {
   cv ??= document.getElementById('fx') as HTMLCanvasElement | null
   g ??= cv?.getContext('2d') ?? null
   if (!cv || !g) return
+  HUES = getComputedStyle(document.documentElement).colorScheme === 'dark' ? NIGHT : DAY
   last = performance.now()
   raf = requestAnimationFrame(frame)
 }
@@ -103,7 +112,7 @@ function frame(now: number) {
   }
   ctx.setTransform(ratio, 0, 0, ratio, 0, 0)
   ctx.clearRect(0, 0, w, h)
-  ctx.globalCompositeOperation = 'lighter'
+  ctx.globalCompositeOperation = HUES === NIGHT ? 'lighter' : 'source-over'
   if (flows.size > 0) {
     debt += dt * 46
     while (debt >= 1) {
@@ -148,7 +157,7 @@ function frame(now: number) {
       continue
     }
     const e = 1 - (1 - v.t) ** 3
-    ctx.strokeStyle = `rgba(190,240,255,${0.85 * (1 - v.t)})`
+    ctx.strokeStyle = `rgba(${HUES[HUES === NIGHT ? 0 : 1]},${0.85 * (1 - v.t)})`
     ctx.lineWidth = 1 + 7 * (1 - v.t)
     ctx.beginPath()
     ctx.ellipse(v.x, v.y, 30 + e * 210, 10 + e * 66, 0, 0, Math.PI * 2)
@@ -205,16 +214,18 @@ let audio: AudioContext | null = null
 const buffers = new Map<Sound, Promise<AudioBuffer | null>>()
 const played = new Map<Sound, number>()
 let soundsOn = true
+let clicksOn = false
 let sleep: ReturnType<typeof setTimeout> | undefined
 
-export function setSounds(on: boolean) {
+export function setSounds(on: boolean, clicks: boolean) {
   soundsOn = on
+  clicksOn = clicks
 }
 
 /** Fenêtre cachée : silence (la notification du système a déjà son son). Un
  *  lot de photos ne sonne pas vingt fois. */
 export async function play(name: Sound) {
-  if (!soundsOn || document.hidden) return
+  if (document.hidden || !(name === 'tick' || name === 'hover' ? clicksOn : soundsOn)) return
   const now = performance.now()
   const gap = name === 'receive' || name === 'send' || name === 'fail' ? 1500 : 60
   if (now - (played.get(name) ?? -1e9) < gap) return

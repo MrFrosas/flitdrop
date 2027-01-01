@@ -9,66 +9,49 @@
 </head>
 <body data-view="home">
   <div class="worlds" aria-hidden="true"><div class="world w-home"></div><div class="world w-activity"></div><div class="world w-clip"></div><div class="world w-settings"></div></div>
-  <!-- barre latérale : posée sur le même décor que la page, sans fond ni logo ;
-       icônes argentées, seule la section ouverte prend sa couleur -->
-  <aside class="side">
-    <nav>
-      <span class="nav-glow" aria-hidden="true"></span>
-      <button class="nav-btn active" data-view="home">
-        <span class="nav-ico" aria-hidden="true"><img src="/assets/art/devices-off-s.webp" alt=""><img class="lit" src="/assets/art/devices-s.webp" alt=""></span>
-        <span data-i18n="nav.home">Appareils</span>
-      </button>
-      <button class="nav-btn" data-view="activity">
-        <span class="nav-ico" aria-hidden="true"><img src="/assets/art/clock-off-s.webp" alt=""><img class="lit" src="/assets/art/clock-s.webp" alt=""></span>
-        <span data-i18n="nav.history">Historique</span>
-      </button>
-      <button class="nav-btn" data-view="clip">
-        <span class="nav-ico" aria-hidden="true"><img src="/assets/art/clipboard-off-s.webp" alt=""><img class="lit" src="/assets/art/clipboard-s.webp" alt=""></span>
-        <span data-i18n="nav.clipboard">Presse-papiers</span>
-      </button>
-      <button class="nav-btn" data-view="settings">
-        <span class="nav-ico" aria-hidden="true"><img src="/assets/art/gear-off-s.webp" alt=""><img class="lit" src="/assets/art/gear-s.webp" alt=""></span>
-        <span data-i18n="nav.settings">Réglages</span>
-      </button>
+
+  <!-- onglets, en haut : la même barre à toutes les tailles de fenêtre -->
+  <header class="bar">
+    <nav class="tabs">
+      <span class="pill" aria-hidden="true"></span>
+      <button class="nav-btn active" data-view="home" data-i18n-title="nav.home"><span class="nav-ico" aria-hidden="true"><img src="/assets/art/devices-off-s.webp" alt=""><img class="lit" src="/assets/art/devices-s.webp" alt=""></span><span class="nav-label" data-i18n="nav.home">Appareils</span></button>
+      <button class="nav-btn" data-view="activity" data-i18n-title="nav.history"><span class="nav-ico" aria-hidden="true"><img src="/assets/art/clock-off-s.webp" alt=""><img class="lit" src="/assets/art/clock-s.webp" alt=""></span><span class="nav-label" data-i18n="nav.history">Historique</span></button>
+      <button class="nav-btn" data-view="clip" data-i18n-title="nav.clipboard"><span class="nav-ico" aria-hidden="true"><img src="/assets/art/clipboard-off-s.webp" alt=""><img class="lit" src="/assets/art/clipboard-s.webp" alt=""></span><span class="nav-label" data-i18n="nav.clipboard">Presse-papiers</span></button>
+      <button class="nav-btn" data-view="settings" data-i18n-title="nav.settings"><span class="nav-ico" aria-hidden="true"><img src="/assets/art/gear-off-s.webp" alt=""><img class="lit" src="/assets/art/gear-s.webp" alt=""></span><span class="nav-label" data-i18n="nav.settings">Réglages</span></button>
     </nav>
-  </aside>
+    <button class="pro-chip hidden" id="btnProChip" type="button"><img src="/assets/art/gem.webp" alt=""><span data-i18n="pro.badge">Pro</span></button>
+  </header>
 
   <main class="main">
-    <header class="head">
-      <img class="hero hidden" id="hero" alt="">
-      <div class="head-text">
-        <h1 id="viewTitle" data-i18n="nav.home">Appareils</h1>
-        <p class="head-sub hidden" id="viewSub"><b id="pcNameHead">…</b><span id="netInfo">…</span><span id="versionTag"></span></p>
-      </div>
-      <button class="btn" id="btnPair"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span data-i18n="header.add">Ajouter un appareil</span></button>
+    <header class="head hidden" id="viewHead">
+      <h1 id="viewTitle" data-i18n="nav.home">Appareils</h1>
+      <p class="head-sub hidden" id="viewSub"><b id="pcNameHead">…</b><span id="netInfo">…</span><span id="versionTag"></span></p>
     </header>
 
-    <!-- Question « aider à améliorer », une seule fois (pas une fenêtre) -->
+    <div class="cards" id="cards">
+    <!-- statistiques détaillées : une seule question, après un premier envoi
+         réussi, jamais à l'accueil -->
     <div class="card consent-card hidden" id="consentCard">
       <b class="consent-title" data-i18n="consent.title">Aider à améliorer Flitdrop ?</b>
-      <p class="cardhint" data-i18n="consent.body">Partager des statistiques d’utilisation détaillées (écrans et boutons utilisés) et les rapports d’erreur, avec un identifiant aléatoire de cette installation. Jamais tes fichiers, tes photos, tes textes ni ton presse-papiers. Tu as moins de 15 ans ? Demande d’abord à un parent.</p>
+      <p class="cardhint" data-i18n="consent.body"></p>
       <div class="consent-actions">
         <button class="btn" id="btnConsentYes" data-i18n="consent.yes">Oui, partager</button>
         <button class="btn" id="btnConsentNo" data-i18n="consent.no">Non merci</button>
+        <button class="consent-more" type="button" data-privacy-link data-i18n="consent.more">En savoir plus</button>
       </div>
-      <small class="consent-note" data-i18n="consent.basic">Des statistiques anonymes de base, sans identifiant, restent actives pour savoir si l’app fonctionne. Tu peux les couper dans les réglages.</small>
-      <button class="consent-more" type="button" data-privacy-link data-i18n="consent.more">En savoir plus</button>
+      <small class="consent-note" data-i18n="consent.basic"></small>
     </div>
 
-    <!-- Mac : nouvelle version publiée (l'app ne s'installe pas seule tant
-         qu'elle n'est pas notarisée). Discrète, jamais une fenêtre. -->
-    <div class="card consent-card hidden" id="macUpdateCard">
-      <b class="consent-title" data-i18n="macupd.title">Nouvelle version disponible</b>
-      <p class="cardhint" id="macUpdateBody"></p>
+    <!-- Mac : nouvelle version publiée -->
+    <div class="card consent-card slim hidden" id="macUpdateCard">
+      <div class="slim-text"><b class="consent-title" data-i18n="macupd.title">Nouvelle version disponible</b><p class="cardhint" id="macUpdateBody"></p></div>
       <div class="consent-actions">
-        <button class="btn" id="btnMacUpdate" data-i18n="macupd.download">Télécharger</button>
-        <button class="btn" id="btnMacUpdateLater" data-i18n="macupd.later">Plus tard</button>
+        <button class="btn primary" id="btnMacUpdate" data-i18n="macupd.download">Télécharger</button>
+        <button class="btn ghost" id="btnMacUpdateLater" data-i18n="macupd.later">Plus tard</button>
       </div>
     </div>
 
-    <!-- Windows : le pare-feu empêche peut-être le téléphone de joindre le PC.
-         Vérifié une fois quand le QR reste 45 s sans téléphone ; « Réparer »
-         demande l'accord de Windows. Une carte, jamais une fenêtre. -->
+    <!-- Windows : le pare-feu empêche peut-être le téléphone de joindre le PC -->
     <div class="card consent-card fw-card hidden" id="fwCard">
       <b class="consent-title fw-title" data-i18n="fw.title">Windows bloque peut-être ton téléphone</b>
       <p class="cardhint fw-body"></p>
@@ -85,38 +68,32 @@
       </details>
     </div>
 
-    <!-- Demande de note, après 3 transferts réussis (pas une fenêtre) -->
-    <div class="card consent-card hidden" id="rateCard">
-      <b class="consent-title" data-i18n="rate.title">Flitdrop t’aide ? Laisse une note</b>
-      <p class="cardhint" data-i18n="rate.body">Quelques étoiles aident d’autres personnes à trouver Flitdrop. Ça prend 10 secondes.</p>
+    <!-- demande de note, après 3 transferts réussis -->
+    <div class="card consent-card slim hidden" id="rateCard">
+      <div class="slim-text"><b class="consent-title" data-i18n="rate.title">Flitdrop t’aide ? Laisse une note</b><p class="cardhint" data-i18n="rate.body"></p></div>
       <div class="consent-actions">
-        <button class="btn" id="btnRate" data-i18n="rate.yes">Noter</button>
-        <button class="btn" id="btnRateLater" data-i18n="rate.later">Plus tard</button>
+        <button class="btn primary" id="btnRate" data-i18n="rate.yes">Noter</button>
+        <button class="btn ghost" id="btnRateLater" data-i18n="rate.later">Plus tard</button>
       </div>
     </div>
 
-    <!-- Flitdrop Pro : limite du jour atteinte, fin d'essai proche (au plus
-         une invitation par jour), attente du paiement, merci. Une carte,
-         jamais une fenêtre ; contenu et boutons posés par desktop.ts. -->
+    <!-- Flitdrop Pro : limite du jour, fin d'essai, paiement, merci. Posée ici,
+         ou dans la fiche Pro quand elle est ouverte (desktop.ts). -->
     <div class="card consent-card pro-card hidden" id="proCard">
-      <b class="consent-title" id="proCardTitle"></b>
-      <p class="cardhint" id="proCardBody"></p>
-      <p class="pro-status hidden" id="proCardStatus" aria-live="polite"></p>
+      <img class="pro-gem" src="/assets/art/gem.webp" alt="">
+      <div class="pro-card-text">
+        <b class="consent-title" id="proCardTitle"></b>
+        <p class="cardhint" id="proCardBody"></p>
+        <p class="pro-status hidden" id="proCardStatus" aria-live="polite"></p>
+      </div>
       <div class="consent-actions" id="proCardActions"></div>
-      <small class="consent-note hidden" id="proCardOnce" data-i18n="pro.once">Un seul paiement, sans abonnement. Prix final TTC affiché avant de payer, dans ton navigateur, par Paddle, notre revendeur.</small>
+      <small class="consent-note hidden" id="proCardOnce" data-i18n="pro.once"></small>
       <div class="pro-card-links" id="proCardLinks"></div>
     </div>
+    </div>
 
-    <!-- ACCUEIL : mes appareils, et de quoi leur envoyer -->
+    <!-- APPAREILS -->
     <section class="view" id="view-home">
-      <!-- premier envoi guidé : un téléphone appairé, rien encore échangé -->
-      <div class="card guide-card hidden" id="guideCard">
-        <div class="guide-art" aria-hidden="true"><img src="/assets/art/ios.webp" alt=""><svg class="guide-arrow" viewBox="0 0 24 24" width="28" height="28"><path d="M4 12h15M14 7l5 5-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><img src="/assets/art/windows.webp" alt=""></div>
-        <div class="guide-text">
-          <b class="guide-title" data-i18n="guide.title">Envoie une photo depuis ton téléphone</b>
-          <p class="cardhint" data-i18n="guide.body">Sur le téléphone, touche « Choisir des fichiers » et choisis une photo. Elle arrive ici, dans le dossier Flitdrop.</p>
-        </div>
-      </div>
       <div class="first hidden" id="homeEmpty">
         <div class="first-art" id="firstArt" aria-hidden="true"></div>
         <h2 data-i18n="home.emptyTitle">Ajoute ton premier appareil</h2>
@@ -124,86 +101,218 @@
         <button class="btn primary big" id="btnPair2" data-i18n="header.add">Ajouter un appareil</button>
       </div>
       <div id="homeMain" class="home-main">
+        <!-- le fil : de cet ordinateur à l'appareil choisi -->
+        <svg class="thread" id="thread" aria-hidden="true"><defs><linearGradient id="threadInk" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="var(--accent)"/><stop offset="1" stop-color="var(--spark)"/></linearGradient></defs><path class="thread-glow"/><path class="thread-line" stroke="url(#threadInk)"/></svg>
         <div class="tiles" id="tiles" role="radiogroup" data-i18n-aria="home.title"></div>
         <div class="composer" id="composer">
           <div class="composer-in">
             <textarea id="outText" rows="1" data-i18n-ph="home.ph" data-i18n-aria="home.ph" placeholder="Écris ou colle un texte, un lien…"></textarea>
             <div class="composer-row">
-              <button class="btn" id="btnFiles"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span data-i18n="home.files">Choisir des fichiers</span></button>
-              <button class="btn" id="btnPushClip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5.5" y="5" width="13" height="15.5" rx="2.5"/><path d="M9.5 5a2.5 2.5 0 0 1 5 0"/></svg><span data-i18n="home.clip">Envoyer ce que j’ai copié</span></button>
+              <button class="btn" id="btnFiles" data-i18n-title="home.files"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span data-i18n="home.filesShort">Fichiers</span></button>
+              <button class="btn" id="btnPushClip" data-i18n-title="home.clip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5.5" y="5" width="13" height="15.5" rx="2.5"/><path d="M9.5 5a2.5 2.5 0 0 1 5 0"/></svg><span data-i18n="home.clipShort">Ce que j’ai copié</span></button>
             </div>
             <div class="upbar hidden" id="upBar"><span id="upProgress"></span></div>
           </div>
           <button class="send" id="btnQueueText" data-i18n-aria="home.send" data-i18n-title="home.send" aria-label="Envoyer" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5.500M6 11.500l6-6 6 6"/></svg></button>
         </div>
-        <p class="home-hint" data-i18n="home.hint">Dépose des fichiers ou un dossier sur un appareil.</p>
+        <p class="home-hint" id="homeHint" data-i18n="home.hint">Dépose des fichiers ou un dossier sur un appareil.</p>
         <div class="lists">
-          <div class="hidden" id="feedBox">
-            <h3 class="listtitle" data-i18n="home.recent">À l’instant</h3>
-            <ul class="feed" id="feedList"></ul>
-          </div>
-          <div class="hidden" id="outboxBox">
-            <h3 class="listtitle" data-i18n="home.waitingTitle">En attente sur le téléphone</h3>
-            <ul class="hist" id="outboxList"></ul>
-          </div>
+          <div class="hidden" id="feedBox"><h3 class="listtitle" data-i18n="home.recent">À l’instant</h3><ul class="feed" id="feedList"></ul></div>
+          <div class="hidden" id="outboxBox"><h3 class="listtitle" data-i18n="home.waitingTitle">En attente sur le téléphone</h3><ul class="hist" id="outboxList"></ul></div>
         </div>
       </div>
     </section>
 
     <!-- HISTORIQUE -->
     <section class="view hidden" id="view-activity">
-      <div class="chips" id="histFilters" role="radiogroup"></div>
+      <div class="filters"><div class="chips" id="histFilters" role="radiogroup"></div><small id="histTip" data-i18n="hist.tip">Barre d’espace : aperçu</small></div>
       <div id="historyList"></div>
       <div class="empty hidden" id="histNoMatch"><p data-i18n="hist.noMatch">Rien de ce type pour l’instant</p></div>
-      <div class="empty hidden" id="histEmpty">
-        <img src="/assets/art/clock.webp" alt="">
-        <p data-i18n="hist.empty">Encore rien ici</p>
-        <small data-i18n="hist.emptyHint">Chaque fichier ou texte échangé apparaîtra dans cet historique.</small>
-      </div>
+      <div class="empty hidden" id="histEmpty"><img src="/assets/art/clock.webp" alt=""><p data-i18n="hist.empty">Encore rien ici</p><small data-i18n="hist.emptyHint"></small></div>
     </section>
 
     <!-- PRESSE-PAPIERS -->
     <section class="view hidden" id="view-clip">
       <div class="clip-toolbar">
-        <input id="clipSearch" type="search" data-i18n-ph="clip.search" placeholder="Rechercher dans l’historique…">
+        <input id="clipSearch" type="search" data-i18n-ph="clip.search" placeholder="Rechercher…">
         <button class="btn" id="btnClipClear" data-i18n="clip.clear">Tout effacer</button>
       </div>
-      <!-- version gratuite (Flitdrop Pro) : les 20 derniers textes seulement -->
       <p class="cardhint clip-free hidden" id="clipFreeHint"></p>
       <ul class="clips" id="clipList"></ul>
-      <div class="empty hidden" id="clipEmpty">
-        <img src="/assets/art/clipboard.webp" alt="">
-        <p data-i18n="clip.empty">Historique vide</p>
-        <small data-i18n="clip.emptyHint">Ce que tu copies sur ce PC apparaît ici.</small>
-      </div>
-      <div class="empty hidden" id="clipDisabled">
-        <img src="/assets/art/clipboard-off.webp" alt="">
-        <p data-i18n="clip.disabled">Historique désactivé</p>
-        <small data-i18n="clip.disabledHint">Active « Historique du presse-papiers » dans les réglages pour garder ici ce que tu copies.</small>
-      </div>
+      <div class="empty hidden" id="clipEmpty"><img src="/assets/art/clipboard.webp" alt=""><p data-i18n="clip.empty">Historique vide</p><small data-i18n="clip.emptyHint"></small></div>
+      <div class="empty hidden" id="clipDisabled"><img src="/assets/art/clipboard-off.webp" alt=""><p data-i18n="clip.disabled">Historique désactivé</p><small data-i18n="clip.disabledHint"></small></div>
     </section>
 
-    <!-- RÉGLAGES -->
+    <!-- RÉGLAGES : chaque changement est gardé tout de suite -->
     <section class="view hidden" id="view-settings">
-      <!-- Flitdrop Pro (caché quand le mode payant est coupé) -->
-      <div class="card settings-card pro-section hidden" id="proSection">
-        <div class="pro-head"><h3 data-i18n="pro.title">Flitdrop Pro</h3><span class="pro-badge" data-i18n="pro.badge">Pro</span></div>
-        <p class="pro-plan" id="proStatus"></p>
-        <b class="pro-adds" data-i18n="pro.adds">Ce que Pro ajoute</b>
-        <ul class="pro-feats">
-          <li data-i18n="pro.feat.unlimited">Autant de fichiers que tu veux, tous les jours</li>
-          <li data-i18n="pro.feat.months">Photos et vidéos rangées toutes seules par mois</li>
-          <li data-i18n="pro.feat.clip">Ce que tu copies sur le PC part tout seul vers le téléphone, et tout l’historique du presse-papiers avec les images</li>
-          <li data-i18n="pro.feat.future">Les fonctions avancées que nous ajouterons ensuite</li>
-        </ul>
-        <div class="pro-offer" id="proOffer">
-          <p class="cardhint" id="proFree"></p>
-          <p class="pro-early hidden" id="proEarly"></p>
-          <div class="pro-buy-row">
-            <button class="btn pro-buy" id="btnProBuy" type="button"></button>
-            <button class="consent-more" id="btnProRestore" type="button" data-i18n="pro.restore">J’ai déjà acheté</button>
+      <button class="pro-row hidden" id="proSection" type="button">
+        <img src="/assets/art/gem.webp" alt=""><span class="line-text"><b data-i18n="pro.title">Flitdrop Pro</b><small id="proStatus"></small></span><span class="btn primary" id="proSee" data-i18n="pro.see">Découvrir</span>
+      </button>
+      <section class="group-set">
+        <h2 data-i18n="set.general">Général</h2>
+        <div class="card lines">
+        <label class="line"><span class="line-text"><b data-i18n="set.name">Nom de cet ordinateur</b><small data-i18n="set.nameHint">C’est ce que tes autres appareils affichent.</small></span><input id="setName" maxlength="40"></label>
+        <label class="line"><span class="line-text"><b data-i18n="set.lang">Langue</b></span><select id="setLang"><option value="auto" data-i18n="set.auto">Automatique</option><option value="fr" data-i18n="set.langFr">Français</option><option value="en" data-i18n="set.langEn">English</option><option value="de" data-i18n="set.langDe">Deutsch</option></select></label>
+        <label class="line"><span class="line-text"><b data-i18n="set.theme">Thème</b></span><select id="setTheme"><option value="system" data-i18n="set.auto">Automatique</option><option value="light" data-i18n="set.light">Clair</option><option value="dark" data-i18n="set.dark">Sombre</option></select></label>
+        <label class="line hidden" id="setAutostartRow"><span class="line-text"><b data-i18n="autostart.label">Lancer Flitdrop à l’ouverture de ma session</b><small data-i18n="set.autostartHint">Flitdrop démarre discrètement, sans fenêtre.</small></span><input type="checkbox" class="switch" id="setAutostart"></label>
+        <div class="host-note hidden" id="loginApproval"><p class="cardhint" data-i18n="login.needsApproval">macOS attend encore ton accord.</p><button class="btn" id="btnLoginItems" type="button" data-i18n="login.openSettings">Ouvrir les réglages</button></div>
+        <label class="line"><span class="line-text"><b data-i18n="set.autoUpdate">Installer les mises à jour automatiquement</b></span><input type="checkbox" class="switch" id="setAutoUpdate"></label>
+        </div>
+      </section>
+
+      <section class="group-set">
+        <h2 data-i18n="set.g.receive">Réception</h2>
+        <div class="card lines">
+        <label class="line"><span class="line-text"><b data-i18n="set.dir">Dossier de réception</b></span><input id="setDir" spellcheck="false"></label>
+        <label class="line hidden" id="setMonthRow"><span class="line-text"><b data-i18n="set.monthT">Ranger les photos par mois</b><small data-i18n="set.monthHint">Un dossier par mois pour les photos et les vidéos.</small></span><span class="pro-badge hidden" data-pro-badge data-i18n="pro.badge">Pro</span><input type="checkbox" class="switch" id="setMonthFolders"></label>
+        <label class="line"><span class="line-text"><b data-i18n="set.approval">Me demander avant chaque réception</b></span><input type="checkbox" class="switch" id="setApproval"></label>
+        <label class="line"><span class="line-text"><b data-i18n="set.maxFile">Taille max par fichier</b></span><select id="setMax"><option value="512" data-i18n="sz.512mb">512 Mo</option><option value="1024" data-i18n="sz.1gb">1 Go</option><option value="4096" data-i18n="sz.4gb">4 Go</option><option value="8192" data-i18n="sz.8gb">8 Go</option><option value="16384" data-i18n="sz.16gb">16 Go</option></select></label>
+        </div>
+      </section>
+
+      <section class="group-set">
+        <h2 data-i18n="set.g.send">Envoi et presse-papiers</h2>
+        <div class="card lines">
+        <label class="line hidden" id="setShellMenuRow"><span class="line-text"><b data-i18n="set.shellMenu">Flitdrop au clic droit sur un fichier</b><small id="setShellMenuHint"></small></span><input type="checkbox" class="switch" id="setShellMenu"></label>
+        <label class="line" id="setClipboardRow"><span class="line-text"><b data-i18n="set.clipboardT">Partager tout seul ce que je copie</b><small data-i18n="set.clipboardHint">Copie ici, colle sur le téléphone.</small></span><span class="pro-badge hidden" data-pro-badge data-i18n="pro.badge">Pro</span><input type="checkbox" class="switch" id="setClipboard"></label>
+        <label class="line"><span class="line-text"><b data-i18n="set.clipHistoryT">Garder un historique de ce que je copie</b><small data-i18n="set.clipHistoryHint">Sur cet ordinateur seulement.</small></span><input type="checkbox" class="switch" id="setClipHistory"></label>
+        <label class="line sub"><span class="line-text"><b data-i18n="set.keepMax">Garder au maximum</b></span><select id="setClipMax"><option value="50" data-i18n="opt.items50">50 éléments</option><option value="200" data-i18n="opt.items200">200 éléments</option><option value="500" data-i18n="opt.items500">500 éléments</option></select></label>
+        <label class="line sub"><span class="line-text"><b data-i18n="set.eraseAfter">Effacer après</b></span><select id="setClipDays"><option value="1" data-i18n="opt.h24">24 heures</option><option value="7" data-i18n="opt.d7">7 jours</option><option value="30" data-i18n="opt.d30">30 jours</option></select></label>
+        </div>
+      </section>
+
+      <section class="group-set">
+        <h2 data-i18n="set.g.feel">Sons, notifications et animations</h2>
+        <div class="card lines">
+        <label class="line"><span class="line-text"><b data-i18n="set.notifs">Notifications</b><small data-i18n="set.notifsHint">Quand quelque chose arrive. Un clic ouvre le dossier.</small></span><input type="checkbox" class="switch" id="setNotifs"></label>
+        <label class="line"><span class="line-text"><b data-i18n="set.sounds">Sons</b><small data-i18n="set.soundsHint">À l’envoi et à l’arrivée.</small></span><input type="checkbox" class="switch" id="setSounds"></label>
+        <label class="line"><span class="line-text"><b data-i18n="set.clicks">Sons des boutons</b><small data-i18n="set.clicksHint">Un petit clic quand tu navigues.</small></span><input type="checkbox" class="switch" id="setClicks"></label>
+        <label class="line"><span class="line-text"><b data-i18n="set.motion">Animations</b><small data-i18n="set.motionHint">Automatique : réduites sur un ordinateur peu puissant.</small></span><select id="setMotion"><option value="auto" data-i18n="set.motion.auto">Automatique</option><option value="full" data-i18n="set.motion.full">Complètes</option><option value="reduced" data-i18n="set.motion.reduced">Réduites</option></select></label>
+        </div>
+      </section>
+
+      <section class="group-set">
+        <h2 data-i18n="sc.title">Partage direct depuis l’iPhone (Raccourci)</h2>
+        <div class="card lines">
+        <label class="line"><span class="line-text"><b data-i18n="sc.enableT">Partager depuis l’iPhone avec un Raccourci</b><small data-i18n="sc.enableHint">Ce canal n’est pas chiffré : à couper sur un wifi public.</small></span><input type="checkbox" class="switch" id="setShortcuts"></label>
+          <details class="fold" id="shortcutBox">
+            <summary data-i18n="sc.create">Créer le raccourci (2 minutes, à faire une fois)</summary>
+            <label class="line"><span class="line-text"><b data-i18n="sc.device">Téléphone concerné</b></span><select id="shortcutDevice"></select></label>
+            <div id="shortcutInfo"></div>
+            <ol class="steps">
+            <li data-i18n-html="sc.step1">Sur l’iPhone, ouvre l’app <b>Raccourcis</b> puis crée un nouveau raccourci.</li>
+            <li data-i18n-html="sc.step2">Dans ses réglages (icône ⓘ), active <b>« Afficher dans la feuille de partage »</b>.</li>
+            <li data-i18n-html="sc.step3">Ajoute l’action <b>« Obtenir le contenu de l’URL »</b> avec l’adresse « Envoyer des fichiers » ci-dessus.</li>
+            <li data-i18n-html="sc.step4">Méthode <b>POST</b>, corps <b>Formulaire</b> : ajoute un champ de type <b>Fichier</b>, nommé <code>file</code>, avec la variable <b>Entrée du raccourci</b>.</li>
+            <li data-i18n-html="sc.step5">Nomme-le <b>« Envoyer au PC »</b>, choisis une icône, enregistre.</li>
+            <li data-i18n-html="sc.step6">Depuis Photos ou n’importe quelle app : Partager → Envoyer au PC. Terminé.</li>
+          </ol>
+          </details>
+        </div>
+      </section>
+
+      <section class="group-set">
+        <h2 data-i18n="help.title">Aide et confidentialité</h2>
+        <div class="card lines">
+          <div class="line"><span class="line-text"><b data-i18n="help.need">Un problème, une idée ?</b><small data-i18n="help.hint">Dis-le en deux clics.</small></span><span class="line-btns"><button class="btn" id="btnReportBug" data-i18n="help.reportBug">Signaler un problème</button><button class="btn" id="btnSuggest" data-i18n="help.suggest">Proposer une idée</button></span></div>
+        <label class="line"><span class="line-text"><b data-i18n="set.basicStats">Statistiques anonymes de base</b><small data-i18n="set.basicStatsHint">Sans aucun identifiant.</small></span><input type="checkbox" class="switch" id="setBasicStats"></label>
+        <label class="line"><span class="line-text"><b data-i18n="set.detailedStats">Statistiques détaillées et rapports d’erreur</b><small data-i18n="set.detailedStatsHint">Avec un identifiant aléatoire de cette installation.</small></span><input type="checkbox" class="switch" id="setTelemetry"></label>
+          <div class="line"><button class="consent-more" type="button" data-privacy-link data-i18n="consent.more">En savoir plus</button></div>
+          <div class="line"><span class="line-text"><b data-i18n="reset.title">Réinitialiser ce PC</b><small data-i18n="reset.short">Efface les appareils reliés, l’historique et ce qui attend.</small></span><button class="btn danger" id="btnResetPc" data-i18n="reset.btn">Réinitialiser ce PC</button></div>
+        </div>
+      </section>
+    </section>
+  </main>
+
+  <!-- Ajouter un appareil -->
+  <div class="modal hidden" id="pairModal">
+    <div class="modal-card pair" role="dialog" aria-modal="true" aria-labelledby="pairTitle">
+      <button class="x" id="btnPairCancel" data-i18n-aria="pair.cancel" data-i18n-title="pair.cancel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m7 7 10 10M17 7 7 17"/></svg></button>
+      <h2 id="pairTitle" data-i18n="header.add">Ajouter un appareil</h2>
+      <div class="seg" id="addKind" role="tablist">
+        <button type="button" role="tab" data-kind="phone" aria-selected="true"><img src="/assets/art/ios.webp" alt=""><span data-i18n="add.phone">Un téléphone</span></button>
+        <button type="button" role="tab" data-kind="computer" aria-selected="false"><img src="/assets/art/windows.webp" alt=""><span data-i18n="add.computer">Un ordinateur</span></button>
+      </div>
+      <div id="addPhone" class="add-phone">
+        <div class="pair-scan" id="pairScan">
+          <div class="qrbox"><img id="qrImg" alt=""></div>
+          <div class="pair-side">
+            <p class="pair-lead" id="pairHint" data-i18n="pair.lead">Vise ce code avec l’appareil photo de ton téléphone.</p>
+            <div class="paircode hidden" id="pairCodeBox"><span class="paircode-label" data-i18n="pair.orCode">Ou tape ce code dans Flitdrop</span><b class="paircode-num" id="pairCodeText"></b></div>
+            <div class="sr-only" id="pairRenewSr" aria-live="polite"></div>
           </div>
-          <small class="consent-note" data-i18n="pro.once">Un seul paiement, sans abonnement. Prix final TTC affiché avant de payer, dans ton navigateur, par Paddle, notre revendeur.</small>
+        </div>
+        <div class="card consent-card fw-card hidden" id="pairFw">
+        <b class="consent-title fw-title" data-i18n="fw.title">Windows bloque peut-être ton téléphone</b>
+        <p class="cardhint fw-body"></p>
+        <p class="fw-status hidden" aria-live="polite"></p>
+        <div class="consent-actions fw-actions">
+          <button class="btn fw-fix" type="button" data-i18n="fw.fix">Réparer</button>
+        </div>
+        <small class="consent-note fw-note"></small>
+        <details class="fw-manual">
+          <summary data-i18n="fw.manual">Faire moi-même</summary>
+          <ol class="steps fw-steps"></ol>
+          <button class="btn fw-again" type="button" data-i18n="fw.again">C’est fait, vérifier</button>
+        </details>
+      </div>
+        <div class="pairstate" id="pairState"><span class="spin"></span></div>
+        <details class="fold" id="pairCopy">
+          <summary data-i18n="pair.trouble">Ça ne marche pas ?</summary>
+          <p class="cardhint" id="pairNoWifi" data-i18n="pair.noWifi"></p>
+          <p class="cardhint" data-i18n="pair.copyHint"></p>
+          <button class="btn" id="btnCopyPairLink" data-i18n="pair.copyLink">Copier le lien d’appairage</button>
+        </details>
+      </div>
+      <div id="addComputer" class="add-computer hidden">
+        <p class="cardhint" data-i18n="peer.hint"></p>
+        <div class="paircode"><span class="paircode-label" data-i18n="peer.mine">Tape ce code sur l’autre ordinateur</span><b class="paircode-num" id="peerMyCode"></b></div>
+        <div class="or"><span data-i18n="peer.or">ou tape son code ici</span></div>
+        <ul class="nearby" id="nearbyList"></ul>
+        <p class="cardhint looking" id="nearbyLooking"><span class="spin"></span><span data-i18n="peer.looking">Recherche de tes ordinateurs…</span></p>
+        <form class="row hidden" id="peerForm">
+          <input id="peerCode" class="grow code-input" inputmode="numeric" autocomplete="off" maxlength="9" data-i18n-ph="peer.codePh" data-i18n-aria="peer.codePh">
+          <button class="btn primary" id="btnPeerLink" data-i18n="peer.link">Relier</button>
+        </form>
+        <p class="pro-status err hidden" id="peerMsg" aria-live="polite"></p>
+        <details class="fold" id="peerAddrBox"><summary data-i18n="peer.byAddr">Il n’est pas dans la liste</summary><p class="cardhint" data-i18n="peer.addrHint"></p><input id="peerAddr" autocomplete="off" spellcheck="false" placeholder="192.168.1.20:47777"></details>
+      </div>
+    </div>
+  </div>
+
+  <!-- Bienvenue : une image qui montre, une phrase, un bouton -->
+  <div class="welcome hidden" id="welcomeModal" role="dialog" aria-modal="true" aria-labelledby="welcomeTitle">
+    <div class="welcome-scene" id="welcomeScene" aria-hidden="true">
+      <svg viewBox="0 0 640 300" class="welcome-thread"><path d="M300 214C370 262 460 262 506 206"/></svg>
+      <img class="w-pc" src="/assets/art/windows.webp" alt=""><img class="w-phone" src="/assets/art/ios.webp" alt="">
+      <img class="w-fly f1" src="/assets/art/f-photo.webp" alt=""><img class="w-fly f2" src="/assets/art/f-video.webp" alt=""><img class="w-fly f3" src="/assets/art/f-pdf.webp" alt="">
+    </div>
+    <h1 id="welcomeTitle" data-i18n="welcome.hello">Envoie tout, partout.</h1>
+    <p data-i18n="welcome.line">Entre ton téléphone et tes ordinateurs. Sans câble, sans compte.</p>
+    <button class="btn primary big" id="btnWelcome" data-i18n="welcome.go">Commencer</button>
+    <label class="welcome-auto hidden" id="welcomeAutostart"><input type="checkbox" class="switch" id="welcomeAutostartBox" checked><span data-i18n="autostart.short">Ouvrir Flitdrop avec l’ordinateur</span></label>
+    <small class="welcome-note" id="welcomeNote"><span data-i18n="welcome.stats"></span> <button class="consent-more" type="button" data-privacy-link data-i18n="consent.more">En savoir plus</button></small>
+  </div>
+
+  <!-- Flitdrop Pro -->
+  <div class="modal hidden" id="proModal">
+    <div class="modal-card pro-sheet" role="dialog" aria-modal="true" aria-labelledby="proSheetTitle">
+      <button class="x" id="btnProClose" data-i18n-aria="common.close" data-i18n-title="common.close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m7 7 10 10M17 7 7 17"/></svg></button>
+      <div class="pro-hero" aria-hidden="true"><img src="/assets/art/gem.webp" alt=""></div>
+      <div id="proSlot"></div>
+      <div id="proOffer" class="pro-offer">
+        <h2 id="proSheetTitle" data-i18n="pro.title">Flitdrop Pro</h2>
+        <p class="pro-sub" data-i18n="pro.sub">Paie une fois. Garde-le toute ta vie.</p>
+        <ul class="pro-feats">
+          <li><img src="/assets/art/f-zip.webp" alt=""><span><b data-i18n="pro.f1">Sans limite</b><small data-i18n="pro.f1b">Autant de fichiers que tu veux, chaque jour.</small></span></li>
+          <li><img src="/assets/art/f-photo.webp" alt=""><span><b data-i18n="pro.f2">Photos rangées</b><small data-i18n="pro.f2b">Un dossier par mois, tout seul.</small></span></li>
+          <li><img src="/assets/art/f-text.webp" alt=""><span><b data-i18n="pro.f3">Copie ici, colle là-bas</b><small data-i18n="pro.f3b">Ce que tu copies part tout seul, avec tout l’historique.</small></span></li>
+        </ul>
+        <p class="pro-early hidden" id="proEarly"></p>
+        <div id="proBuyBox">
+          <button class="btn primary big pro-buy" id="btnProBuy" type="button"></button>
+          <small class="consent-note" data-i18n="pro.once"></small>
+          <button class="consent-more" id="btnProRestore" type="button" data-i18n="pro.restore">J’ai déjà acheté</button>
           <div class="pro-restore hidden" id="proRestore">
             <p class="cardhint" id="proRestoreHint" data-i18n="pro.restore.hint">Entre l’adresse e-mail de ton achat : tu reçois un code pour débloquer ce PC.</p>
             <div class="row" id="proRestoreEmailRow">
@@ -219,312 +328,43 @@
             <button class="consent-more hidden" id="btnProRestoreBack" type="button" data-i18n="pro.restore.back">Changer d’adresse</button>
           </div>
         </div>
-      </div>
-
-      <div class="card settings-card">
-        <h3 data-i18n="set.general">Général</h3>
-        <div class="row">
-          <label class="grow"><span data-i18n="set.theme">Thème</span>
-            <select id="setTheme">
-              <option value="system" data-i18n="set.auto">Automatique (système)</option>
-              <option value="light" data-i18n="set.light">Clair</option>
-              <option value="dark" data-i18n="set.dark">Sombre</option>
-            </select>
-          </label>
-          <label class="grow"><span data-i18n="set.lang">Langue</span>
-            <select id="setLang">
-              <option value="auto" data-i18n="set.auto">Automatique (système)</option>
-              <option value="fr" data-i18n="set.langFr">Français</option>
-              <option value="en" data-i18n="set.langEn">English</option>
-              <option value="de" data-i18n="set.langDe">Deutsch</option>
-            </select>
-          </label>
-        </div>
-        <label><span data-i18n="set.name">Nom visible par les téléphones</span>
-          <input id="setName" maxlength="40">
-        </label>
-        <label><span data-i18n="set.dir">Dossier de réception</span>
-          <input id="setDir">
-        </label>
-        <div class="row">
-          <label class="grow"><span data-i18n="set.maxFile">Taille max par fichier</span>
-            <select id="setMax">
-              <option value="512" data-i18n="sz.512mb">512 Mo</option>
-              <option value="1024" data-i18n="sz.1gb">1 Go</option>
-              <option value="4096" data-i18n="sz.4gb">4 Go</option>
-              <option value="8192" data-i18n="sz.8gb">8 Go</option>
-              <option value="16384" data-i18n="sz.16gb">16 Go</option>
-            </select>
-          </label>
-          <label class="check">
-            <input type="checkbox" id="setApproval">
-            <span data-i18n="set.approval">Me demander avant chaque réception</span>
-          </label>
-        </div>
-        <label class="check stat-check">
-          <input type="checkbox" id="setSounds">
-          <span><b data-i18n="set.sounds">Sons</b><small data-i18n="set.soundsHint">Un son discret à l’envoi, à l’arrivée et quand un appareil est relié.</small></span>
-        </label>
-        <label class="check stat-check hidden" id="setShellMenuRow">
-          <input type="checkbox" id="setShellMenu">
-          <span><b data-i18n="set.shellMenu">Afficher mes appareils au clic droit sur un fichier</b><small id="setShellMenuHint"></small></span>
-        </label>
-        <label class="check" id="setClipboardRow">
-          <input type="checkbox" id="setClipboard">
-          <span data-i18n="set.clipboard">Synchroniser mon presse-papiers vers les téléphones (quand je copie du texte sur le PC, il devient disponible sur le téléphone, onglet « Recevoir »)</span>
-          <span class="pro-badge hidden" data-pro-badge data-i18n="pro.badge">Pro</span>
-        </label>
-        <!-- Flitdrop Pro : caché quand le mode payant est coupé, grisé en gratuit -->
-        <label class="check hidden" id="setMonthRow">
-          <input type="checkbox" id="setMonthFolders">
-          <span data-i18n="set.monthFolders">Ranger les photos et vidéos du téléphone dans un dossier par mois (AAAA-MM)</span>
-          <span class="pro-badge hidden" data-pro-badge data-i18n="pro.badge">Pro</span>
-        </label>
-        <label class="check">
-          <input type="checkbox" id="setClipHistory">
-          <span data-i18n="set.clipHistory">Historique du presse-papiers (local uniquement, purgé automatiquement)</span>
-        </label>
-        <label class="check">
-          <input type="checkbox" id="setAutoUpdate">
-          <span data-i18n="set.autoUpdate">Installer les mises à jour automatiquement</span>
-        </label>
-        <!-- appliqué tout de suite (réglage du système), caché hors app de bureau -->
-        <label class="check stat-check hidden" id="setAutostartRow">
-          <input type="checkbox" id="setAutostart">
-          <span><b data-i18n="autostart.label">Lancer Flitdrop à l’ouverture de ma session</b><small data-i18n="set.autostartHint">Ton téléphone retrouve ce PC après un redémarrage. Flitdrop démarre discrètement en arrière-plan, sans fenêtre.</small></span>
-        </label>
-        <div class="host-note hidden" id="loginApproval">
-          <p class="cardhint" data-i18n="login.needsApproval">macOS attend encore ton accord pour lancer Flitdrop à l’ouverture de ta session. Ouvre les réglages et active Flitdrop dans la liste.</p>
-          <button class="btn" id="btnLoginItems" type="button" data-i18n="login.openSettings">Ouvrir les réglages</button>
-        </div>
-        <div class="row">
-          <label class="grow"><span data-i18n="set.keepMax">Garder au maximum</span>
-            <select id="setClipMax">
-              <option value="50" data-i18n="opt.items50">50 éléments</option>
-              <option value="200" data-i18n="opt.items200">200 éléments</option>
-              <option value="500" data-i18n="opt.items500">500 éléments</option>
-            </select>
-          </label>
-          <label class="grow"><span data-i18n="set.eraseAfter">Effacer après</span>
-            <select id="setClipDays">
-              <option value="1" data-i18n="opt.h24">24 heures</option>
-              <option value="7" data-i18n="opt.d7">7 jours</option>
-              <option value="30" data-i18n="opt.d30">30 jours</option>
-            </select>
-          </label>
-        </div>
-        <button class="btn primary" id="btnSaveSettings" data-i18n="set.save">Enregistrer</button>
-      </div>
-
-      <div class="card settings-card">
-        <h3 data-i18n="sc.title">Partage direct depuis l’iPhone (Raccourci)</h3>
-        <p class="cardhint" data-i18n="sc.hint">Avec un Raccourci Apple, « Envoyer au PC » apparaît dans la feuille de partage de l’iPhone : Photos → Partager → Envoyer au PC. Aucune app à installer.</p>
-        <label class="check">
-          <input type="checkbox" id="setShortcuts">
-          <span data-i18n-html="sc.enable">Activer le partage par Raccourci. Pratique, mais ce canal n’est <b>pas chiffré</b> (contrairement au reste) : à désactiver sur un wifi public que tu ne contrôles pas.</span>
-        </label>
-        <label><span data-i18n="sc.device">Téléphone concerné</span>
-          <select id="shortcutDevice"></select>
-        </label>
-        <div id="shortcutInfo"></div>
-        <details>
-          <summary data-i18n="sc.create">Créer le raccourci (2 minutes, à faire une fois)</summary>
-          <ol class="steps">
-            <li data-i18n-html="sc.step1">Sur l’iPhone, ouvre l’app <b>Raccourcis</b> puis crée un nouveau raccourci.</li>
-            <li data-i18n-html="sc.step2">Dans ses réglages (icône ⓘ), active <b>« Afficher dans la feuille de partage »</b>.</li>
-            <li data-i18n-html="sc.step3">Ajoute l’action <b>« Obtenir le contenu de l’URL »</b> avec l’adresse « Envoyer des fichiers » ci-dessus.</li>
-            <li data-i18n-html="sc.step4">Méthode <b>POST</b>, corps <b>Formulaire</b> : ajoute un champ de type <b>Fichier</b>, nommé <code>file</code>, avec la variable <b>Entrée du raccourci</b>.</li>
-            <li data-i18n-html="sc.step5">Nomme-le <b>« Envoyer au PC »</b>, choisis une icône, enregistre.</li>
-            <li data-i18n-html="sc.step6">Depuis Photos ou n’importe quelle app : Partager → Envoyer au PC. Terminé.</li>
-          </ol>
-        </details>
-      </div>
-
-      <div class="card settings-card">
-        <h3 data-i18n="help.title">Aide et confidentialité</h3>
-        <p class="cardhint" data-i18n="help.hint">Une idée, un bug ? Dis-le en deux clics, ça ouvre un ticket prérempli sur GitHub.</p>
-        <div class="row">
-          <button class="btn" id="btnReportBug" data-i18n="help.reportBug">Signaler un problème</button>
-          <button class="btn" id="btnSuggest" data-i18n="help.suggest">Proposer une idée</button>
-        </div>
-        <label class="check stat-check">
-          <input type="checkbox" id="setBasicStats">
-          <span><b data-i18n="set.basicStats">Statistiques anonymes de base</b><small data-i18n="set.basicStatsHint">Sans aucun identifiant : si l’app se lance, si l’appairage et les envois réussissent, et l’usage des versions gratuite et Pro. Rien de ce que tu envoies.</small></span>
-        </label>
-        <label class="check stat-check">
-          <input type="checkbox" id="setTelemetry">
-          <span><b data-i18n="set.detailedStats">Statistiques détaillées et rapports d’erreur</b><small data-i18n="set.detailedStatsHint">Avec un identifiant aléatoire de cette installation : écrans et boutons utilisés, rapports d’erreur. Aide à corriger les bugs plus vite. Jamais tes fichiers, tes photos, tes textes ni ton presse-papiers. Tu as moins de 15 ans ? Demande d’abord à un parent.</small></span>
-        </label>
-        <button class="consent-more" type="button" data-privacy-link data-i18n="consent.more">En savoir plus</button>
-        <button class="btn primary" id="btnSavePrivacy" data-i18n="set.save">Enregistrer</button>
-      </div>
-
-      <div class="card settings-card">
-        <h3 data-i18n="reset.title">Réinitialiser ce PC</h3>
-        <p class="cardhint" data-i18n="reset.hint">Chaque téléphone que tu appaires est lié à CE PC uniquement : personne d’autre sur le wifi ne voit tes données. Si tu prêtes ou revends la machine, réinitialise pour tout effacer : appareils appairés, historique du presse-papiers et fichiers en attente. Les téléphones devront re-scanner un QR code pour se reconnecter.</p>
-        <button class="btn danger" id="btnResetPc" data-i18n="reset.btn">Réinitialiser ce PC</button>
-      </div>
-    </section>
-  </main>
-
-  <!-- Modale d'appairage -->
-  <div class="modal hidden" id="pairModal">
-    <div class="modal-card">
-      <h2 data-i18n="header.add">Ajouter un appareil</h2>
-      <div class="seg" id="addKind" role="tablist">
-        <button type="button" role="tab" data-kind="phone" aria-selected="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="2.8" width="10" height="18.4" rx="2.6"/><path d="M10.8 18.2h2.4"/></svg><span data-i18n="add.phone">Un téléphone</span></button>
-        <button type="button" role="tab" data-kind="computer" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="11.5" rx="2"/><path d="M8.5 20h7"/></svg><span data-i18n="add.computer">Un ordinateur</span></button>
-      </div>
-      <div id="addComputer" class="add-computer hidden">
-        <p class="cardhint" data-i18n="peer.hint"></p>
-        <div class="paircode"><span class="paircode-label" data-i18n="peer.mine">Tape ce code sur l’autre ordinateur</span><b class="paircode-num" id="peerMyCode"></b></div>
-        <div class="or"><span data-i18n="peer.or">ou tape son code ici</span></div>
-        <ul class="nearby" id="nearbyList"></ul>
-        <p class="cardhint looking" id="nearbyLooking"><span class="spin"></span><span data-i18n="peer.looking">Recherche de tes ordinateurs…</span></p>
-        <form class="row" id="peerForm">
-          <input id="peerCode" class="grow code-input" inputmode="numeric" autocomplete="off" maxlength="9" data-i18n-ph="peer.codePh" data-i18n-aria="peer.codePh" placeholder="Code à 6 chiffres">
-          <button class="btn primary" id="btnPeerLink" data-i18n="peer.link">Relier</button>
-        </form>
-        <p class="pro-status err hidden" id="peerMsg" aria-live="polite"></p>
-        <details id="peerAddrBox">
-          <summary data-i18n="peer.byAddr">Il n’est pas dans la liste</summary>
-          <p class="cardhint" data-i18n="peer.addrHint"></p>
-          <input id="peerAddr" autocomplete="off" spellcheck="false" placeholder="192.168.1.20:47777">
-        </details>
-      </div>
-      <div id="addPhone" class="add-phone">
-      <p class="cardhint" id="pairHint" data-i18n="pair.hint">Scanne ce QR code avec l’appareil photo du téléphone (même wifi que le PC).</p>
-      <div class="pair-scan" id="pairScan">
-        <div class="qrbox"><img id="qrImg" alt=""></div>
-        <div class="pairurl" id="pairUrlText"></div>
-        <!-- code à 6 chiffres : pour l'icône Flitdrop de l'écran d'accueil du
-             téléphone, qui ne peut pas scanner -->
-        <div class="paircode hidden" id="pairCodeBox">
-          <span class="paircode-label" data-i18n="pair.code">Ou tape ce code sur le téléphone</span>
-          <b class="paircode-num" id="pairCodeText"></b>
-          <small class="paircode-hint" data-i18n="pair.codeHint">Depuis l’icône Flitdrop de l’écran d’accueil, qui ne peut pas scanner.</small>
-        </div>
-        <!-- le code se renouvelle tout seul tant que cette fenêtre est visible.
-             Le compte à rebours n'est pas lu à voix haute (il change chaque
-             seconde) : seul le renouvellement est annoncé, à part. -->
-        <div class="pair-renew" id="pairRenew"></div>
-        <p class="cardhint" id="pairNoWifi" data-i18n="pair.noWifi">Pas de wifi en commun ? Active le partage de connexion du téléphone, connecte ce PC dessus, puis ferme et rouvre cette fenêtre et scanne le nouveau QR code. Les fichiers vont directement du téléphone au PC, sans passer par Internet.</p>
-        <div class="sr-only" id="pairRenewSr" aria-live="polite"></div>
-      </div>
-      <!-- même carte du pare-feu, là où la personne regarde -->
-      <div class="card consent-card fw-card hidden" id="pairFw">
-        <b class="consent-title fw-title" data-i18n="fw.title">Windows bloque peut-être ton téléphone</b>
-        <p class="cardhint fw-body"></p>
-        <p class="fw-status hidden" aria-live="polite"></p>
-        <div class="consent-actions fw-actions">
-          <button class="btn fw-fix" type="button" data-i18n="fw.fix">Réparer</button>
-        </div>
-        <small class="consent-note fw-note"></small>
-        <details class="fw-manual">
-          <summary data-i18n="fw.manual">Faire moi-même</summary>
-          <ol class="steps fw-steps"></ol>
-          <button class="btn fw-again" type="button" data-i18n="fw.again">C’est fait, vérifier</button>
-        </details>
-      </div>
-      <div class="pairstate" id="pairState"><span class="spin"></span></div>
-      <!-- premier appairage : la prochaine étape, en grand -->
-      <div class="pair-next hidden" id="pairNext">
-        <div class="guide-art" aria-hidden="true"><img src="/assets/art/ios.webp" alt=""><svg class="guide-arrow" viewBox="0 0 24 24" width="28" height="28"><path d="M4 12h15M14 7l5 5-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><img src="/assets/art/windows.webp" alt=""></div>
-        <b class="guide-title" id="pairNextTitle" data-i18n="guide.title">Envoie une photo depuis ton téléphone</b>
-        <p class="cardhint" id="pairNextBody" data-i18n="guide.body">Sur le téléphone, touche « Choisir des fichiers » et choisis une photo. Elle arrive ici, dans le dossier Flitdrop.</p>
-      </div>
-      <div class="row hidden" id="pairRenameRow">
-        <input id="pairRenameInput" maxlength="40" data-i18n-ph="pair.rename" placeholder="Nom de l’appareil">
-        <button class="btn primary" id="btnPairDone" data-i18n="pair.done">Terminer</button>
-      </div>
-      <details class="pair-copy" id="pairCopy">
-        <summary data-i18n="pair.cannotScan">Le téléphone n’arrive pas à scanner ?</summary>
-        <p class="cardhint" data-i18n="pair.copyHint">Copie ce lien et ouvre-le sur le téléphone. Il contient la clé d’appairage : garde-le privé.</p>
-        <button class="btn" id="btnCopyPairLink" data-i18n="pair.copyLink">Copier le lien d’appairage</button>
-      </details>
-      </div>
-      <button class="btn ghost" id="btnPairCancel" data-i18n="pair.cancel">Fermer</button>
-    </div>
-  </div>
-
-  <!-- Bienvenue (premier lancement) -->
-  <div class="modal hidden" id="welcomeModal">
-    <div class="modal-card welcome">
-      <!-- la marque, une seule fois dans toute l'app, au centre ; dessous, la
-           présentation et les choix tiennent côte à côte à 940 x 620 -->
-      <div class="welcome-head">
-        <img src="/assets/art/mark.webp" alt="" width="104" height="104">
-        <h2 data-i18n="welcome.title">Bienvenue dans Flitdrop</h2>
-        <p data-i18n="welcome.intro">Le partage rapide entre tous tes appareils. Trois choses à savoir, et c’est tout :</p>
-      </div>
-      <div class="welcome-intro">
-      <ol class="steps welcome-steps">
-        <li data-i18n-html="welcome.step1"><b>Appaire ton téléphone une seule fois.</b> Un QR code à scanner, la connexion est mémorisée, même après un redémarrage.</li>
-        <li data-i18n-html="welcome.step2"><b>Envoie dans les deux sens.</b> Le téléphone envoie photos et textes ; toi, tu glisses des fichiers ici, il les récupère.</li>
-        <li data-i18n-html="welcome.step3"><b>Tout reste chez toi.</b> Chiffré de bout en bout, sur ton wifi, sans cloud ni compte.</li>
-      </ol>
-      <!-- nouvelle installation : lancement à l'ouverture de session, coché,
-           appliqué seulement quand on continue -->
-      <label class="check stat-check hidden" id="welcomeAutostart">
-        <input type="checkbox" id="welcomeAutostartBox" checked>
-        <span><b data-i18n="autostart.label">Lancer Flitdrop à l’ouverture de ma session</b><small data-i18n="autostart.hint">Ton téléphone retrouve ce PC après un redémarrage. Flitdrop démarre discrètement en arrière-plan, sans fenêtre. Tu peux changer ça dans les réglages.</small></span>
-      </label>
-      </div>
-      <div class="welcome-side">
-      <div class="consent-box" id="welcomeConsent">
-        <b class="consent-title" data-i18n="consent.title">Aider à améliorer Flitdrop ?</b>
-        <p class="cardhint" data-i18n="consent.body">Partager des statistiques d’utilisation détaillées (écrans et boutons utilisés) et les rapports d’erreur, avec un identifiant aléatoire de cette installation. Jamais tes fichiers, tes photos, tes textes ni ton presse-papiers. Tu as moins de 15 ans ? Demande d’abord à un parent.</p>
-        <div class="consent-actions">
-          <button class="btn" id="btnConsentYesW" data-i18n="consent.yes">Oui, partager</button>
-          <button class="btn" id="btnConsentNoW" data-i18n="consent.no">Non merci</button>
-        </div>
-        <small class="consent-note" data-i18n="consent.basic">Des statistiques anonymes de base, sans identifiant, restent actives pour savoir si l’app fonctionne. Tu peux les couper dans les réglages.</small>
-        <button class="consent-more" type="button" data-privacy-link data-i18n="consent.more">En savoir plus</button>
-      </div>
-      <small class="consent-note hidden" id="welcomeConsentDone" data-i18n="consent.saved">Choix enregistré. Tu peux le changer à tout moment dans les réglages.</small>
-      </div>
-      <div class="welcome-actions">
-        <button class="btn ghost" id="btnWelcomeSkip" data-i18n="welcome.skip">Plus tard</button>
-        <button class="btn primary big" id="btnWelcome" data-i18n="welcome.start">Ajouter mon téléphone</button>
+        <p class="pro-have hidden" id="proHave" data-i18n="pro.status.pro">Pro à vie ✓</p>
       </div>
     </div>
   </div>
 
-  <!-- Modale appareil -->
+  <!-- Fiche d'un appareil -->
   <div class="modal hidden" id="devModal">
-    <div class="modal-card">
-      <h2 id="devTitle" data-i18n="device.title">Appareil</h2>
+    <div class="modal-card dev" role="dialog" aria-modal="true" aria-labelledby="devTitle">
+      <button class="x" id="btnDevClose" data-i18n-aria="common.close" data-i18n-title="common.close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m7 7 10 10M17 7 7 17"/></svg></button>
+      <div class="dev-art" id="devArt" aria-hidden="true"></div>
+      <h2 id="devTitle" class="sr-only"></h2>
+      <input id="devRenameInput" class="dev-name" maxlength="40" spellcheck="false" data-i18n-aria="device.rename">
       <p class="cardhint" id="devSeen"></p>
-      <div class="row">
-        <input id="devRenameInput" maxlength="40">
-        <button class="btn primary" id="btnDevRename" data-i18n="device.rename">Renommer</button>
+      <div class="card lines">
+        <label class="line dev-share"><span class="line-text"><b id="devClipShareLabel"></b><small id="devClipShareHint"></small></span><input type="checkbox" class="switch" id="devClipShare"></label>
       </div>
-      <label class="check dev-share">
-        <input type="checkbox" id="devClipShare">
-        <span id="devClipShareLabel" data-i18n="device.clipShare">Partager le presse-papiers du PC avec ce téléphone</span>
-      </label>
-      <small class="cardhint" id="devClipShareHint" data-i18n="device.clipShareHint">Ce téléphone voit alors ce que tu copies sur le PC : l’historique du presse-papiers et, s’il est activé, l’envoi automatique. Laisse-le coupé pour un téléphone qui n’est pas le tien.</small>
-      <button class="btn" id="btnDevShortcut" data-i18n="device.shortcut">Configurer le raccourci iPhone</button>
-      <button class="btn danger" id="btnDevRevoke" data-i18n="device.revoke">Retirer cet appareil</button>
-      <button class="btn ghost" id="btnDevClose" data-i18n="common.close">Fermer</button>
+      <div class="dev-acts"><button class="btn hidden" id="btnDevShortcut" data-i18n="device.shortcut">Configurer le raccourci iPhone</button><button class="btn danger" id="btnDevRevoke" data-i18n="device.revoke">Retirer cet appareil</button></div>
     </div>
   </div>
 
-  <!-- Modale validation -->
+  <!-- Réception à valider -->
   <div class="modal hidden" id="apprModal">
-    <div class="modal-card">
-      <h2 data-i18n="appr.title">Réception entrante</h2>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="apprTitle">
+      <h2 id="apprTitle" data-i18n="appr.title">Réception entrante</h2>
       <p id="apprText"></p>
-      <div class="row">
-        <button class="btn primary grow" id="btnAccept" data-i18n="appr.accept">Accepter</button>
-        <button class="btn danger grow" id="btnRefuse" data-i18n="appr.decline">Refuser</button>
-      </div>
+      <div class="row"><button class="btn danger grow" id="btnRefuse" data-i18n="appr.decline">Refuser</button><button class="btn primary grow" id="btnAccept" data-i18n="appr.accept">Accepter</button></div>
     </div>
   </div>
 
-  <div id="toasts"></div>
+  <!-- Aperçu (barre d'espace) -->
+  <div class="look hidden" id="look" role="dialog" aria-modal="true" aria-labelledby="lookName">
+    <div class="look-bar"><b id="lookName"></b><span id="lookSub"></span><span class="grow"></span><button class="btn" id="lookReveal" data-i18n="file.reveal">Afficher dans le dossier</button><button class="btn primary" id="lookOpen" data-i18n="file.open">Ouvrir</button><button class="x in" id="lookClose" data-i18n-aria="common.close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m7 7 10 10M17 7 7 17"/></svg></button></div>
+    <div class="look-stage" id="lookStage"></div>
+  </div>
 
-  <script src="app.js"></script>
+  <div id="toasts" aria-live="polite"></div>
   <canvas id="fx" aria-hidden="true"></canvas>
+  <script src="app.js"></script>
 </body>
 </html>

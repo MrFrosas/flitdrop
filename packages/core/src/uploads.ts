@@ -40,7 +40,9 @@ export function saveMultipartFiles(req: Request, destDir: string, maxFileBytes: 
   return new Promise((resolve, reject) => {
     let bb: ReturnType<typeof Busboy>
     try {
-      bb = Busboy({ headers: req.headers, limits: { fileSize: maxFileBytes, files: 20, fields: 10 } })
+      // les navigateurs et iOS écrivent le nom du fichier en UTF-8 ; busboy le
+      // lit en latin1 par défaut (« Été » arrivait en « ÃtÃ© »)
+      bb = Busboy({ headers: req.headers, defParamCharset: 'utf8', limits: { fileSize: maxFileBytes, files: 20, fields: 10 } })
     } catch (e) {
       return reject(new Error('multipart invalide'))
     }
@@ -97,17 +99,23 @@ export function saveMultipartFiles(req: Request, destDir: string, maxFileBytes: 
       stream.on('limit', () => {
         fail(Object.assign(new Error('fichier trop volumineux'), { code: 413 }))
       })
-      pending.push(
-        new Promise<void>((res, rej) => {
-          stream.pipe(ws)
-          ws.on('finish', () => {
-            if (errored) return res()
-            saved[slot] = { name: path.basename(finalPath), path: finalPath, size, mime: info.mimeType }
-            res()
-          })
-          ws.on('error', rej)
+      const written = new Promise<void>((res, rej) => {
+        stream.pipe(ws)
+        ws.on('finish', () => {
+          if (errored) return res()
+          saved[slot] = { name: path.basename(finalPath), path: finalPath, size, mime: info.mimeType }
+          res()
         })
-      )
+        ws.on('error', rej)
+      })
+      // dit tout de suite : disque plein (busboy attendrait pour toujours un
+      // fichier qui ne s'écrit plus), ou écriture encore en vol quand la
+      // connexion tombe, qui échoue alors que plus personne ne l'attend
+      written.catch((e: Error) => {
+        stream.resume()
+        fail(e)
+      })
+      pending.push(written)
     })
     bb.on('error', () => fail(new Error('flux multipart interrompu')))
     bb.on('close', () => {
