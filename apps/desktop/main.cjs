@@ -19,6 +19,8 @@ const os = require('node:os')
 const { execFile } = require('node:child_process')
 
 let win = null
+// un aperçu Apple a déjà été ouvert : le suivant attend sa fermeture
+let previewed = false
 let tray = null
 let core = null
 let updater = null
@@ -583,7 +585,13 @@ if (!gotLock) {
       ...(isMacOS
         ? {
             previewPath: (file, name) => {
-              if (win && !win.isDestroyed()) win.previewFile(file, name)
+              if (!win || win.isDestroyed()) return
+              // un aperçu déjà ouvert garde l'ancien fichier : fermé d'abord
+              win.closeFilePreview()
+              setTimeout(() => {
+                if (win && !win.isDestroyed()) win.previewFile(file, name)
+              }, previewed ? 300 : 0)
+              previewed = true
             },
           }
         : {}),

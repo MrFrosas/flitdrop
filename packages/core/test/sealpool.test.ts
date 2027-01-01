@@ -27,6 +27,12 @@ afterAll(() => {
   fs.rmSync(dir, { recursive: true, force: true })
 })
 
+// absent de Node 22, présent dans Electron et dans les Node récents
+const hasWebChaCha = await (crypto.webcrypto.subtle.importKey as (...a: unknown[]) => Promise<unknown>)('raw-secret', new Uint8Array(32), { name: 'ChaCha20-Poly1305' }, false, ['encrypt']).then(
+  () => true,
+  () => false
+)
+
 for (const engine of ['auto', 'webcrypto', 'wasm', 'noble'] as const)
   describe(`moteur ${engine}`, () => {
     // webcrypto n'existe que dans les fils : demandé par l'environnement
@@ -41,7 +47,7 @@ for (const engine of ['auto', 'webcrypto', 'wasm', 'noble'] as const)
         const sealed = Buffer.concat(await sealFromFile(fd, pos, len, key, 'x'))
         expect(Buffer.from(open(key, sealed, 'x')).equals(data.subarray(pos, pos + len))).toBe(true)
       }
-      if (engine === 'webcrypto' || engine === 'wasm') expect(poolEngine()).toBe(engine)
+      if (engine === 'wasm' || (engine === 'webcrypto' && hasWebChaCha)) expect(poolEngine()).toBe(engine)
     })
 
     it('déchiffre à sa place, avec la bonne clé ; rien d’écrit sinon', async () => {

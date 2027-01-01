@@ -91,7 +91,9 @@ describe('ordinateur vers ordinateur, réseau difficile', () => {
     expect(restarted).toBeDefined()
     expect(sha(arrived('relance.bin'))).toBe(longSha)
     expect(fs.existsSync(arrived('relance (2).bin'))).toBe(false)
-    expect(n.sent).toBeLessThan(LONG + 6 * 8 * MIO + MIO)
+    // les morceaux en route sont perdus, et un second lot peut partir vers le
+    // serveur qui s'éteint ; repartir de zéro en coûterait bien plus
+    expect(n.sent).toBeLessThan(LONG + 12 * 8 * MIO)
   }, 30_000)
 
   it('changement d’adresse en route : continue par la nouvelle', async () => {
