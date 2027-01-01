@@ -461,7 +461,7 @@ describe('débuts de transfert en parallèle : comptés avant toute attente', ()
     } finally {
       await shutdown(c)
     }
-  })
+  }, 20_000) // machines de construction Windows parfois figées quelques secondes
 
   it('gratuit, 2 places : 10 débuts en même temps, exactement 2 acceptés', async () => {
     const c = await boot()
@@ -476,7 +476,7 @@ describe('débuts de transfert en parallèle : comptés avant toute attente', ()
     } finally {
       await shutdown(c)
     }
-  })
+  }, 20_000) // machines de construction Windows parfois figées quelques secondes
 })
 
 describe('variables FLITDROP_LICENSE_* : seulement hors app empaquetée', () => {

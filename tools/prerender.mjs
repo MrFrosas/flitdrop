@@ -192,7 +192,14 @@ function rewriteInternalLinks(root, lang) {
 }
 
 // collapse runs of blank lines (hreflang re-injection can leave whitespace behind) + keep the doctype
-function finalize(html) {
+// français : espace insécable avant : ; ? ! » et après «, pour ne jamais
+// commencer une ligne par un signe de ponctuation (texte visible seulement)
+function frenchSpaces(html) {
+  return html.split(/(<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>|<[^>]+>)/).map((part, i) => (i % 2 ? part.replace(/ data-fr="[^"]*"/g, (a) => a.replace(/ ([:;?!»])/g, '\u00a0$1')) : part.replace(/ ([:;?!»])/g, '\u00a0$1').replace(/« /g, '«\u00a0'))).join('');
+}
+function finalize(html, lang) {
+  if (lang) html = html.replaceAll('/assets/og-en.jpg', `/assets/og-${lang}.jpg`);
+  if (lang === 'fr') html = frenchSpaces(html);
   html = html.replace(/(?:[ \t]*\n){3,}/g, '\n\n');
   return /^\s*<!doctype/i.test(html) ? html : '<!doctype html>\n' + html;
 }
@@ -256,7 +263,7 @@ for (const page of PAGES) {
 
     const out = outPath(lang, page.slug);
     mkdirSync(dirname(out), { recursive: true });
-    writeFileSync(out, finalize(root.toString()));
+    writeFileSync(out, finalize(root.toString(), lang));
     generated++;
     console.log('generated', out.replace(SITE + '/', ''), '[' + lang + ']');
   }

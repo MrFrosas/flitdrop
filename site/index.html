@@ -5,10 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Flitdrop, send files between phone and computer like AirDrop everywhere</title>
   <meta name="description" content="Flitdrop moves photos, files and clipboard between iPhone, Android, Windows, Mac and Linux in one gesture. End to end encrypted, free on your own Wi-Fi, nothing to install on the phone.">
-  <meta name="theme-color" content="#ffffff">
+  <meta name="theme-color" content="#cfe0ff">
   <meta name="author" content="Flitdrop">
   <meta name="robots" content="index, follow, max-image-preview:large">
-  <link rel="preload" as="image" href="/assets/app/en/desk-radar.webp" fetchpriority="high">
+  <link rel="preload" as="font" type="font/woff2" href="/assets/fonts/bricolage-700.woff2" crossorigin>
+  <link rel="preload" as="font" type="font/woff2" href="/assets/fonts/onest-latin.woff2" crossorigin>
   <link rel="manifest" href="/site.webmanifest">
 
   <link rel="canonical" href="https://flitdrop.com/">
@@ -25,7 +26,7 @@
   <meta property="og:title" content="Flitdrop, the AirDrop that works between every device">
   <meta property="og:description" content="Send photos, files and clipboard between iPhone, Android, Windows, Mac and Linux. Encrypted, free on your Wi-Fi, nothing to install on the phone.">
   <meta property="og:url" content="https://flitdrop.com/">
-  <meta property="og:image" content="https://flitdrop.com/assets/og.jpg">
+  <meta property="og:image" content="https://flitdrop.com/assets/og-en.jpg">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="Flitdrop, the AirDrop that works between every device">
@@ -34,7 +35,7 @@
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Flitdrop, the AirDrop that works between every device">
   <meta name="twitter:description" content="Send photos, files and clipboard between iPhone, Android, Windows, Mac and Linux. Encrypted, free on your Wi-Fi, nothing to install on the phone.">
-  <meta name="twitter:image" content="https://flitdrop.com/assets/og.jpg">
+  <meta name="twitter:image" content="https://flitdrop.com/assets/og-en.jpg">
 
   <link rel="stylesheet" href="/style.css">
   <link rel="stylesheet" href="/home.css">
@@ -57,7 +58,7 @@
         "softwareVersion": "0.8.0",
         "downloadUrl": "https://github.com/MrFrosas/flitdrop/releases/latest",
         "softwareHelp": "https://flitdrop.com/#faq",
-        "screenshot": "https://flitdrop.com/assets/og.jpg",
+        "screenshot": "https://flitdrop.com/assets/og-en.jpg",
         "offers": {
           "@type": "Offer",
           "price": "0",
@@ -113,7 +114,7 @@
             "name": "Is it really free?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "Yes. Flitdrop is free with 10 files a day, phone to computer and back combined, at full speed and end to end encrypted. Texts and the clipboard do not count. Flitdrop Pro, one payment for life, removes the limit."
+              "text": "Yes. Flitdrop is free with 10 files a day, phone to computer and back combined, at full speed and end to end encrypted. Texts and the clipboard do not count. The free version links one device of each kind, for example one iPhone, one Android phone and one Windows PC. Flitdrop Pro, one payment for life, removes both limits."
             }
           },
           {
@@ -227,25 +228,30 @@
         <p class="h-trust rise" style="--d:4" data-i18n="hero.trust">Free on your network. End to end encrypted. No account required.</p>
       </div>
 
-      <div class="stage rise" style="--d:3" role="img" data-i18n-aria="hero.alt" aria-label="Flitdrop on a Mac receiving photos sent from an iPhone">
-        <div class="stage-tilt">
-          <div class="mac">
-            <div class="mac-bar" aria-hidden="true"><i></i><i></i><i></i></div>
-            <img class="shot" src="/assets/app/en/desk-radar.webp" alt="" width="1760" height="1120" fetchpriority="high">
-          </div>
-          <div class="iphone">
-            <div class="iphone-screen">
-              <div class="ip-status" aria-hidden="true"><span class="ip-time">9:41</span><span class="ip-icons"><svg viewBox="0 0 18 12" width="18" height="12"><rect x="0" y="8" width="3" height="4" rx="1"></rect><rect x="5" y="5.5" width="3" height="6.5" rx="1"></rect><rect x="10" y="3" width="3" height="9" rx="1"></rect><rect x="15" y="0" width="3" height="12" rx="1"></rect></svg><svg viewBox="0 0 16 12" width="16" height="12"><path d="M8 11.6l2.3-2.6a3.2 3.2 0 0 0-4.6 0z"></path><path d="M3.6 6.7a6.3 6.3 0 0 1 8.8 0l-1.3 1.4a4.4 4.4 0 0 0-6.2 0z"></path><path d="M1 3.9a10 10 0 0 1 14 0l-1.3 1.4a8.1 8.1 0 0 0-11.4 0z"></path></svg><span class="ip-batt"><i></i></span></span></div>
-              <img class="shot" src="/assets/app/en/phone-sent.webp" alt="" width="786" height="1596">
-              <span class="iphone-island" aria-hidden="true"></span>
-              <span class="iphone-home" aria-hidden="true"></span>
-            </div>
-          </div>
-          <span class="ring ring-depart" aria-hidden="true"></span>
-          <div class="flight" aria-hidden="true"><img src="/assets/grid/p9.jpg" alt="" width="120" height="120"></div>
-          <span class="ring ring-land" aria-hidden="true"></span>
-        </div>
+      <div class="scene" role="img" data-i18n-aria="hero.alt" aria-label="Flitdrop on a Mac receiving photos sent from an iPhone">
+        <svg class="scene-svg" id="scene" viewBox="0 0 1200 420" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">
+          <defs>
+            <linearGradient id="thread" x1="0" x2="1"><stop offset="0" stop-color="#1458f5"></stop><stop offset="1" stop-color="#17c3f2"></stop></linearGradient>
+            <clipPath id="ph"><rect x="-27" y="-27" width="54" height="54" rx="14"></rect></clipPath>
+          </defs>
+          <ellipse class="sh" cx="130" cy="372" rx="62" ry="9"></ellipse><ellipse class="sh" cx="430" cy="386" rx="84" ry="11"></ellipse><ellipse class="sh" cx="744" cy="368" rx="150" ry="12"></ellipse><ellipse class="sh" cx="1062" cy="364" rx="104" ry="9"></ellipse>
+          <path class="wire wire-soft" d="M130 250 C 210 330, 330 330, 430 210"></path>
+          <path class="wire wire-soft" d="M744 220 C 850 330, 960 330, 1062 260"></path>
+          <image href="/assets/art/android.webp" x="20" y="158" width="220" height="220"></image>
+          <image href="/assets/art/windows.webp" x="946" y="160" width="232" height="232"></image>
+          <image href="/assets/art/ios.webp" x="262" y="48" width="336" height="336"></image>
+          <image href="/assets/art/mac.webp" x="570" y="46" width="348" height="348"></image>
+          <path class="wire glow" d="M430 190 C 500 20, 660 10, 744 200"></path>
+          <path class="wire" id="way" d="M430 190 C 500 20, 660 10, 744 200"></path>
+          <g class="trip"><g clip-path="url(#ph)"><image href="/assets/grid/p9.jpg" x="-27" y="-27" width="54" height="54" preserveAspectRatio="xMidYMid slice"></image></g><rect class="trip-edge" x="-27" y="-27" width="54" height="54" rx="14"></rect>
+            <animateMotion dur="4.2s" repeatCount="indefinite" calcMode="spline" keyTimes="0;0.12;0.62;1" keyPoints="0;0;1;1" keySplines="0 0 1 1;0.5 0 0.2 1;0 0 1 1"><mpath href="#way"></mpath></animateMotion>
+            <animate attributeName="opacity" dur="4.2s" repeatCount="indefinite" keyTimes="0;0.08;0.62;0.72;1" values="0;1;1;0;0"></animate>
+          </g>
+          <circle class="land" cx="744" cy="200" r="30"><animate attributeName="r" dur="4.2s" repeatCount="indefinite" keyTimes="0;0.6;0.82;1" values="20;20;86;86"></animate><animate attributeName="opacity" dur="4.2s" repeatCount="indefinite" keyTimes="0;0.6;0.63;0.82;1" values="0;0;0.55;0;0"></animate></circle>
+        </svg>
       </div>
+
+      <div class="hero-app rise" style="--d:4"><div class="win-app win-hero"><div class="mac-bar" aria-hidden="true"><i></i><i></i><i></i></div><img src="/assets/app/en/app-devices.webp" alt="" width="1760" height="1120"></div></div>
     </section>
 
     <!-- STEPS -->
@@ -257,33 +263,15 @@
       </div>
       <ol class="h-steps">
         <li class="h-step reveal">
-          <div class="h-step-vis vis-pair" aria-hidden="true">
-            <div class="qr-win">
-              <div class="mac-bar"><i></i><i></i><i></i></div>
-              <div class="qr-body">
-                <p class="qr-title" data-i18n="ui.pairTitle">Pair a phone</p>
-                <img src="/assets/qr.svg" alt="" width="150" height="150" loading="lazy">
-                <p class="qr-wait"><span class="spin"></span><span data-i18n="ui.pairWaiting">Waiting for the scan…</span></p>
-              </div>
-            </div>
-          </div>
+          <div class="h-step-vis" aria-hidden="true"><div class="qr-card"><img src="/assets/qr.svg" alt="" width="150" height="150" loading="lazy"></div><img class="o3 o-scan" src="/assets/art/ios.webp" alt="" width="640" height="640" loading="lazy"></div>
           <div class="h-step-copy"><span class="h-step-n">1</span><h3 data-i18n="steps.one.title">Scan once</h3><p data-i18n="steps.one.body">Open the camera, point at the QR code, the phone is paired.</p></div>
         </li>
         <li class="h-step reveal">
-          <div class="h-step-vis vis-pick" aria-hidden="true">
-          <div class="iphone iphone--light iphone--solo">
-            <div class="iphone-screen">
-              <div class="ip-status" aria-hidden="true"><span class="ip-time">9:41</span><span class="ip-icons"><svg viewBox="0 0 18 12" width="18" height="12"><rect x="0" y="8" width="3" height="4" rx="1"></rect><rect x="5" y="5.5" width="3" height="6.5" rx="1"></rect><rect x="10" y="3" width="3" height="9" rx="1"></rect><rect x="15" y="0" width="3" height="12" rx="1"></rect></svg><svg viewBox="0 0 16 12" width="16" height="12"><path d="M8 11.6l2.3-2.6a3.2 3.2 0 0 0-4.6 0z"></path><path d="M3.6 6.7a6.3 6.3 0 0 1 8.8 0l-1.3 1.4a4.4 4.4 0 0 0-6.2 0z"></path><path d="M1 3.9a10 10 0 0 1 14 0l-1.3 1.4a8.1 8.1 0 0 0-11.4 0z"></path></svg><span class="ip-batt"><i></i></span></span></div>
-              <img class="shot" src="/assets/app/en/phone-pick.webp" alt="" width="786" height="1596" loading="lazy">
-              <span class="iphone-island" aria-hidden="true"></span>
-              <span class="iphone-home" aria-hidden="true"></span>
-            </div>
-          </div>
-          </div>
+          <div class="h-step-vis" aria-hidden="true"><div class="pile"><img src="/assets/art/f-pdf.webp" alt="" width="176" height="176" loading="lazy"><img src="/assets/art/f-photo.webp" alt="" width="176" height="176" loading="lazy"><img src="/assets/art/f-video.webp" alt="" width="176" height="176" loading="lazy"><img src="/assets/art/f-zip.webp" alt="" width="176" height="176" loading="lazy"></div></div>
           <div class="h-step-copy"><span class="h-step-n">2</span><h3 data-i18n="steps.two.title">Drop</h3><p data-i18n="steps.two.body">Pick a photo, a video or a few files, or copy some text. One gesture is enough.</p></div>
         </li>
         <li class="h-step reveal">
-          <div class="h-step-vis vis-live" aria-hidden="true"><div class="live-card"><img src="/assets/app/en/live.webp" alt="" width="594" height="762" loading="lazy"></div></div>
+          <div class="h-step-vis" aria-hidden="true"><img class="o3 o-mac" src="/assets/art/mac.webp" alt="" width="640" height="640" loading="lazy"><div class="toast"><img src="/assets/grid/p9.jpg" alt="" width="80" height="80" loading="lazy"><span><b translate="no">IMG_4158.jpg</b><small data-i18n="ui.received">Received</small></span><i class="toast-ok"></i></div></div>
           <div class="h-step-copy"><span class="h-step-n">3</span><h3 data-i18n="steps.three.title">It arrived</h3><p data-i18n="steps.three.body">The transfer shows up on the other device in about a second.</p></div>
         </li>
       </ol>
@@ -296,55 +284,16 @@
         <h2 data-i18n="features.title">More than photos, across more than two devices</h2>
         <p class="h-sub" data-i18n="features.blurb">Files, full quality photos and videos, and the clipboard, in one gesture, in both directions.</p>
       </div>
-      <div class="bento2">
-        <article class="tile tile-wide reveal">
-          <div class="tile-copy">
-            <h3 data-i18n="features.send.title">Send anything, not just photos</h3>
-            <p data-i18n="features.send.body">Files of any kind, several at once, full quality photos and videos.</p>
-          </div>
-          <div class="tile-vis vis-history" aria-hidden="true">
-            <div class="mini-mac"><div class="mac-bar"><i></i><i></i><i></i></div><img src="/assets/app/en/desk-history.webp" alt="" width="1760" height="1120" loading="lazy"></div>
-          </div>
-        </article>
-
-        <article class="tile tile-blue reveal">
-          <div class="tile-copy">
-            <h3 data-i18n="features.clip.title">Two way clipboard</h3>
-            <p data-i18n="features.clip.body">Copy on one device, tap once, paste on the other.</p>
-          </div>
-          <div class="tile-vis vis-clip" aria-hidden="true">
-            <div class="clip-card clip-from"><span class="clip-key">C</span><span class="clip-tag" data-i18n="ui.copied">Copied</span><p data-i18n="ui.noteSample">Meeting 2pm · Monday</p></div>
-            <div class="clip-wire"><span></span></div>
-            <div class="clip-card clip-to"><span class="clip-key">V</span><span class="clip-tag" data-i18n="features.clip.paste">Pasted here</span><p data-i18n="ui.noteSample">Meeting 2pm · Monday</p></div>
-          </div>
-        </article>
-
-        <article class="tile reveal">
-          <div class="tile-vis vis-photo" aria-hidden="true">
-            <figure class="photo-card">
-              <img src="/assets/grid/p5.jpg" alt="" width="300" height="300" loading="lazy">
-              <figcaption><b translate="no">IMG_4128.HEIC</b><span>4032 × 3024 · <span data-i18n="features.quality.badge">Full quality</span></span></figcaption>
-            </figure>
-          </div>
-          <div class="tile-copy">
-            <h3 data-i18n="features.quality.title">Photos never shrink</h3>
-            <p data-i18n="features.quality.body">Originals arrive at full resolution, exactly as they were shot.</p>
-          </div>
-        </article>
-
-        <article class="tile tile-wide reveal">
-          <div class="tile-copy">
-            <h3 data-i18n="features.cross.title">Between every device you own</h3>
-            <p data-i18n="features.cross.body">iPhone, Android and Samsung on one side, Windows, Mac and Linux on the other, in every combination.</p>
-            <ul class="os-chips" aria-hidden="true" translate="no">
-              <li>iPhone</li><li>Android</li><li>Samsung</li><li>Windows</li><li>Mac</li><li>Linux</li>
-            </ul>
-          </div>
-          <div class="tile-vis vis-devices" aria-hidden="true">
-            <img src="/assets/cross-devices.jpg" alt="" width="1672" height="941" loading="lazy">
-          </div>
-        </article>
+      <div class="worlds2">
+        <article class="world w-mint reveal"><div class="world-copy"><h3 data-i18n="features.history.title">Everything you received, in order</h3><p data-i18n="features.history.body">Photos, files and texts line up by day. Press the space bar to look, click to open the folder.</p></div><div class="win-app "><div class="mac-bar" aria-hidden="true"><i></i><i></i><i></i></div><img src="/assets/app/en/app-history.webp" alt="" width="1760" height="1120" loading="lazy"></div></article>
+        <article class="world w-rose reveal"><div class="world-copy"><h3 data-i18n="features.clip.title">Two way clipboard</h3><p data-i18n="features.clip.body">Copy on one device, tap once, paste on the other.</p></div><div class="win-app "><div class="mac-bar" aria-hidden="true"><i></i><i></i><i></i></div><img src="/assets/app/en/app-clip.webp" alt="" width="1760" height="1120" loading="lazy"></div></article>
+        <article class="world w-blue w-row reveal"><div class="world-copy"><h3 data-i18n="features.pc.title">From one computer to the other</h3><p data-i18n="features.pc.body">Windows, Mac and Linux send files to each other too. On Windows and Mac, right click a file, then Send with Flitdrop.</p></div><div class="trio" aria-hidden="true"><img src="/assets/art/mac.webp" alt="" width="640" height="640" loading="lazy"><span class="trio-wire"></span><img src="/assets/art/windows.webp" alt="" width="640" height="640" loading="lazy"><span class="trio-wire"></span><img src="/assets/art/linux.webp" alt="" width="640" height="640" loading="lazy"></div></article>
       </div>
+      <ul class="facts">
+        <li class="reveal"><img src="/assets/art/f-photo.webp" alt="" width="176" height="176" loading="lazy"><h3 data-i18n="features.quality.title">Photos never shrink</h3><p data-i18n="features.quality.body">Originals arrive at full resolution, exactly as they were shot.</p></li>
+        <li class="reveal"><img src="/assets/art/f-zip.webp" alt="" width="176" height="176" loading="lazy"><h3 data-i18n="features.send.title">Send anything, not just photos</h3><p data-i18n="features.send.body">Files of any kind, several at once, full quality photos and videos.</p></li>
+        <li class="reveal"><img src="/assets/art/clock.webp" alt="" width="520" height="520" loading="lazy"><h3 data-i18n="features.wait.title">Phone asleep? It waits</h3><p data-i18n="features.wait.body">The file stays ready on the computer and arrives when the phone comes back.</p></li>
+      </ul>
     </section>
 
     <!-- COMPARE -->
@@ -426,16 +375,12 @@
         </div>
 
         <div class="flow reveal" aria-hidden="true">
-          <div class="flow-node">
-            <svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="6.5" y="2.5" width="11" height="19" rx="2.6"></rect><path d="M10.5 18.5h3"></path></svg>
-          </div>
+          <div class="flow-node"><img src="/assets/art/ios.webp" alt="" width="640" height="640" loading="lazy"></div>
           <div class="flow-wire">
             <span class="flow-packet"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9.5" rx="2.2"></rect><path d="M8.5 11V8a3.5 3.5 0 0 1 7 0v3"></path></svg></span>
             <span class="flow-label" data-i18n="security.flow.wifi">Your Wi-Fi</span>
           </div>
-          <div class="flow-node">
-            <svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="11.5" rx="1.8"></rect><path d="M1.5 19.5h21"></path></svg>
-          </div>
+          <div class="flow-node"><img src="/assets/art/windows.webp" alt="" width="640" height="640" loading="lazy"></div>
           <div class="flow-cloud"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M7 18.5h10a4 4 0 0 0 .6-7.96A6 6 0 0 0 6.2 9.6 4.5 4.5 0 0 0 7 18.5z"></path><path d="M4 4l16 16"></path></svg><span data-i18n="security.flow.noserver">No server in between</span></div>
         </div>
 
@@ -469,6 +414,7 @@
           <p class="plan-price"><b data-i18n="price.free.amount">€0</b> <span data-i18n="price.free.per">forever</span></p>
           <ul class="plan-list">
             <li data-i18n="price.free.l1">10 files a day, at full speed</li>
+            <li data-i18n="price.free.l5">One device of each kind: one iPhone, one Android, one Windows PC, one Mac</li>
             <li data-i18n="price.free.l2">Texts and the clipboard never count</li>
             <li data-i18n="price.free.l3">Big files, up to 16 GB each</li>
             <li data-i18n="price.free.l4">End to end encrypted, every update</li>
@@ -476,10 +422,12 @@
           <a class="btn btn-ghost btn-lg plan-cta" href="#download" data-i18n="hero.ctaPrimary">Download Flitdrop</a>
         </article>
         <article class="plan plan-pro reveal">
+          <img class="plan-gem" src="/assets/art/gem.webp" alt="" width="520" height="520" loading="lazy">
           <h3><span translate="no">Flitdrop Pro</span></h3>
           <p class="plan-price"><b data-i18n="pro.price">€5.99</b> <span data-i18n="price.pro.per">one payment, for life</span></p>
           <ul class="plan-list">
             <li data-i18n="price.pro.l1">Unlimited files, every day</li>
+            <li data-i18n="price.pro.l5">All your phones, tablets and computers</li>
             <li data-i18n="price.pro.l2">Photos and videos sorted into month folders</li>
             <li data-i18n="price.pro.l3">What you copy on the computer reaches your phone by itself</li>
             <li data-i18n="price.pro.l4">Up to 5 of your computers</li>
@@ -525,7 +473,7 @@
       <div class="faq-list reveal">
         <details>
           <summary data-i18n="faq.q1">Is it really free?</summary>
-          <p data-i18n="faq.a1">Yes. Flitdrop is free with 10 files a day, phone to computer and back combined, at full speed and end to end encrypted. Texts and the clipboard do not count. Flitdrop Pro, one payment for life, removes the limit.</p>
+          <p data-i18n="faq.a1">Yes. Flitdrop is free with 10 files a day, phone to computer and back combined, at full speed and end to end encrypted. Texts and the clipboard do not count. The free version links one device of each kind, for example one iPhone, one Android phone and one Windows PC. Flitdrop Pro, one payment for life, removes both limits.</p>
         </details>
         <details>
           <summary data-i18n="faq.q2">Do I need to install anything on the phone?</summary>

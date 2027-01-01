@@ -7,8 +7,16 @@
   if (typeof module !== 'undefined' && module.exports) module.exports = data;
   else root.FD_I18N_DATA = data;
 })(typeof self !== 'undefined' ? self : this, function () {
-  return {
+  var data = {
   "en": {
+    "features.history.title": "Everything you received, in order",
+    "features.history.body": "Photos, files and texts line up by day. Press the space bar to look, click to open the folder.",
+    "features.pc.title": "From one computer to the other",
+    "features.pc.body": "Windows, Mac and Linux send files to each other too. On Windows and Mac, right click a file, then Send with Flitdrop.",
+    "features.wait.title": "Phone asleep? It waits",
+    "features.wait.body": "The file stays ready on the computer and arrives when the phone comes back.",
+    "price.free.l5": "One device of each kind: one iPhone, one Android, one Windows PC, one Mac",
+    "price.pro.l5": "All your phones, tablets and computers",
     "meta.title": "Flitdrop, send files between phone and computer like AirDrop everywhere",
     "meta.desc": "Flitdrop moves photos, files and clipboard between iPhone, Android, Windows, Mac and Linux in one gesture. End to end encrypted, free on your own Wi-Fi, nothing to install on the phone.",
     "nav.how": "How it works",
@@ -159,7 +167,7 @@
     "download.mobile": "Flitdrop installs on your computer, not your phone. Open this page on your Mac, Windows or Linux computer to download it, then scan the QR from your phone.",
     "faq.title": "Frequently asked",
     "faq.q1": "Is it really free?",
-    "faq.a1": "Yes. Flitdrop is free with 10 files a day, phone to computer and back combined, at full speed and end to end encrypted. Texts and the clipboard do not count. Flitdrop Pro, one payment for life, removes the limit.",
+    "faq.a1": "Yes. Flitdrop is free with 10 files a day, phone to computer and back combined, at full speed and end to end encrypted. Texts and the clipboard do not count. The free version links one device of each kind, for example one iPhone, one Android phone and one Windows PC. Flitdrop Pro, one payment for life, removes both limits.",
     "faq.q2": "Do I need to install anything on the phone?",
     "faq.a2": "No. You scan a QR code once and the phone is paired. Flitdrop installs only on the computer.",
     "faq.q3": "Is it really private?",
@@ -279,6 +287,14 @@
     "ui.pairWaiting": "Waiting for the scan…"
   },
   "fr": {
+    "features.history.title": "Tout ce que vous avez reçu, dans l'ordre",
+    "features.history.body": "Photos, fichiers et textes se rangent par jour. Barre d'espace pour regarder, un clic pour ouvrir le dossier.",
+    "features.pc.title": "D'un ordinateur à l'autre",
+    "features.pc.body": "Windows, Mac et Linux s'envoient aussi des fichiers entre eux. Sur Windows et Mac, clic droit sur un fichier, puis Envoyer avec Flitdrop.",
+    "features.wait.title": "Téléphone en veille ? Ça attend",
+    "features.wait.body": "Le fichier reste prêt sur l'ordinateur et arrive quand le téléphone revient.",
+    "price.free.l5": "Un appareil de chaque sorte : un iPhone, un Android, un PC Windows, un Mac",
+    "price.pro.l5": "Tous vos téléphones, tablettes et ordinateurs",
     "meta.title": "Flitdrop, envoyez vos fichiers entre téléphone et ordinateur comme un AirDrop universel",
     "meta.desc": "Flitdrop fait passer photos, fichiers et presse-papiers entre iPhone, Android, Windows, Mac et Linux en un geste. Chiffré de bout en bout, gratuit sur votre Wi-Fi, rien à installer sur le téléphone.",
     "nav.how": "Comment ça marche",
@@ -429,7 +445,7 @@
     "download.mobile": "Flitdrop s'installe sur votre ordinateur, pas sur votre téléphone. Ouvrez cette page sur votre Mac, PC Windows ou Linux pour le télécharger, puis scannez le QR depuis votre téléphone.",
     "faq.title": "Questions fréquentes",
     "faq.q1": "Est-ce vraiment gratuit ?",
-    "faq.a1": "Oui. Flitdrop est gratuit avec 10 fichiers par jour, dans les deux sens au total, à pleine vitesse et chiffrés de bout en bout. Les textes et le presse-papiers ne comptent pas. Flitdrop Pro, un seul paiement à vie, lève la limite.",
+    "faq.a1": "Oui. Flitdrop est gratuit avec 10 fichiers par jour, dans les deux sens au total, à pleine vitesse et chiffrés de bout en bout. Les textes et le presse-papiers ne comptent pas. La version gratuite relie un appareil de chaque sorte, par exemple un iPhone, un téléphone Android et un PC Windows. Flitdrop Pro, un seul paiement à vie, lève ces deux limites.",
     "faq.q2": "Faut-il installer quelque chose sur le téléphone ?",
     "faq.a2": "Non. Vous scannez un QR code une fois, et le téléphone est lié. Flitdrop s'installe seulement sur l'ordinateur.",
     "faq.q3": "Est-ce vraiment privé ?",
@@ -549,6 +565,14 @@
     "ui.pairWaiting": "En attente du scan…"
   },
   "de": {
+    "features.history.title": "Alles Empfangene, schön der Reihe nach",
+    "features.history.body": "Fotos, Dateien und Texte sind nach Tagen sortiert. Leertaste zum Ansehen, ein Klick öffnet den Ordner.",
+    "features.pc.title": "Von einem Computer zum anderen",
+    "features.pc.body": "Auch Windows, Mac und Linux senden sich gegenseitig Dateien. Unter Windows und auf dem Mac: Rechtsklick auf eine Datei, dann Mit Flitdrop senden.",
+    "features.wait.title": "Handy im Ruhezustand? Kein Problem",
+    "features.wait.body": "Die Datei bleibt auf dem Computer bereit und kommt an, sobald das Handy wieder da ist.",
+    "price.free.l5": "Ein Gerät jeder Art: ein iPhone, ein Android-Handy, ein Windows-PC, ein Mac",
+    "price.pro.l5": "Alle deine Handys, Tablets und Computer",
     "meta.title": "Flitdrop, Dateien zwischen Handy und Computer senden wie AirDrop, überall",
     "meta.desc": "Flitdrop bewegt Fotos, Dateien und die Zwischenablage zwischen iPhone, Android, Windows, Mac und Linux mit einer Geste. Ende-zu-Ende-verschlüsselt, kostenlos in deinem WLAN, nichts auf dem Handy zu installieren.",
     "nav.how": "So funktioniert es",
@@ -699,7 +723,7 @@
     "download.mobile": "Flitdrop installiert sich auf deinem Computer, nicht auf deinem Handy. Öffne diese Seite auf deinem Mac, Windows- oder Linux-Computer, um es herunterzuladen, und scanne dann den QR-Code von deinem Handy aus.",
     "faq.title": "Häufige Fragen",
     "faq.q1": "Ist es wirklich kostenlos?",
-    "faq.a1": "Ja. Flitdrop ist kostenlos mit 10 Dateien pro Tag, in beide Richtungen zusammen, mit voller Geschwindigkeit und Ende-zu-Ende-verschlüsselt. Texte und die Zwischenablage zählen nicht. Flitdrop Pro, eine Zahlung auf Lebenszeit, hebt das Limit auf.",
+    "faq.a1": "Ja. Flitdrop ist kostenlos mit 10 Dateien pro Tag, in beide Richtungen zusammen, mit voller Geschwindigkeit und Ende-zu-Ende-verschlüsselt. Texte und die Zwischenablage zählen nicht. Die kostenlose Version verbindet ein Gerät jeder Art, zum Beispiel ein iPhone, ein Android-Handy und einen Windows-PC. Flitdrop Pro, eine Zahlung auf Lebenszeit, hebt beide Grenzen auf.",
     "faq.q2": "Muss ich etwas auf dem Handy installieren?",
     "faq.a2": "Nein. Du scannst einmal einen QR-Code und das Handy ist gekoppelt. Flitdrop installiert sich nur auf dem Computer.",
     "faq.q3": "Ist es wirklich privat?",
@@ -819,4 +843,7 @@
     "ui.pairWaiting": "Warte auf den Scan…"
   }
 };
+  // français : pas de retour à la ligne avant : ; ? ! » ni après «
+  Object.keys(data.fr).forEach(function (k) { data.fr[k] = data.fr[k].replace(/ ([:;?!»])/g, '\u00a0$1').replace(/« /g, '«\u00a0'); });
+  return data;
 });
