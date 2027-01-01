@@ -31,15 +31,17 @@
     <div class="cards" id="cards">
     <!-- statistiques détaillées : une seule question, après un premier envoi
          réussi, jamais à l'accueil -->
-    <div class="card consent-card hidden" id="consentCard">
-      <b class="consent-title" data-i18n="consent.title">Aider à améliorer Flitdrop ?</b>
-      <p class="cardhint" data-i18n="consent.body"></p>
+    <div class="card consent-card slim hidden" id="consentCard">
+      <div class="slim-text">
+        <b class="consent-title" data-i18n="consent.title">Aider à améliorer Flitdrop ?</b>
+        <p class="cardhint"><span data-i18n="consent.short"></span> <button class="consent-more" id="btnConsentMore" type="button" aria-expanded="false" aria-controls="consentMore" data-i18n="consent.more">En savoir plus</button></p>
+      </div>
       <div class="consent-actions">
         <button class="btn" id="btnConsentYes" data-i18n="consent.yes">Oui, partager</button>
         <button class="btn" id="btnConsentNo" data-i18n="consent.no">Non merci</button>
-        <button class="consent-more" type="button" data-privacy-link data-i18n="consent.more">En savoir plus</button>
       </div>
-      <small class="consent-note" data-i18n="consent.basic"></small>
+      <small class="consent-note consent-wide" id="consentBasic" data-i18n="consent.basic"></small>
+      <div class="consent-note consent-wide hidden" id="consentMore"><span data-i18n="consent.body"></span> <button class="consent-more" type="button" data-privacy-link data-i18n="consent.page">Page de confidentialité</button></div>
     </div>
 
     <!-- Mac : nouvelle version publiée -->

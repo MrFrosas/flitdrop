@@ -204,6 +204,7 @@ const en: Dict = {
   // l'accord d'un parent en plus (France : moins de 15 ans, loi
   // Informatique et Libertés art. 45 ; ailleurs, 16 ans, RGPD art. 8)
   'consent.title': 'Help improve Flitdrop?', 'consent.body': 'Share detailed usage statistics (screens and buttons used) and error reports, with a random ID for this install. Never your files, photos, texts or clipboard. Under 16? Ask a parent first.',
+  'consent.short': 'Detailed statistics and error reports, with a random ID. Never your files. Under 16? Ask a parent first.', 'consent.page': 'Privacy page',
   'consent.yes': 'Yes, share', 'consent.no': 'No thanks',
   'consent.basic': 'Basic anonymous statistics, with no identifier, stay on so we know the app works. You can turn them off in Settings.',
   'consent.saved': 'Choice saved. You can change it anytime in Settings.', 'consent.more': 'Learn more',
@@ -592,6 +593,7 @@ const fr: Dict = {
   'set.basicStats': 'Statistiques anonymes de base', 'set.basicStatsHint': 'Sans aucun identifiant : si l’app se lance, si l’appairage et les envois réussissent, et l’usage des versions gratuite et Pro. Rien de ce que tu envoies.',
   'set.detailedStats': 'Statistiques détaillées et rapports d’erreur', 'set.detailedStatsHint': 'Avec un identifiant aléatoire de cette installation : écrans et boutons utilisés, rapports d’erreur. Aide à corriger les bugs plus vite. Jamais tes fichiers, tes photos, tes textes ni ton presse-papiers. Tu as moins de 15 ans ? Demande d’abord à un parent.',
   'consent.title': 'Aider à améliorer Flitdrop ?', 'consent.body': 'Partager des statistiques d’utilisation détaillées (écrans et boutons utilisés) et les rapports d’erreur, avec un identifiant aléatoire de cette installation. Jamais tes fichiers, tes photos, tes textes ni ton presse-papiers. Tu as moins de 15 ans ? Demande d’abord à un parent.',
+  'consent.short': 'Statistiques détaillées et rapports d’erreur, avec un identifiant aléatoire. Jamais tes fichiers. Moins de 15 ans ? Demande d’abord à un parent.', 'consent.page': 'Page de confidentialité',
   'consent.yes': 'Oui, partager', 'consent.no': 'Non merci',
   'consent.basic': 'Des statistiques anonymes de base, sans identifiant, restent actives pour savoir si l’app fonctionne. Tu peux les couper dans les réglages.',
   'consent.saved': 'Choix enregistré. Tu peux le changer à tout moment dans les réglages.', 'consent.more': 'En savoir plus',
@@ -1058,6 +1060,7 @@ const de: Dict = {
   'set.detailedStatsHint': 'Mit einer zufälligen Kennung dieser Installation: genutzte Ansichten und Schaltflächen, Fehlerberichte. Hilft, Fehler schneller zu beheben. Niemals deine Dateien, Fotos, Texte oder deine Zwischenablage. Unter 16? Frag zuerst deine Eltern.',
   'consent.title': 'Hilfst du mit, Flitdrop zu verbessern?',
   'consent.body': 'Teile ausführliche Nutzungsstatistiken (genutzte Ansichten und Schaltflächen) und Fehlerberichte, mit einer zufälligen Kennung dieser Installation. Niemals deine Dateien, Fotos, Texte oder deine Zwischenablage. Unter 16? Frag zuerst deine Eltern.',
+  'consent.short': 'Ausführliche Statistiken und Fehlerberichte, mit einer zufälligen Kennung. Niemals deine Dateien. Unter 16? Frag zuerst deine Eltern.', 'consent.page': 'Datenschutzseite',
   'consent.yes': 'Ja, teilen',
   'consent.no': 'Nein danke',
   'consent.basic': 'Anonyme Basisstatistiken ohne Kennung bleiben aktiv, damit wir wissen, ob die App funktioniert. Du kannst sie in den Einstellungen ausschalten.',

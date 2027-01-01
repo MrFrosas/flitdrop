@@ -1395,6 +1395,8 @@ window.addEventListener('blur', () => document.documentElement.classList.add('pa
 function renderConsentCard() {
   const welcomePending = localStorage.getItem('fd_onboard') !== '1' || !$('welcomeModal').classList.contains('hidden')
   $('consentCard').classList.toggle('hidden', !state || state.config.telemetryAsked || state.config.firstTransferDone !== true || welcomePending)
+  // annonce déjà lue à l'accueil : pas répétée ici, sauf dans le détail
+  if (state?.config.basicNoticeShown && !noticePosted) $('consentBasic').classList.toggle('hidden', $('consentMore').classList.contains('hidden'))
   noticeSeen()
 }
 
@@ -2288,6 +2290,11 @@ function initUI() {
     renderHost()
   }
   $('btnLoginItems').onclick = () => void hostAction('openLoginItems')
+  $('btnConsentMore').onclick = () => {
+    const open = !$('consentMore').classList.toggle('hidden')
+    $('btnConsentMore').setAttribute('aria-expanded', String(open))
+    $('consentBasic').classList.toggle('hidden', !open)
+  }
   $('btnConsentYes').onclick = answerCard('full')
   $('btnConsentNo').onclick = answerCard('basic_only')
   for (const b of document.querySelectorAll<HTMLElement>('[data-privacy-link]')) b.onclick = openPrivacy

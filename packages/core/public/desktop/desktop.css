@@ -463,6 +463,7 @@ label.line { cursor: pointer; }
 .consent-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .consent-note { color: var(--muted); font-size: 12.5px; line-height: 1.45; }
 .consent-card.slim, .cards .pro-card { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+.consent-wide { flex: 1 0 100%; }
 .slim-text, .pro-card-text { flex: 1 1 240px; min-width: 0; }
 
 #toasts { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 80; display: flex; flex-direction: column; align-items: center; gap: 8px; pointer-events: none; }
