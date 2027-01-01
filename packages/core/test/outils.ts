@@ -217,7 +217,10 @@ export class BadNetwork {
           this.sent += d.length
           if (this.rate) {
             this.clock = Math.max(this.clock, Date.now()) + (d.length * 1000) / this.rate
-            await sleep(this.clock - Date.now())
+            // les minuteries de Windows durent au moins 15 ms : une pause par
+            // petit bloc briderait tous les liens au même débit
+            const ahead = this.clock - Date.now()
+            if (ahead > 16) await sleep(ahead)
           }
           if (this.sent >= this.cutAt) {
             this.cutAt = Infinity
