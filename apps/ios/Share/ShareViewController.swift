@@ -6,7 +6,8 @@ import UniformTypeIdentifiers
 @objc(ShareViewController) final class ShareViewController: UIViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
-        view.backgroundColor = .clear
+        // la couleur de la pièce tout de suite, pas un écran blanc
+        view.backgroundColor = UIColor(Color.day(0xDCE9FF, night: 0x10204F))
         let items = (extensionContext?.inputItems as? [NSExtensionItem] ?? []).flatMap { $0.attachments ?? [] }
         // ordinateur touché directement dans la rangée du haut d'iOS
         let direct = (extensionContext?.intent as? INSendMessageIntent)?.conversationIdentifier
