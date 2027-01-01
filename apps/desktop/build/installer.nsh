@@ -65,4 +65,9 @@
 
 !macro customUnInstall
   Delete "$SENDTO\Flitdrop.lnk"
+  ; une ligne par appareil, et le sous-menu du clic droit (shellmenu.ts) ;
+  ; une mise à jour les repose au lancement suivant
+  Delete "$SENDTO\* (Flitdrop).lnk"
+  DeleteRegKey HKCU "Software\Classes\*\shell\Flitdrop"
+  DeleteRegKey HKCU "Software\Classes\Directory\shell\Flitdrop"
 !macroend

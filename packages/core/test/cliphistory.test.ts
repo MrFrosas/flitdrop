@@ -15,6 +15,8 @@ function cfgWith(maxItems: number, maxDays: number): Config {
     adminToken: 'x'.repeat(24),
     instanceId: 'x'.repeat(12),
     clipboardAutoPush: false,
+  shellMenu: true,
+  sounds: true,
     clipboardAutoPushOffByUser: false,
     clipHistoryEnabled: true,
     clipHistoryMaxItems: maxItems,

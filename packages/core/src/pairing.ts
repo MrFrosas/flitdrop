@@ -1,5 +1,6 @@
 import fs from 'node:fs'
 import path from 'node:path'
+import type { PeerLink } from './peer.js'
 import { readJsonSafe, writeFileSafe } from './safefile.js'
 import { newKey, randomToken } from './crypto.js'
 
@@ -26,6 +27,8 @@ import { b64u, timingSafeEqualStr } from './util.js'
 
 export interface Device {
   id: string
+  // un autre ordinateur Flitdrop (voir peer.ts) : de quoi lui envoyer
+  link?: PeerLink
   name: string
   keyB64: string
   shortcutToken: string
@@ -286,6 +289,53 @@ export class DeviceStore {
     d.shortcutToken = o.shortcutToken
   }
 
+  /** Cet appareil est un ordinateur Flitdrop. Le même ordinateur relié une
+   *  deuxième fois remplace sa fiche d'avant (nom et réglage gardés). Rend les
+   *  identifiants des fiches remplacées. */
+  linkComputer(id: string, link: PeerLink, info: { name?: string; platform?: string }): string[] {
+    const d = this.devices.get(id)
+    if (!d) return []
+    const gone: string[] = []
+    for (const o of [...this.devices.values()]) {
+      if (o.id === id || o.link?.instanceId !== link.instanceId) continue
+      if (o.name !== (o.label ?? o.name)) d.name = o.name
+      if (o.clipShare === true) d.clipShare = true
+      this.devices.delete(o.id)
+      gone.push(o.id)
+    }
+    const fresh = d.status === 'pending' || !d.link
+    if (d.status === 'pending') {
+      d.name = cleanDeviceName(info.name ?? '') || d.name
+      d.status = 'active'
+      d.lastSeenAt = new Date().toISOString()
+    }
+    d.label = cleanDeviceName(info.name ?? '') || d.label
+    if (info.platform) d.platform = info.platform.slice(0, 24)
+    // jamais d'office : l'ordinateur d'un collègue ne reçoit pas nos copies
+    if (fresh && gone.length === 0) d.clipShare = false
+    d.link = link
+    this.save(gone.length > 0)
+    return gone
+  }
+
+  /** Clé de session ou adresses de l'ordinateur relié changées. */
+  saveLink(id: string, link: PeerLink): void {
+    const d = this.devices.get(id)
+    if (!d?.link) return
+    d.link = { ...link, hosts: [...link.hosts] }
+    this.save()
+  }
+
+  computers(): Device[] {
+    return [...this.devices.values()].filter((d) => d.status === 'active' && d.link)
+  }
+
+  /** Vu à l'instant, sans écrire sur le disque (ordinateurs : chaque minute). */
+  seen(id: string): void {
+    const d = this.devices.get(id)
+    if (d) d.lastSeenAt = new Date().toISOString()
+  }
+
   touch(id: string): void {
     const d = this.devices.get(id)
     if (!d) return
@@ -375,6 +425,7 @@ export class DeviceStore {
       lastSeenAt: d.lastSeenAt,
       shortcutToken: d.shortcutToken,
       clipShare: d.clipShare === true,
+      computer: !!d.link,
     }))
   }
 }

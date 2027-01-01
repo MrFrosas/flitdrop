@@ -20,6 +20,10 @@ export interface Config {
   // le PC surveille son presse-papiers et le met à disposition des téléphones
   // dès qu'il change (sens PC vers téléphone, seul sens automatisable côté PC).
   clipboardAutoPush: boolean
+  // « Envoyer vers… » dans le clic droit de l'Explorateur et du Finder
+  shellMenu: boolean
+  // sons de la fenêtre (envoi, arrivée, appareil relié)
+  sounds: boolean
   // la personne l'a déjà coupé elle-même : un achat de Flitdrop Pro ne le
   // rallume jamais tout seul
   clipboardAutoPushOffByUser: boolean
@@ -198,6 +202,8 @@ export function loadConfig(home: string): Config {
     adminToken: typeof stored.adminToken === 'string' && stored.adminToken.length >= 20 ? stored.adminToken : randomToken(24),
     instanceId: typeof stored.instanceId === 'string' && stored.instanceId.length >= 12 ? stored.instanceId : randomToken(12),
     clipboardAutoPush: stored.clipboardAutoPush === true,
+    shellMenu: stored.shellMenu !== false,
+    sounds: stored.sounds !== false,
     clipboardAutoPushOffByUser: stored.clipboardAutoPushOffByUser === true,
     clipHistoryEnabled: stored.clipHistoryEnabled !== false,
     clipHistoryMaxItems: clampInt(stored.clipHistoryMaxItems, 10, 1000, 200),

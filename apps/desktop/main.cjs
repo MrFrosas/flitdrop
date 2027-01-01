@@ -10,6 +10,7 @@ const {
   dialog,
   powerMonitor,
   powerSaveBlocker,
+  ipcMain,
 } = require('electron')
 const path = require('node:path')
 const fs = require('node:fs')
@@ -278,28 +279,26 @@ function onHostAction(action) {
 
 // fichiers passés en argument : clic-droit "Envoyer vers > Flitdrop" dans
 // l'Explorateur Windows, "Ouvrir avec", ou glisser sur l'icône de l'app.
-function extractFiles(argv) {
-  return argv.slice(1).filter((a) => {
-    if (typeof a !== 'string' || a.startsWith('-')) return false
-    try {
-      return fs.statSync(a).isFile()
-    } catch {
-      return false
-    }
-  })
+// « --to=<appareil> » : choisi dans le sous-menu Flitdrop du clic droit. Les
+// dossiers aussi (le coeur en fait un .zip).
+function extractShare(argv) {
+  return host ? host.parseShareArgs(argv, app.isPackaged ? '' : app.getAppPath()) : { paths: [] }
 }
 
 // fichiers donnés avant que le coeur soit prêt (« Ouvrir avec », dépôt sur
 // l'icône du Dock au démarrage) : gardés, puis partagés une fois prêt
 const pendingShare = []
+const pendingArgv = []
 
-async function shareFiles(paths) {
+async function shareFiles(paths, to) {
   if (paths.length === 0) return
   if (!core) {
     pendingShare.push(...paths)
     return
   }
-  const n = await core.addLocalFiles(paths)
+  const n = await core.addLocalFiles(paths, to)
+  // appareil choisi, et le seul à recevoir : son nom dans la notification
+  const target = to ? core.sendTargets().find((d) => d.id === to) : undefined
   // Flitdrop Pro, version gratuite : limite du jour atteinte, le reste n'a
   // pas été ajouté. La fenêtre montre la carte ; une notification le dit.
   if (n < paths.length && core.license && typeof core.license.dailyLeft === 'function' && core.license.dailyLeft() <= 0) {
@@ -312,14 +311,39 @@ async function shareFiles(paths) {
   if (n > 0) {
     try {
       new Notification({
-        title: n === 1 ? tr('notif.filesReady.one') : tr('notif.filesReady.other', { n }),
-        body: tr('notif.filesReadyBody'),
+        title: target ? tr('notif.sendingTo', { name: target.name }) : n === 1 ? tr('notif.filesReady.one') : tr('notif.filesReady.other', { n }),
+        body: target && target.computer ? (n === 1 ? path.basename(paths[0]) : tr('notif.items', { n })) : tr('notif.filesReadyBody'),
       }).show()
     } catch {
       // les notifications ne sont pas critiques
     }
   }
 }
+
+// « Envoyer vers mon iPhone » dans le clic droit (Explorateur, Finder) : une
+// entrée par appareil, à jour à chaque ajout, renommage ou retrait. Jamais en
+// développement : les menus viseraient Electron.
+function syncContextMenu() {
+  if (!core || !host || !host.syncShellMenu || !app.isPackaged) return
+  const on = !core.cfg || core.cfg.shellMenu !== false
+  void host.syncShellMenu(on ? core.sendTargets() : [], {
+    platform: process.platform,
+    exe: process.execPath,
+    appPath: isMacOS ? path.resolve(process.execPath, '..', '..', '..') : undefined,
+    homeDir: os.homedir(),
+    sendToDir: process.platform === 'win32' ? path.join(app.getPath('appData'), 'Microsoft', 'Windows', 'SendTo') : undefined,
+    writeShortcut: (file, o) => shell.writeShortcutLink(file, 'create', { target: o.target, args: o.args, icon: o.icon, iconIndex: o.iconIndex }),
+    label: (name) => tr('menu.sendTo', { name }),
+  })
+}
+
+// fichiers et dossiers lâchés dans la fenêtre : la page remet les objets
+// déposés, preload.cjs en tire les chemins (la page ne peut pas en inventer)
+ipcMain.handle('flitdrop:share', async (e, paths, to) => {
+  if (!win || e.sender !== win.webContents || !core || !Array.isArray(paths)) return 0
+  const list = paths.filter((p) => typeof p === 'string' && path.isAbsolute(p)).slice(0, 2000)
+  return core.addLocalFiles(list, typeof to === 'string' ? to : undefined)
+})
 
 function buildTrayMenu() {
   return Menu.buildFromTemplate([
@@ -368,9 +392,13 @@ if (!gotLock) {
   app.quit()
 } else {
   app.on('second-instance', (_e, argv) => {
-    const files = extractFiles(argv)
-    if (files.length > 0) {
-      void shareFiles(files)
+    if (!core) {
+      pendingArgv.push(argv)
+      return
+    }
+    const { paths, to } = extractShare(argv)
+    if (paths.length > 0) {
+      void shareFiles(paths, to)
     } else if (win) {
       showWindow()
     }
@@ -432,7 +460,13 @@ if (!gotLock) {
       // envoyé à un téléphone, même par « Envoyer mon presse-papiers »
       clipboardConcealed: () => !!bundle.isConcealedClipboard && bundle.isConcealedClipboard(clipboard, process.platform),
       // une fonction presse-papiers rallumée : vérification tout de suite
-      onSettingsChanged: () => clipWatcher && clipWatcher.poke(),
+      onSettingsChanged: () => {
+        if (clipWatcher) clipWatcher.poke()
+        syncContextMenu()
+      },
+      // autres ordinateurs Flitdrop du réseau, et menus du clic droit
+      discovery: true,
+      onDevicesChanged: () => syncContextMenu(),
       // boutons de la page : .dmg d'une nouvelle version, réglages de macOS,
       // page où laisser une note
       onHostAction,
@@ -494,6 +528,7 @@ if (!gotLock) {
             }
           : undefined,
     })
+    syncContextMenu()
     watchClipboard(ClipboardWatcher)
     watchTransfers()
     syncLoginItemStatus()
@@ -547,7 +582,7 @@ if (!gotLock) {
       // Windows exige un .ico pour l'icône de fenêtre/barre des tâches ; un .png
       // y laisse l'icône par défaut. macOS/Linux prennent le .png.
       icon: path.join(__dirname, 'build', process.platform === 'win32' ? 'icon.ico' : 'icon.png'),
-      webPreferences: { contextIsolation: true, nodeIntegration: false, backgroundThrottling: true },
+      webPreferences: { contextIsolation: true, nodeIntegration: false, backgroundThrottling: true, preload: path.join(__dirname, 'preload.cjs') },
       // démarrage caché : la page ne dessine rien (ni l'animation du radar)
       // avant la première ouverture. Seulement dans ce cas : sinon
       // 'ready-to-show' ne viendrait jamais et la fenêtre ne s'afficherait pas.
@@ -625,7 +660,11 @@ if (!gotLock) {
     }
 
     // fichiers passés au tout premier lancement (Envoyer vers, Ouvrir avec)
-    await shareFiles([...extractFiles(process.argv), ...pendingShare.splice(0)])
+    for (const argv of [process.argv, ...pendingArgv.splice(0)]) {
+      const { paths, to } = extractShare(argv)
+      await shareFiles(paths, to)
+    }
+    await shareFiles(pendingShare.splice(0))
 
     app.on('activate', () => { if (win) showWindow() })
   }).catch((err) => {

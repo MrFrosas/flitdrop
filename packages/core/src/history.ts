@@ -27,6 +27,12 @@ export class History {
     try {
       const list = JSON.parse(fs.readFileSync(this.file, 'utf8')) as HistoryEntry[]
       if (Array.isArray(list)) this.entries = list.slice(0, 300)
+      // un transfert « en cours » au démarrage a été coupé par la fermeture
+      for (const e of this.entries)
+        if (e.status === 'progress') {
+          e.status = 'error'
+          e.error = 'interrupted'
+        }
     } catch {
       // pas d'historique
     }

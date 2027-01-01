@@ -208,6 +208,7 @@ export class TransferManager {
       id,
       name,
       size,
+      deviceId: device.id,
       deviceName: device.name,
     })
     return t
@@ -289,7 +290,7 @@ export class TransferManager {
     // vitesse et sa barre reculait)
     const bytes = Math.max(this.lastProgressBytes.get(t.id) ?? 0, Math.min(t.size, t.bytes + (t.inflight ?? 0)))
     this.lastProgressBytes.set(t.id, bytes)
-    this.hub.broadcast('transfer-progress', { id: t.id, bytes, size: t.size })
+    this.hub.broadcast('transfer-progress', { id: t.id, deviceId: t.deviceId, bytes, size: t.size })
   }
 
   async finish(t: Transfer): Promise<string> {

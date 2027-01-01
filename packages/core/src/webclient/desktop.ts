@@ -1,3 +1,4 @@
+import { burst, endFlow, play, puff, setSounds, startFlow, type Flow } from './stage.js'
 import { t as tr, tp, rtf, fmtBytes, resolveLang, langFrom, type Lang } from '../i18n.js'
 import { applyI18n } from '../i18n-dom.js'
 import { pairCodeState, fmtCountdown, firewallCheckDue, addVisibleMs, firewallStepKeys } from './onboarding.js'
@@ -19,6 +20,8 @@ interface DevicePub {
   shortcutToken: string
   /** ce téléphone voit le presse-papiers du PC (absent d'un coeur plus ancien) */
   clipShare?: boolean
+  /** un autre ordinateur Flitdrop */
+  computer?: boolean
 }
 interface HistEntry {
   id: string
@@ -69,6 +72,9 @@ interface State {
     lang: 'auto' | 'fr' | 'en' | 'de'
     shortcutsEnabled: boolean
     autoUpdate: boolean
+    /** clic droit de l'Explorateur et du Finder ; absent hors app de bureau */
+    shellMenu?: boolean
+    sounds: boolean
     basicStats: boolean
     telemetryConsent: boolean
     telemetryAsked: boolean
@@ -220,74 +226,239 @@ async function copy(text: string) {
 // ---------- rendu ----------
 
 const VIEW_KEYS: Record<string, string> = {
-  radar: 'nav.radar',
+  home: 'nav.home',
   activity: 'nav.history',
-  send: 'nav.send',
   clip: 'nav.clipboard',
   settings: 'nav.settings',
 }
+let currentView = 'home'
+const HERO: Record<string, string> = { activity: 'clock', clip: 'clipboard', settings: 'dials' }
+function viewTitle() {
+  const home = currentView === 'home' && state !== null && state.devices.some((d) => d.status === 'active')
+  $('viewTitle').textContent = home ? t('home.title') : t(VIEW_KEYS[currentView] ?? 'nav.home')
+}
 
 function switchView(view: string) {
+  currentView = view
   document.querySelectorAll<HTMLButtonElement>('.nav-btn').forEach((b) => b.classList.toggle('active', b.dataset.view === view))
   for (const v of Object.keys(VIEW_KEYS)) $(`view-${v}`).classList.toggle('hidden', v !== view)
   if (view === 'activity') uiEvent('history_opened')
-  $('viewTitle').textContent = VIEW_KEYS[view] ? t(VIEW_KEYS[view]!) : 'Flitdrop'
+  document.body.dataset.view = view
+  document.querySelector<HTMLElement>('.side nav')?.style.setProperty('--nav', String(Object.keys(VIEW_KEYS).indexOf(view)))
+  viewTitle()
+  // l'objet de la section entre en scène
+  const art = HERO[view]
+  const hero = $('hero') as unknown as HTMLImageElement
+  hero.classList.add('hidden')
+  $('btnPair').classList.toggle('hidden', view !== 'home')
+  if (art) {
+    hero.src = `/assets/art/${art}.webp`
+    void hero.offsetWidth
+    hero.classList.remove('hidden')
+  }
+  document.querySelector('.main')?.scrollTo({ top: 0 })
 }
 
-/** Silhouette d'appareil pour le radar, selon le type détecté à l'appairage. */
-function deviceSvg(platform?: string): string {
-  const s = 'fill="none" stroke="currentColor" stroke-width="1.5"'
-  if (platform === 'ipad')
-    return `<svg viewBox="0 0 24 24" width="26" height="26" ${s}><rect x="4" y="2.5" width="16" height="19" rx="2.2"/><circle cx="12" cy="19" r="0.7" fill="currentColor" stroke="none"/></svg>`
-  if (platform === 'android')
-    return `<svg viewBox="0 0 24 24" width="24" height="24" ${s}><rect x="6" y="2.5" width="12" height="19" rx="2.4"/><line x1="10" y1="18.6" x2="14" y2="18.6"/></svg>`
-  if (platform === 'iphone')
-    return `<svg viewBox="0 0 24 24" width="24" height="24" ${s}><rect x="6.5" y="2.5" width="11" height="19" rx="2.8"/><line x1="10.5" y1="5" x2="13.5" y2="5"/></svg>`
-  // par défaut : téléphone générique
-  return `<svg viewBox="0 0 24 24" width="24" height="24" ${s}><rect x="6.5" y="2.5" width="11" height="19" rx="2.6"/><line x1="10.5" y1="18.8" x2="13.5" y2="18.8"/></svg>`
+const svg = (d: string) =>
+  `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`
+const ICON = {
+  up: svg('<path d="M12 19V6M6.5 11.5 12 6l5.5 5.5"/>'),
+  plus: svg('<path d="M12 5v14M5 12h14"/>'),
+  more: svg('<path d="M5.5 12h.01M12 12h.01M18.5 12h.01" stroke-width="2.6"/>'),
+  close: svg('<path d="m7 7 10 10M17 7 7 17"/>'),
+  copy: svg('<rect x="8.5" y="8.5" width="11" height="11" rx="2.5"/><path d="M15.5 8.5V7A2.5 2.5 0 0 0 13 4.500H7A2.500 2.500 0 0 0 4.500 7v6A2.500 2.500 0 0 0 7 15.500h1.500"/>'),
+  open: svg('<path d="M9 6H7a2.500 2.500 0 0 0-2.500 2.500V17A2.500 2.500 0 0 0 7 19.500h8.500A2.500 2.500 0 0 0 18 17v-2M13 4.500h6.500V11M19 5l-8 8"/>'),
+  link: svg('<path d="M10 14a3.800 3.800 0 0 0 5.400 0l3-3a3.800 3.800 0 0 0-5.400-5.400l-1 1M14 10a3.800 3.800 0 0 0-5.400 0l-3 3a3.800 3.800 0 0 0 5.400 5.400l1-1"/>'),
+  text: svg('<path d="M5 7h14M5 12h14M5 17h8"/>'),
+  warn: svg('<path d="M12 8v5m0 3.200v.01"/><circle cx="12" cy="12" r="8.500"/>'),
 }
 
-function renderRadar() {
+type Look = 'ios' | 'android' | 'mac' | 'windows' | 'linux' | 'all'
+const lookOf = (d: DevicePub): Look => {
+  const p = (d.platform ?? '').toLowerCase()
+  if (p === 'mac' || p === 'windows' || p === 'linux' || p === 'android') return p
+  return d.computer ? 'windows' : 'ios'
+}
+
+/** L'appareil en 3D (tools/art/render.py). */
+const artImg = (name: string): string => `<img class="art" src="/assets/art/${name}.webp" alt="" draggable="false">`
+function deviceArt(look: Look, tablet = false): string {
+  if (look === 'all') return `<span class="group">${artImg('windows')}${artImg('ios')}</span>`
+  return artImg(tablet ? 'tablet' : look)
+}
+
+const isOnline = (d: DevicePub): boolean => !!d.lastSeenAt && Date.now() - Date.parse(d.lastSeenAt) < (d.computer ? 90_000 : 30_000)
+
+// transferts en cours vers ou depuis un appareil : anneau sous l'objet et
+// courant de lumière entre lui et cet ordinateur (le bouton d'envoi)
+const tileBusy = new Map<string, { pct: number; until: ReturnType<typeof setTimeout> }>()
+const tileOf = (id: string) => document.querySelector<HTMLElement>(`.tile[data-id="${CSS.escape(id)}"]`)
+const rectOf = (el: Element | null | undefined): DOMRect | undefined => {
+  const b = el?.getBoundingClientRect()
+  return b && b.width > 0 ? b : undefined
+}
+const objRect = (id: string) => rectOf(tileOf(id)?.querySelector('.obj'))
+const hereRect = () => rectOf($('btnQueueText'))
+function showBusy(id: string) {
+  const el = tileOf(id)
+  const b = tileBusy.get(id)
+  if (!el) return
+  el.classList.toggle('busy', !!b)
+  if (b) el.style.setProperty('--p', String(b.pct))
+  const st = el.querySelector('.st')
+  const d = state?.devices.find((x) => x.id === id)
+  if (st && d) st.textContent = b ? t('home.pct', { pct: Math.round(b.pct) }) : isOnline(d) ? t('radar.online') : rel(d.lastSeenAt)
+}
+function setBusy(id: string | undefined, bytes: number, size: number, dir: 'in' | 'out') {
+  if (!id || !(size > 0)) return
+  clearTimeout(tileBusy.get(id)?.until)
+  tileBusy.set(id, { pct: Math.min(100, (bytes / size) * 100), until: setTimeout(() => endBusy(id, false), 15_000) })
+  startFlow(id, dir === 'out' ? { from: hereRect, to: () => objRect(id) } : { from: () => objRect(id), to: hereRect })
+  showBusy(id)
+}
+function bounce(id: string) {
+  const el = tileOf(id)
+  if (!el) return
+  el.classList.remove('hit')
+  void el.offsetWidth
+  el.classList.add('hit')
+}
+/** `arrived` : où la gerbe éclate, chez lui ou ici. */
+function endBusy(id: string | undefined, ok: boolean, arrived: 'there' | 'here' = 'there') {
+  if (!id) return
+  const b = tileBusy.get(id)
+  if (b) clearTimeout(b.until)
+  tileBusy.delete(id)
+  endFlow(id)
+  showBusy(id)
+  if (!ok) return
+  if (arrived === 'there') {
+    burst(objRect(id))
+    bounce(id)
+  } else burst(hereRect())
+}
+const idByName = (name?: string) => activeDevices().find((d) => d.name === name)?.id
+
+/** Départ : une volée de lumière du geste vers l'appareil choisi. */
+function flitTo(from: HTMLElement | { x: number; y: number }) {
+  const tile = document.querySelector<HTMLElement>('.tile.on') ?? document.querySelector<HTMLElement>('.tile[data-id]')
+  const id = tile?.dataset.id
+  if (!id) return
+  const flow: Flow = { from: () => (from instanceof HTMLElement ? rectOf(from) : new DOMRect(from.x - 20, from.y - 20, 40, 40)), to: () => objRect(id) }
+  void play('send')
+  puff(flow, 34)
+  setTimeout(() => {
+    burst(objRect(id))
+    bounce(id)
+  }, 620)
+}
+
+let tilesKey = ''
+function renderDevices() {
   if (!state) return
-  const layer = $('deviceLayer')
-  layer.innerHTML = ''
-  const active = state.devices.filter((d) => d.status === 'active')
-  $('radarEmpty').classList.toggle('hidden', active.length > 0)
-  document.querySelector('.pcnode')?.classList.toggle('hidden', active.length === 0)
-  const radar = $('radar')
-  const size = radar.offsetWidth || 520
-  const cx = size / 2
-  const cy = size / 2
-  const radius = size * 0.36
-  active.forEach((d, i) => {
-    const angle = (-90 + (360 / active.length) * i) * (Math.PI / 180)
-    const x = cx + radius * Math.cos(angle)
-    const y = cy + radius * Math.sin(angle)
-    const chip = document.createElement('div')
-    const online = d.lastSeenAt ? Date.now() - Date.parse(d.lastSeenAt) < 30_000 : false
-    chip.className = 'devchip' + (online ? ' online' : '')
-    chip.style.left = `${x}px`
-    chip.style.top = `${y}px`
-    chip.style.animationDelay = `${i * 70}ms`
-    const ava = document.createElement('div')
-    ava.className = 'ava'
-    ava.innerHTML = deviceSvg(d.platform)
-    const nm = document.createElement('small')
-    nm.textContent = d.name
-    const seen = document.createElement('span')
-    seen.className = 'seen'
-    seen.textContent = online ? t('radar.online') : rel(d.lastSeenAt)
-    chip.append(ava, nm, seen)
-    chip.onclick = () => openDeviceModal(d.id)
-    layer.appendChild(chip)
-  })
+  const active = activeDevices()
+  $('homeEmpty').classList.toggle('hidden', active.length > 0)
+  $('homeMain').classList.toggle('hidden', active.length === 0)
+  if (active.length === 0) {
+    const art = $('firstArt')
+    if (!art.firstChild) art.innerHTML = ['windows', 'ios', 'mac'].map(artImg).join('')
+    tilesKey = ''
+    return
+  }
+  const to = sendTarget() ?? active[0]!.id
+  // rien de neuf : les tuiles restent en place (pas d'animation rejouée)
+  const key = JSON.stringify([lang, active.map((d) => [d.id, d.name, d.platform])])
+  const box = $('tiles')
+  if (key !== tilesKey) {
+    tilesKey = key
+    box.innerHTML = ''
+    const add = (id: string, look: Look, name: string, art: string, i: number, more: boolean) => {
+      const el = document.createElement('div')
+      el.className = `tile ${look}`
+      el.dataset.id = id
+      el.style.setProperty('--i', String(i))
+      const pick = document.createElement('button')
+      pick.type = 'button'
+      pick.className = 'pick'
+      pick.setAttribute('role', 'radio')
+      // anneau : ellipse dessinée depuis le haut, longueur ramenée à 100
+      pick.innerHTML = `<span class="obj"><svg class="ring" viewBox="0 0 200 64" aria-hidden="true"><ellipse cx="100" cy="32" rx="94" ry="27"/><path class="bar" fill="none" stroke-width="5" pathLength="100" d="M100 5a94 27 0 1 1 0 54a94 27 0 1 1 0-54"/></svg>${art}</span>`
+      const b = document.createElement('b')
+      b.textContent = name
+      const st = document.createElement('span')
+      st.className = 'st'
+      pick.append(b, st)
+      pick.onclick = () => {
+        if (sendChoice !== id) void play('tick')
+        sendChoice = id
+        renderDevices()
+      }
+      el.append(pick)
+      if (more) {
+        const m = document.createElement('button')
+        m.type = 'button'
+        m.className = 'more'
+        m.title = t('home.more')
+        m.setAttribute('aria-label', `${t('home.more')} : ${name}`)
+        m.innerHTML = ICON.more
+        m.onclick = () => openDeviceModal(id)
+        el.append(m)
+      }
+      box.append(el)
+    }
+    active.forEach((d, i) => add(d.id, lookOf(d), d.name, deviceArt(lookOf(d), d.platform === 'ipad'), i, true))
+    if (active.length > 1) add('all', 'all', t('home.allShort'), deviceArt('all'), active.length, false)
+    box.style.setProperty('--n', String(box.children.length))
+  }
+  for (const el of box.querySelectorAll<HTMLElement>('.tile[data-id]')) {
+    const id = el.dataset.id!
+    const d = active.find((x) => x.id === id)
+    el.classList.toggle('on', id === to)
+    el.querySelector('.pick')?.setAttribute('aria-checked', String(id === to))
+    el.classList.toggle('online', !!d && isOnline(d))
+    if (d) showBusy(id)
+  }
 }
 
-function histIcon(e: HistEntry): { txt: string; cls: string } {
-  if (e.status === 'error') return { txt: '!', cls: 'hicon err' }
-  if (e.dir === 'out') return { txt: '↑', cls: 'hicon out' }
-  if (e.kind === 'clip' || e.kind === 'text') return { txt: '✂', cls: 'hicon' }
-  return { txt: '↓', cls: 'hicon' }
+/** Famille d'un fichier d'après son extension : vignette et filtres. */
+function fileKind(name: string): { cls: string; ext: string } {
+  const ext = /\.([a-z0-9]{1,8})$/i.exec(name)?.[1]?.toLowerCase() ?? ''
+  const is = (l: string) => l.split(' ').includes(ext)
+  const cls = is('jpg jpeg png gif webp heic heif avif bmp tif tiff dng svg')
+    ? 'photo'
+    : is('mp4 mov m4v avi mkv webm 3gp')
+      ? 'video'
+      : is('mp3 m4a aac wav flac ogg opus')
+        ? 'audio'
+        : is('pdf')
+          ? 'pdf'
+          : is('doc docx odt rtf txt md pages ppt pptx odp key')
+            ? 'doc'
+            : is('xls xlsx csv ods numbers')
+              ? 'sheet'
+              : is('zip rar 7z tar gz tgz bz2 xz')
+                ? 'zip'
+                : is('exe msi dmg pkg app apk ipa bat cmd ps1 sh deb appimage iso')
+                  ? 'app'
+                  : 'file'
+  return { cls, ext }
+}
+/** Objet 3D du type de contenu. */
+function typeBadge(cls: string): HTMLElement {
+  const el = document.createElement('img')
+  el.className = 'ft'
+  el.src = `/assets/art/f-${cls}.webp`
+  el.alt = ''
+  return el
+}
+const fileBadge = (name: string): HTMLElement => typeBadge(fileKind(name).cls)
+const isLink = (s: string): boolean => /^https?:\/\/\S+$/i.test(s.trim())
+const domainOf = (s: string): string => {
+  try {
+    return new URL(s.trim()).hostname.replace(/^www\./, '')
+  } catch {
+    return s
+  }
 }
 
 /** Fichier reçu : un clic sur la ligne l'ouvre (photos, vidéos, sons,
@@ -345,84 +516,135 @@ function receivedOpener(historyId: string | undefined, name: string, ...content:
   return b
 }
 
+let histFilter: 'all' | 'media' | 'files' | 'texts' = 'all'
+const histGroup = (e: HistEntry): 'media' | 'files' | 'texts' => (e.kind !== 'file' ? 'texts' : /^(photo|video)$/.test(fileKind(e.name ?? '').cls) ? 'media' : 'files')
+
+function dayLabel(ts: string): string {
+  const d = new Date(ts)
+  const start = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime()
+  const days = Math.round((start(new Date()) - start(d)) / 86_400_000)
+  if (days <= 0) return t('hist.today')
+  if (days === 1) return t('hist.yesterday')
+  return d.toLocaleDateString(lang, { weekday: 'long', day: 'numeric', month: 'long' })
+}
+
+/** Ce qu'une erreur veut dire, en clair ; une raison inconnue est montrée telle quelle. */
+function histStatus(e: HistEntry): { text: string; bad: boolean } | null {
+  if (e.status === 'progress') return { text: e.error === 'waiting' ? t('hist.waiting', { name: e.deviceName ?? '' }) : t('hist.inProgress'), bad: false }
+  if (e.status !== 'error') return null
+  const key = 'err.' + (e.error ?? '')
+  const known = t(key)
+  return { text: known !== key ? known : e.error || t('err.internal'), bad: true }
+}
+
 function renderHistory() {
   if (!state) return
-  const list = $('historyList')
-  list.innerHTML = ''
-  $('histEmpty').classList.toggle('hidden', state.history.length > 0)
-  for (const e of state.history.slice(0, 80)) {
-    const li = document.createElement('li')
-    const ic = histIcon(e)
-    const icon = document.createElement('div')
-    icon.className = ic.cls
-    icon.textContent = ic.txt
-    const main = document.createElement('div')
-    main.className = 'hmain'
-    const name = document.createElement('div')
-    name.className = 'hname'
-    name.textContent = e.kind === 'file' ? (e.name ?? t('hist.file')) : (e.preview ?? t('hist.text'))
-    const sub = document.createElement('div')
-    sub.className = 'hsub'
-    const what = e.kind === 'file' ? fmtSize(e.size ?? 0) : e.kind === 'clip' ? t('hist.clip') : t('hist.text')
-    const who = e.deviceName ? (e.dir === 'in' ? t('hist.from', { name: e.deviceName }) : t('hist.to', { name: e.deviceName })) : ''
-    sub.textContent = [what, who, rel(e.ts), e.error ?? ''].filter(Boolean).join(' · ')
-    main.append(name, sub)
-    if (e.dir === 'in' && e.kind === 'file' && e.status === 'ok') {
-      // fichier reçu : la ligne l'ouvre, le bouton dossier le montre
-      const fname = e.name ?? ''
-      li.append(receivedOpener(e.id, fname, receivedThumb(e.id, fname, icon), main), revealButton(e.id, fname))
-    } else li.append(icon, main)
-    list.appendChild(li)
+  const all = state.history
+  $('histEmpty').classList.toggle('hidden', all.length > 0)
+  const filters = $('histFilters')
+  filters.classList.toggle('hidden', all.length === 0)
+  filters.innerHTML = ''
+  for (const f of ['all', 'media', 'files', 'texts'] as const) {
+    const b = document.createElement('button')
+    b.type = 'button'
+    b.className = 'chip' + (f === histFilter ? ' on' : '')
+    b.setAttribute('role', 'radio')
+    b.setAttribute('aria-checked', String(f === histFilter))
+    b.textContent = t('hist.f.' + f)
+    b.onclick = () => {
+      histFilter = f
+      renderHistory()
+    }
+    filters.append(b)
+  }
+  const shown = all.filter((e) => histFilter === 'all' || histGroup(e) === histFilter).slice(0, 120)
+  $('histNoMatch').classList.toggle('hidden', all.length === 0 || shown.length > 0)
+  const box = $('historyList')
+  box.innerHTML = ''
+  let day = ''
+  let list: HTMLUListElement | null = null
+  for (const e of shown) {
+    const label = dayLabel(e.ts)
+    if (label !== day || !list) {
+      day = label
+      const h = document.createElement('h3')
+      h.className = 'day'
+      h.textContent = label
+      list = document.createElement('ul')
+      list.className = 'hist'
+      box.append(h, list)
+    }
+    list.append(historyRow(e))
   }
 }
 
-const activePhones = (): DevicePub[] => (state ? state.devices.filter((d) => d.status === 'active') : [])
+function historyRow(e: HistEntry): HTMLLIElement {
+  const li = document.createElement('li')
+  const fname = e.name ?? ''
+  const preview = e.preview ?? ''
+  const link = e.kind !== 'file' && isLink(preview)
+  const main = document.createElement('div')
+  main.className = 'hmain'
+  const name = document.createElement('div')
+  name.className = 'hname' + (e.kind === 'file' || link ? '' : ' soft')
+  name.textContent = e.kind === 'file' ? fname || t('hist.file') : link ? domainOf(preview) : preview || t('hist.text')
+  const sub = document.createElement('div')
+  sub.className = 'hsub'
+  const who = e.deviceName ? t(e.dir === 'in' ? 'hist.from' : 'hist.to', { name: e.deviceName }) : ''
+  const time = new Date(e.ts).toLocaleTimeString(lang, { hour: '2-digit', minute: '2-digit' })
+  const kind = e.kind === 'file' ? [fileKind(fname).cls === 'app' ? t('hist.program') : '', fmtSize(e.size ?? 0)].filter(Boolean).join(' · ') : ''
+  sub.textContent = [who, kind, time].filter(Boolean).join(' · ')
+  const st = histStatus(e)
+  if (st) {
+    const s = document.createElement('span')
+    if (st.bad) s.className = 'bad'
+    s.textContent = ` · ${st.text}`
+    sub.append(s)
+  }
+  main.append(name, sub)
+  let badge = e.kind === 'file' ? fileBadge(fname) : typeBadge(link ? 'link' : 'text')
+  if (e.status === 'error') {
+    // le type reste visible, l'alerte posée dans le coin
+    const both = document.createElement('span')
+    both.className = 'ftw'
+    both.append(badge, typeBadge('alert'))
+    badge = both
+  }
+  if (e.dir === 'in' && e.kind === 'file' && e.status === 'ok') {
+    // fichier reçu : la ligne l'ouvre, le bouton dossier le montre
+    li.append(receivedOpener(e.id, fname, receivedThumb(e.id, fname, badge), main), revealButton(e.id, fname))
+    return li
+  }
+  li.append(badge, main)
+  if (link) li.append(iconButton(ICON.open, t('clip.open'), () => void postJSON('/open-url', { url: preview.trim() }).catch((err) => toast((err as Error).message))))
+  // aperçu de 160 caractères : proposé à la copie seulement s'il est entier
+  if (e.kind !== 'file' && preview && preview.length < 160) li.append(iconButton(ICON.copy, t('clip.copy'), () => void copy(preview)))
+  return li
+}
+
+function iconButton(icon: string, label: string, onclick: () => void): HTMLButtonElement {
+  const b = document.createElement('button')
+  b.type = 'button'
+  b.className = 'hbtn icon'
+  b.title = label
+  b.setAttribute('aria-label', label)
+  b.innerHTML = icon
+  b.onclick = onclick
+  return b
+}
+
+const activeDevices = (): DevicePub[] => (state ? state.devices.filter((d) => d.status === 'active') : [])
+const activePhones = (): DevicePub[] => activeDevices().filter((d) => !d.computer)
 
 /** Destinataire des envois du PC : seulement avec plusieurs téléphones. Un
  *  seul téléphone (ou aucun) : rien à choisir, le PC décide comme avant. */
 function sendTarget(): string | undefined {
-  const active = activePhones()
+  const active = activeDevices()
   if (active.length < 2) return undefined
   if (sendChoice === 'all' || active.some((d) => d.id === sendChoice)) return sendChoice as string
   const proposed = state?.sendTo
   if (proposed === 'all' || active.some((d) => d.id === proposed)) return proposed
   return active[0]?.id
-}
-
-/** Nom du destinataire, pour les messages (« pour iPhone de Léa »). */
-function sendTargetLabel(): string | undefined {
-  const to = sendTarget()
-  if (!to) return undefined
-  if (to === 'all') return t('outbox.forAll')
-  const d = activePhones().find((x) => x.id === to)
-  return d ? t('outbox.for', { name: d.name }) : undefined
-}
-
-/** Choix du téléphone dans « Envoyer » : un bouton par téléphone et « Tous ».
- *  Caché avec un seul téléphone. */
-function renderSendTo() {
-  const box = $('sendTo')
-  const active = activePhones()
-  box.classList.toggle('hidden', active.length < 2)
-  if (active.length < 2) return
-  const current = sendTarget()
-  const chips = $('sendToChips')
-  chips.innerHTML = ''
-  const add = (value: string, label: string) => {
-    const b = document.createElement('button')
-    b.type = 'button'
-    b.className = 'chip' + (current === value ? ' on' : '')
-    b.setAttribute('role', 'radio')
-    b.setAttribute('aria-checked', current === value ? 'true' : 'false')
-    b.textContent = label
-    b.onclick = () => {
-      sendChoice = value
-      renderSendTo()
-    }
-    chips.appendChild(b)
-  }
-  for (const d of active) add(d.id, d.name)
-  add('all', t('send.toAll'))
 }
 
 /** « pour … » sous un élément en attente, quand plusieurs téléphones existent. */
@@ -448,17 +670,23 @@ function showOutboxProgress(itemId: string) {
   sub.textContent = t('outbox.sendingTo', { name: p.deviceName, progress: progressText(lang, p.bytes, p.size, p.meter.rate()) })
 }
 
+/** Nom de l'appareil choisi (le seul, le dernier utilisé, ou tous). */
+function sendTargetName(): string | undefined {
+  const to = sendTarget()
+  if (to === 'all') return t('home.all')
+  const all = activeDevices()
+  return (to ? all.find((d) => d.id === to) : all[0])?.name
+}
+
 function renderOutbox() {
   if (!state) return
   const list = $('outboxList')
   list.innerHTML = ''
   outboxSubs.clear()
-  $('outboxEmpty').classList.toggle('hidden', state.outbox.length > 0)
+  $('outboxBox').classList.toggle('hidden', state.outbox.length === 0)
   for (const item of state.outbox) {
     const li = document.createElement('li')
-    const icon = document.createElement('div')
-    icon.className = 'hicon out'
-    icon.textContent = item.kind === 'text' ? '✂' : '↑'
+    const icon = item.kind === 'text' ? typeBadge('text') : fileBadge(item.name ?? '')
     const main = document.createElement('div')
     main.className = 'hmain'
     const name = document.createElement('div')
@@ -476,8 +704,9 @@ function renderOutbox() {
     showOutboxProgress(item.id)
     const del = document.createElement('button')
     del.className = 'hbtn x'
-    del.textContent = '✕'
-    del.title = 'Retirer'
+    del.innerHTML = ICON.close
+    del.title = t('common.remove')
+    del.setAttribute('aria-label', t('common.remove'))
     del.onclick = () => void postJSON(`/outbox/${item.id}/remove`, {}).then(refresh)
     li.append(icon, main, del)
     list.appendChild(li)
@@ -492,7 +721,6 @@ function applyTheme(theme: 'system' | 'light' | 'dark') {
 function renderSettings() {
   if (!state) return
   ;($('setTheme') as unknown as HTMLSelectElement).value = state.config.theme
-  ;($('setSkin') as unknown as HTMLSelectElement).value = state.config.skin
   ;($('setLang') as unknown as HTMLSelectElement).value = state.config.lang
   ;($('setName') as unknown as HTMLInputElement).value = state.config.deviceName
   ;($('setDir') as unknown as HTMLInputElement).value = state.config.downloadDir
@@ -523,6 +751,11 @@ function renderSettings() {
   }
   ;($('setShortcuts') as unknown as HTMLInputElement).checked = state.config.shortcutsEnabled
   ;($('setAutoUpdate') as unknown as HTMLInputElement).checked = state.config.autoUpdate
+  $('setShellMenuRow').classList.toggle('hidden', typeof state.config.shellMenu !== 'boolean' || hostOs === 'linux')
+  ;($('setSounds') as unknown as HTMLInputElement).checked = state.config.sounds
+  setSounds(state.config.sounds)
+  ;($('setShellMenu') as unknown as HTMLInputElement).checked = state.config.shellMenu !== false
+  $('setShellMenuHint').textContent = t(hostOs === 'mac' ? 'set.shellMenuMac' : 'set.shellMenuWin')
   ;($('setClipHistory') as unknown as HTMLInputElement).checked = state.config.clipHistoryEnabled
   ;($('setClipMax') as unknown as HTMLSelectElement).value = String(state.config.clipHistoryMaxItems)
   ;($('setClipDays') as unknown as HTMLSelectElement).value = String(state.config.clipHistoryMaxDays)
@@ -540,7 +773,6 @@ function renderSettings() {
 interface ClipKind {
   kind: 'youtube' | 'image' | 'link' | 'email' | 'color' | 'code' | 'text'
   label: string
-  icon: string
   domain?: string
   thumb?: string
 }
@@ -549,7 +781,7 @@ function classifyClip(text: string): ClipKind {
   // texte long : du texte, sans passer par les expressions (un texte piégé
   // de 100 000 caractères gelait la fenêtre de longues secondes) ; mémorisé,
   // chaque élément n'est classé qu'une fois
-  if (text.length > 2048) return { kind: 'text', label: tr(lang, 'clip.kind.text'), icon: '≡' }
+  if (text.length > 2048) return { kind: 'text', label: tr(lang, 'clip.kind.text') }
   const hit = clipKinds.get(text)
   if (hit) return hit
   const k = classifyShort(text)
@@ -560,7 +792,7 @@ function classifyClip(text: string): ClipKind {
 function classifyShort(text: string): ClipKind {
   const t = text.trim()
   const yt = t.match(/^https?:\/\/(?:www\.|m\.)?(?:youtube\.com\/watch\?[^ ]*v=|youtu\.be\/)([\w-]{11})/i)
-  if (yt) return { kind: 'youtube', label: tr(lang, 'clip.kind.youtube'), icon: '▶', domain: 'youtube.com', thumb: `https://i.ytimg.com/vi/${yt[1]}/mqdefault.jpg` }
+  if (yt) return { kind: 'youtube', label: tr(lang, 'clip.kind.youtube'), domain: 'youtube.com', thumb: `https://i.ytimg.com/vi/${yt[1]}/mqdefault.jpg` }
   if (/^https?:\/\/\S+$/i.test(t) && !/\s/.test(t)) {
     let domain = t
     try {
@@ -570,13 +802,13 @@ function classifyShort(text: string): ClipKind {
     }
     // adresse d'image : jamais chargée (une image distante dirait à son site
     // que ce PC regarde, et quand) ; seule la vignette YouTube est montrée
-    if (/\.(png|jpe?g|gif|webp|avif|bmp|svg)(\?\S*)?$/i.test(t)) return { kind: 'image', label: tr(lang, 'clip.kind.image'), icon: '▦', domain }
-    return { kind: 'link', label: tr(lang, 'clip.kind.link'), icon: '🔗', domain }
+    if (/\.(png|jpe?g|gif|webp|avif|bmp|svg)(\?\S*)?$/i.test(t)) return { kind: 'image', label: tr(lang, 'clip.kind.image'), domain }
+    return { kind: 'link', label: tr(lang, 'clip.kind.link'), domain }
   }
-  if (/^[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)+$/.test(t)) return { kind: 'email', label: tr(lang, 'clip.kind.email'), icon: '✉' }
-  if (/^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(t) || /^rgba?\([\d.,\s%/]+\)$/i.test(t)) return { kind: 'color', label: tr(lang, 'clip.kind.color'), icon: '●' }
-  if (/[{};=()<>]/.test(t) && /\n/.test(t)) return { kind: 'code', label: tr(lang, 'clip.kind.code'), icon: '⟨⟩' }
-  return { kind: 'text', label: tr(lang, 'clip.kind.text'), icon: '≡' }
+  if (/^[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)+$/.test(t)) return { kind: 'email', label: tr(lang, 'clip.kind.email') }
+  if (/^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(t) || /^rgba?\([\d.,\s%/]+\)$/i.test(t)) return { kind: 'color', label: tr(lang, 'clip.kind.color') }
+  if (/[{};=()<>]/.test(t) && /\n/.test(t)) return { kind: 'code', label: tr(lang, 'clip.kind.code') }
+  return { kind: 'text', label: tr(lang, 'clip.kind.text') }
 }
 
 let clipFilter = ''
@@ -596,76 +828,61 @@ function renderClipHistory() {
   if (limited) hint.textContent = t('clip.freeLimit', { n: 20 })
   for (const e of items.slice(0, 200)) {
     const isImg = e.kind === 'image' && !!e.image
-    const c = isImg ? { kind: 'image' as const, label: t('clip.kind.image'), icon: '▦', domain: undefined, thumb: e.image?.thumb } : classifyClip(e.text)
+    const c: ClipKind = isImg ? { kind: 'image', label: t('clip.kind.image') } : classifyClip(e.text)
     const li = document.createElement('li')
-    li.className = 'clip-item kind-' + c.kind
-
-    // vignette (image copiée, miniature YouTube/image URL) ou pastille typée
-    if (c.thumb) {
-      const th = document.createElement('div')
-      th.className = 'clip-thumb' + (isImg ? ' clip-thumb-img' : '')
+    // le contenu d'abord : un clic le recopie
+    const body = document.createElement('button')
+    body.type = 'button'
+    body.className = 'clip-body'
+    body.title = t('clip.copy')
+    const pic = isImg ? e.image?.thumb : c.thumb
+    if (pic) {
       const img = document.createElement('img')
+      img.className = 'clip-pic' + (isImg ? '' : ' cover')
       img.loading = 'lazy'
-      img.src = c.thumb
+      img.src = pic
       img.alt = c.label
-      img.onerror = () => {
-        th.classList.add('clip-thumb-fallback')
-        th.textContent = c.icon
-        img.remove()
-      }
-      th.appendChild(img)
-      if (c.kind === 'youtube') {
-        const play = document.createElement('span')
-        play.className = 'clip-play'
-        play.textContent = '▶'
-        th.appendChild(play)
-      }
-      li.appendChild(th)
-    } else {
-      const badge = document.createElement('div')
-      badge.className = 'clip-badge'
-      if (c.kind === 'color') badge.style.background = e.text.trim()
-      else badge.textContent = c.icon
-      li.appendChild(badge)
+      img.onerror = () => img.remove()
+      body.append(img)
     }
-
-    const main = document.createElement('div')
-    main.className = 'hmain'
-    const txt = document.createElement('div')
-    txt.className = 'clip-text'
-    txt.textContent = e.text.length > 300 ? e.text.slice(0, 300) + '…' : e.text
-    const sub = document.createElement('div')
-    sub.className = 'hsub'
-    const origin = e.source === 'pc' ? t('clip.copiedHere') : t('clip.received', { name: e.source })
-    sub.textContent = [c.label + (c.domain ? ` · ${c.domain}` : ''), origin, rel(e.ts)].join(' · ')
-    main.append(txt, sub)
-    li.appendChild(main)
-
-    if (!isImg && (c.kind === 'link' || c.kind === 'youtube' || c.kind === 'image')) {
-      const open = document.createElement('button')
-      open.className = 'hbtn'
-      open.textContent = t('clip.open')
-      open.onclick = () => void postJSON('/open-url', { url: e.text.trim() }).catch(() => toast(t('common.copyFailed')))
-      li.appendChild(open)
+    if (c.kind === 'color') {
+      const sw = document.createElement('span')
+      sw.className = 'clip-swatch'
+      sw.style.background = e.text.trim()
+      body.append(sw)
     }
-    const btnCopy = document.createElement('button')
-    btnCopy.className = 'hbtn'
-    btnCopy.textContent = t('clip.copy')
-    btnCopy.onclick = () => void postJSON(`/cliphistory/${e.id}/copy`, {}).then(() => toast(t('common.copied'))).catch(() => toast(t('common.copyFailed')))
-    const btnPhone = document.createElement('button')
-    btnPhone.className = 'hbtn'
-    btnPhone.textContent = t('clip.phone')
-    btnPhone.title = t('clip.phoneTitle')
-    btnPhone.onclick = () =>
-      void postJSON(`/cliphistory/${e.id}/tophone`, { to: sendTarget() })
-        .then(() => toast(t('clip.readyPhone'), [sendTargetLabel(), t('clip.recvTab')].filter(Boolean).join(' · ')))
-        .catch(() => {})
-    const del = document.createElement('button')
-    del.className = 'hbtn x'
-    del.textContent = '✕'
-    del.title = 'Supprimer'
-    del.onclick = () => void postJSON(`/cliphistory/${e.id}/remove`, {}).then(refresh)
-    li.append(btnCopy, btnPhone, del)
+    if (c.domain) {
+      const dom = document.createElement('span')
+      dom.className = 'clip-domain'
+      dom.append(typeBadge('link'), c.domain)
+      body.append(dom)
+    }
+    if (!isImg) {
+      const txt = document.createElement('div')
+      txt.className = 'clip-text' + (c.kind === 'code' ? ' code' : c.domain ? ' link' : '')
+      txt.textContent = e.text.length > 600 ? e.text.slice(0, 600) + '…' : e.text
+      body.append(txt)
+    }
+    body.onclick = () => void postJSON(`/cliphistory/${e.id}/copy`, {}).then(() => (void play('copy'), toast(t('common.copied')))).catch(() => toast(t('common.copyFailed')))
+    const foot = document.createElement('div')
+    foot.className = 'clip-foot'
+    const when = document.createElement('span')
+    when.textContent = [e.source === 'pc' ? '' : t('clip.received', { name: e.source }), rel(e.ts)].filter(Boolean).join(' · ')
+    const acts = document.createElement('div')
+    acts.className = 'clip-acts'
+    if (c.domain) acts.append(iconButton(ICON.open, t('clip.open'), () => void postJSON('/open-url', { url: e.text.trim() }).catch((err) => toast((err as Error).message))))
+    const label = sendTargetName()
+    if (label)
+      acts.append(
+        iconButton(ICON.up, t('menu.sendTo', { name: label }), () =>
+          void postJSON(`/cliphistory/${e.id}/tophone`, { to: sendTarget() })
+            .then(() => toast(t('toast.sentTo', { name: label })))
+            .catch((err) => toast((err as Error).message))
+        )
+      )
+    acts.append(iconButton(ICON.close, t('common.remove'), () => void postJSON(`/cliphistory/${e.id}/remove`, {}).then(refresh)))
+    foot.append(when, acts)
+    li.append(body, foot)
     list.appendChild(li)
   }
 }
@@ -731,14 +948,12 @@ function renderAll() {
     applyI18n(lang)
   }
   applyTheme(state.config.theme)
-  applyPlatformSkin(state.config.skin)
   $('pcNameHead').textContent = state.config.deviceName
-  $('pcNodeName').textContent = state.config.deviceName
   $('netInfo').textContent = `${state.ips[0] ?? '127.0.0.1'}:${state.config.port}`
   $('versionTag').textContent = 'v' + state.version
-  renderRadar()
+  renderDevices()
   renderHistory()
-  renderSendTo()
+  viewTitle()
   renderOutbox()
   renderClipHistory()
   renderSettings()
@@ -801,7 +1016,6 @@ async function refresh() {
   renderAll()
   renderConsentCard()
   renderRate()
-  wakeRadar()
 }
 
 // ---------- état du système (app de bureau) ----------
@@ -917,19 +1131,6 @@ async function firewallAgain() {
 const hostAction = (action: 'openMacUpdate' | 'openLoginItems') =>
   postJSON('/host/action', { action }).catch((e) => toast((e as Error).message))
 
-// Animations du radar : en pause quand la fenêtre est cachée ou n'a pas le
-// focus, et au repos après trois pulsations sans rien de neuf. Une fenêtre
-// visible qui pulse en continu coûte 15 à 20 % d'un cœur (mesuré sur Mac :
-// toute la fenêtre, transparente et floutée, est redessinée à chaque image).
-const RADAR_REST_MS = 11_000
-let radarRestTimer: ReturnType<typeof setTimeout> | undefined
-function wakeRadar() {
-  const radar = document.querySelector('.radar')
-  if (!radar) return
-  radar.classList.remove('rest')
-  clearTimeout(radarRestTimer)
-  radarRestTimer = setTimeout(() => radar.classList.add('rest'), RADAR_REST_MS)
-}
 function syncVisibility() {
   document.documentElement.classList.toggle('paused', document.hidden || !document.hasFocus())
   // compte à rebours du code d'appairage : arrêté fenêtre cachée, repris ici
@@ -937,8 +1138,7 @@ function syncVisibility() {
   if (document.hidden) return
   if (dirty) void refresh()
   // les points « en ligne » dépendent de l'heure : on les remet à jour
-  else renderRadar()
-  wakeRadar()
+  else renderDevices()
 }
 syncVisibility()
 document.addEventListener('visibilitychange', syncVisibility)
@@ -1004,10 +1204,10 @@ async function chooseTelemetry(choice: 'full' | 'basic_only' | 'none', where: 'w
 function feedCardBase(): HTMLLIElement {
   const li = document.createElement('li')
   li.className = 'fcard'
-  $('feedEmpty').classList.add('hidden')
+  $('feedBox').classList.remove('hidden')
   const list = $('feedList')
   list.prepend(li)
-  while (list.children.length > 30) list.lastChild?.remove()
+  while (list.children.length > 6) list.lastChild?.remove()
   return li
 }
 
@@ -1037,14 +1237,12 @@ function feedTransferDone(d: { id: string; historyId?: string; name: string; siz
   li.classList.add('done')
   // miniature, nom et taille : un clic ouvre le fichier ; le bouton dossier
   // le montre dans son dossier
-  const icon = document.createElement('div')
-  icon.className = 'hicon'
-  icon.textContent = '↓'
+  const icon = fileBadge(d.name)
   const text = document.createElement('div')
   text.className = 'ftexts'
   const name = document.createElement('div')
   name.className = 'fname'
-  name.textContent = `${d.name} ✓`
+  name.textContent = d.name
   const sub = document.createElement('div')
   sub.className = 'fsub'
   sub.textContent = `${fmtSize(d.size)} · ${t('hist.from', { name: d.deviceName })}`
@@ -1062,7 +1260,7 @@ function feedText(d: { deviceName: string; mode: string; copied: boolean; text: 
   head.className = 'fhead'
   const name = document.createElement('div')
   name.className = 'fname'
-  name.textContent = d.copied ? t('feed.textCopied') + ' ✓' : t('clip.received', { name: d.deviceName })
+  name.textContent = d.copied ? t('feed.textCopied') : t('clip.received', { name: d.deviceName })
   head.appendChild(name)
   const sub = document.createElement('div')
   sub.className = 'fsub'
@@ -1091,7 +1289,7 @@ function connectWS() {
       case 'device-paired': {
         // le code scanné peut être l'un des codes renouvelés de cette fenêtre
         const pid = (data as { id?: string }).id
-        if (pid && pairIds.has(pid) && isPairOpen()) {
+        if (pid && pairIds.has(pid) && isPairOpen() && !(data as { computer?: boolean }).computer) {
           currentPairingId = pid
           pairPaired = true
           // appairé, c'est tout : « Connecté » un instant, puis la fenêtre se
@@ -1113,7 +1311,12 @@ function connectWS() {
             }
           }, 1400)
         }
-        toast(t('toast.devicePaired'), (data as { name?: string }).name)
+        void play('linked')
+        // un ordinateur vient d'être relié (d'ici ou de l'autre) : c'est fini
+        if ((data as { computer?: boolean }).computer) {
+          if (isPairOpen()) closePairModal()
+          toast(t('peer.done', { name: (data as { name?: string }).name ?? '' }))
+        } else toast(t('toast.devicePaired'), (data as { name?: string }).name)
         void refresh()
         break
       }
@@ -1129,6 +1332,8 @@ function connectWS() {
         feedTransferStart(data as { id: string; name: string; size: number; deviceName: string })
         break
       case 'transfer-progress': {
+        const pd = data as { deviceId?: string; bytes: number; size: number }
+        setBusy(pd.deviceId, pd.bytes, pd.size, 'in')
         const card = progressCards.get((data as { id: string }).id)
         if (card) {
           const { bytes, size } = data as { bytes: number; size: number }
@@ -1141,6 +1346,8 @@ function connectWS() {
         break
       }
       case 'transfer-done':
+        endBusy(idByName((data as { deviceName?: string }).deviceName), true, 'here')
+        void play('receive')
         feedTransferDone(data as { id: string; name: string; size: number; deviceName: string })
         void refresh()
         break
@@ -1177,6 +1384,8 @@ function connectWS() {
         const d = data as { itemId: string; bytes: number; size: number; deviceName?: string; ended?: boolean }
         clearTimeout(outboxProgressEnd.get(d.itemId))
         outboxProgressEnd.delete(d.itemId)
+        if (d.ended) endBusy(idByName(d.deviceName), false)
+        else setBusy(idByName(d.deviceName), d.bytes, d.size, 'out')
         if (d.ended) {
           // téléchargement interrompu : la ligne redevient normale tout de suite
           if (outboxProgress.delete(d.itemId)) renderOutbox()
@@ -1210,12 +1419,40 @@ function connectWS() {
         clearTimeout(outboxProgressEnd.get(doneId))
         outboxProgressEnd.delete(doneId)
         const d = data as { name?: string; deviceName?: string }
+        endBusy(idByName(d.deviceName), true)
         toast(t('toast.pickedUp'), d.name ? `${d.name} · ${d.deviceName}` : d.deviceName)
         void refresh()
         break
       }
       case 'outbox-changed':
+      case 'history-changed':
         void refresh()
+        break
+      // vers un autre ordinateur
+      case 'peer-progress': {
+        const d = data as { deviceId: string; bytes: number; size: number }
+        setBusy(d.deviceId, d.bytes, d.size, 'out')
+        break
+      }
+      case 'peer-sent': {
+        const d = data as { deviceId: string; name: string; deviceName: string }
+        endBusy(d.deviceId, true)
+        void play('copy')
+        toast(t('toast.sentTo', { name: d.deviceName }), d.name)
+        void refresh()
+        break
+      }
+      case 'peer-failed': {
+        const d = data as { deviceId: string; name: string; deviceName: string; code: string }
+        endBusy(d.deviceId, false)
+        void play('fail')
+        const why = t('err.' + d.code)
+        toast(t('toast.notSent', { name: d.deviceName }), why.startsWith('err.') ? d.name : why)
+        void refresh()
+        break
+      }
+      case 'nearby-changed':
+        if (isPairOpen() && addKind === 'computer') void loadNearby()
         break
       case 'clip-autopushed':
         toast(t('toast.clipSynced'), (data as { preview?: string }).preview)
@@ -1271,6 +1508,9 @@ function openDeviceModal(id: string) {
   $('devSeen').textContent = t('device.pairedSeen', { paired: rel(dev.createdAt), seen: rel(dev.lastSeenAt) })
   ;($('devRenameInput') as unknown as HTMLInputElement).value = dev.name
   ;($('devClipShare') as unknown as HTMLInputElement).checked = dev.clipShare === true
+  $('devClipShareLabel').textContent = t(dev.computer ? 'device.clipSharePc' : 'device.clipShare')
+  $('devClipShareHint').textContent = t(dev.computer ? 'device.clipSharePcHint' : 'device.clipShareHint')
+  $('btnDevShortcut').classList.toggle('hidden', lookOf(dev) !== 'ios')
   $('devModal').classList.remove('hidden')
 }
 
@@ -1295,6 +1535,80 @@ async function showPairCode(renew: boolean) {
   // code à 6 chiffres (absent d'un coeur plus ancien)
   $('pairCodeText').textContent = res.code ?? ''
   $('pairCodeBox').classList.toggle('hidden', !res.code)
+  $('peerMyCode').textContent = res.code ?? ''
+}
+
+let addKind: 'phone' | 'computer' = 'phone'
+let peerTag: string | null = null
+function setAddKind(kind: 'phone' | 'computer') {
+  addKind = kind
+  for (const b of document.querySelectorAll<HTMLElement>('#addKind button')) b.setAttribute('aria-selected', String(b.dataset.kind === kind))
+  $('addPhone').classList.toggle('hidden', kind !== 'phone')
+  $('addComputer').classList.toggle('hidden', kind !== 'computer')
+  if (kind === 'computer') {
+    $('peerMsg').classList.add('hidden')
+    void loadNearby()
+    ;($('peerCode') as unknown as HTMLInputElement).focus()
+  }
+}
+
+interface NearbyPc {
+  tag: string
+  name: string
+  platform: string
+  linked: boolean
+}
+/** Ordinateurs Flitdrop trouvés sur le réseau, à choisir d'un clic. */
+async function loadNearby() {
+  const items = ((await api('/nearby').catch(() => ({ items: [] }))) as { items: NearbyPc[] }).items
+  const free = items.filter((i) => !i.linked)
+  if (!free.some((i) => i.tag === peerTag)) peerTag = free.length === 1 ? free[0]!.tag : null
+  const list = $('nearbyList')
+  list.innerHTML = ''
+  for (const i of items) {
+    const look: Look = i.platform === 'mac' || i.platform === 'linux' ? i.platform : 'windows'
+    const b = document.createElement('button')
+    b.type = 'button'
+    b.disabled = i.linked
+    b.setAttribute('aria-pressed', String(i.tag === peerTag))
+    b.innerHTML = deviceArt(look)
+    const n = document.createElement('span')
+    n.textContent = i.name
+    b.append(n)
+    if (i.linked) {
+      const sm = document.createElement('small')
+      sm.textContent = t('peer.linked')
+      b.append(sm)
+    }
+    b.onclick = () => {
+      peerTag = i.tag
+      void loadNearby()
+      ;($('peerCode') as unknown as HTMLInputElement).focus()
+    }
+    const li = document.createElement('li')
+    li.append(b)
+    list.append(li)
+  }
+  $('nearbyLooking').classList.toggle('hidden', items.length > 0)
+}
+
+async function linkComputer() {
+  const code = ($('peerCode') as unknown as HTMLInputElement).value
+  const host = ($('peerAddr') as unknown as HTMLInputElement).value.trim()
+  const btn = $('btnPeerLink') as unknown as HTMLButtonElement
+  btn.disabled = true
+  $('peerMsg').classList.add('hidden')
+  try {
+    await postJSON('/peer/pair', { code, ...(host ? { host } : peerTag ? { tag: peerTag } : {}) })
+    ;($('peerCode') as unknown as HTMLInputElement).value = ''
+    void refresh()
+  } catch (e) {
+    const msg = (e as Error).message
+    $('peerMsg').textContent = msg
+    $('peerMsg').classList.remove('hidden')
+    if (msg === t('err.peerNotFound')) ($('peerAddrBox') as unknown as HTMLDetailsElement).open = true
+  }
+  btn.disabled = false
 }
 
 /** Une fois par seconde, seulement fenêtre d'appairage ouverte, téléphone
@@ -1365,6 +1679,7 @@ async function openPairModal() {
   $('pairRenew').textContent = ''
   $('pairRenewSr').textContent = ''
   $('pairModal').classList.remove('hidden')
+  setAddKind('phone')
   tickPair()
 }
 
@@ -1381,11 +1696,21 @@ function closePairModal() {
 
 function initUI() {
   document.querySelectorAll<HTMLButtonElement>('.nav-btn').forEach((b) => {
-    b.onclick = () => switchView(b.dataset.view ?? 'radar')
+    b.onclick = () => switchView(b.dataset.view ?? 'home')
   })
 
   $('btnPair').onclick = () => void openPairModal()
   $('btnPair2').onclick = () => void openPairModal()
+  for (const b of document.querySelectorAll<HTMLElement>('#addKind button')) b.onclick = () => setAddKind(b.dataset.kind === 'computer' ? 'computer' : 'phone')
+  $('peerForm').onsubmit = (e) => {
+    e.preventDefault()
+    void linkComputer()
+  }
+  window.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return
+    if (isPairOpen()) closePairModal()
+    $('devModal').classList.add('hidden')
+  })
   $('btnPairCancel').onclick = () => {
     closePairModal()
     void refresh()
@@ -1481,49 +1806,94 @@ function initUI() {
   const fileInput = document.createElement('input')
   fileInput.type = 'file'
   fileInput.multiple = true
-  $('dropzone').onclick = () => fileInput.click()
+  const stage = $('tiles')
+  stage.onpointermove = (e) => {
+    const b = stage.getBoundingClientRect()
+    stage.style.setProperty('--mx', (((e.clientX - b.left) / b.width) * 2 - 1).toFixed(2))
+    stage.style.setProperty('--my', (((e.clientY - b.top) / b.height) * 2 - 1).toFixed(2))
+  }
+  stage.onpointerleave = () => {
+    stage.style.setProperty('--mx', '0')
+    stage.style.setProperty('--my', '0')
+  }
+  $('btnFiles').onclick = () => fileInput.click()
   fileInput.onchange = () => {
-    if (fileInput.files?.length) void uploadOutbox(fileInput.files)
+    if (fileInput.files?.length) {
+      flitTo($('btnFiles'))
+      void sendFiles([...fileInput.files], [])
+    }
     fileInput.value = ''
+  }
+  // dépôt : sur une tuile, vers cet appareil ; ailleurs, vers l'appareil choisi
+  let overId: string | undefined
+  const setOver = (id: string | undefined) => {
+    if (id && id !== overId) void play('hover')
+    overId = id
+    for (const el of document.querySelectorAll<HTMLElement>('.tile[data-id]')) el.classList.toggle('over', el.dataset.id === id)
   }
   let dragDepth = 0
   window.addEventListener('dragenter', (e) => {
     e.preventDefault()
-    dragDepth++
-    $('dropOverlay').classList.remove('hidden')
+    if (!e.dataTransfer?.types.includes('Files')) return
+    if (dragDepth++ === 0 && currentView !== 'home') switchView('home')
   })
-  window.addEventListener('dragover', (e) => e.preventDefault())
+  window.addEventListener('dragover', (e) => {
+    e.preventDefault()
+    if (!e.dataTransfer?.types.includes('Files')) return
+    const tile = (e.target as HTMLElement | null)?.closest?.<HTMLElement>('.tile[data-id]')
+    const id = tile?.dataset.id ?? sendTarget() ?? activeDevices()[0]?.id
+    if (id !== overId) setOver(id)
+  })
   window.addEventListener('dragleave', () => {
     dragDepth = Math.max(0, dragDepth - 1)
-    if (dragDepth === 0) $('dropOverlay').classList.add('hidden')
+    if (dragDepth === 0) setOver(undefined)
   })
   window.addEventListener('drop', (e) => {
     e.preventDefault()
     dragDepth = 0
-    $('dropOverlay').classList.add('hidden')
-    if (e.dataTransfer?.files.length) {
-      switchView('send')
-      void uploadOutbox(e.dataTransfer.files)
-    }
+    const id = overId
+    setOver(undefined)
+    if (!e.dataTransfer?.files.length) return
+    if (activeDevices().length === 0) return void openPairModal()
+    if (id) sendChoice = id
+    renderDevices()
+    const folders = [...e.dataTransfer.items].map((i) => i.webkitGetAsEntry?.()).filter((x) => x?.isDirectory).map((x) => x!.name)
+    flitTo({ x: e.clientX, y: e.clientY })
+    void sendFiles([...e.dataTransfer.files], folders)
   })
 
-  $('btnQueueText').onclick = async () => {
-    const ta = $('outText') as unknown as HTMLTextAreaElement
+  const ta = $('outText') as unknown as HTMLTextAreaElement
+  const sendBtn = $('btnQueueText') as unknown as HTMLButtonElement
+  ta.oninput = () => (sendBtn.disabled = !ta.value.trim())
+  ta.onkeydown = (e) => {
+    if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) sendBtn.click()
+  }
+  sendBtn.onclick = async () => {
     const text = ta.value.trim()
-    if (!text) return
-    await postJSON('/outbox/text', { text, to: sendTarget() })
-    ta.value = ''
-    toast(t('toast.textQueued'), sendTargetLabel() ?? t('up.readyHint'))
+    const name = sendTargetName()
+    if (!text || !name) return
+    sendBtn.disabled = true
+    flitTo(sendBtn)
+    try {
+      await postJSON('/outbox/text', { text, to: sendTarget() })
+      ta.value = ''
+      toast(t('toast.sentTo', { name }))
+    } catch (e) {
+      sendBtn.disabled = false
+      toast(t('toast.notSent', { name }), (e as Error).message)
+    }
     void refresh()
   }
   $('btnPushClip').onclick = async () => {
+    const name = sendTargetName()
+    if (!name) return
     try {
       const r = (await postJSON('/clipboard/push', { to: sendTarget() })) as { preview?: string }
-      toast(t('toast.clipPushed'), [sendTargetLabel(), r.preview].filter(Boolean).join(' · '))
+      flitTo($('btnPushClip'))
+      toast(t('toast.sentTo', { name }), r.preview)
       void refresh()
     } catch (e) {
-      const msg = (e as Error).message
-      toast(msg === t('err.clipboardConcealed') ? t('send.concealedTitle') : t('clipboard.empty'), msg)
+      toast(t('toast.notSent', { name }), (e as Error).message)
     }
   }
 
@@ -1531,7 +1901,6 @@ function initUI() {
     try {
       await postJSON('/settings', {
         theme: ($('setTheme') as unknown as HTMLSelectElement).value,
-        skin: ($('setSkin') as unknown as HTMLSelectElement).value,
         lang: ($('setLang') as unknown as HTMLSelectElement).value,
         deviceName: ($('setName') as unknown as HTMLInputElement).value,
         downloadDir: ($('setDir') as unknown as HTMLInputElement).value,
@@ -1546,6 +1915,8 @@ function initUI() {
           : { sortPhotosByMonth: ($('setMonthFolders') as unknown as HTMLInputElement).checked }),
         shortcutsEnabled: ($('setShortcuts') as unknown as HTMLInputElement).checked,
         autoUpdate: ($('setAutoUpdate') as unknown as HTMLInputElement).checked,
+        sounds: ($('setSounds') as unknown as HTMLInputElement).checked,
+        shellMenu: ($('setShellMenu') as unknown as HTMLInputElement).checked,
         clipHistoryEnabled: ($('setClipHistory') as unknown as HTMLInputElement).checked,
         clipHistoryMaxItems: Number(($('setClipMax') as unknown as HTMLSelectElement).value),
         clipHistoryMaxDays: Number(($('setClipDays') as unknown as HTMLSelectElement).value),
@@ -1563,9 +1934,6 @@ function initUI() {
 
   ;($('setTheme') as unknown as HTMLSelectElement).onchange = (e) => {
     applyTheme((e.target as HTMLSelectElement).value as 'system' | 'light' | 'dark')
-  }
-  ;($('setSkin') as unknown as HTMLSelectElement).onchange = (e) => {
-    applyPlatformSkin((e.target as HTMLSelectElement).value as 'auto' | 'apple' | 'windows')
   }
   // langue : bascule en direct ET persiste tout de suite (sinon renderAll/refresh
   // ré-alignent la langue sur state.config.lang et annulent le changement).
@@ -1656,13 +2024,32 @@ function initUI() {
 
   initProUI()
 
-  window.addEventListener('resize', renderRadar)
   setInterval(() => {
-    if (!document.hidden) renderRadar()
+    if (!document.hidden) renderDevices()
   }, 30_000)
 }
 
-async function uploadOutbox(files: FileList) {
+/** App de bureau : envoi par le chemin du fichier, sans copie par la page ; un
+ *  dossier part en .zip (preload.cjs). Dans un navigateur : envoi classique. */
+interface HostBridge {
+  share: (files: File[], to?: string) => Promise<number>
+}
+async function sendFiles(files: File[], folders: string[]) {
+  const bridge = (window as unknown as { flitdropHost?: HostBridge }).flitdropHost
+  const name = sendTargetName()
+  if (bridge && name) {
+    const n = await bridge.share(files, sendTarget()).catch(() => -1)
+    if (n > 0) toast(t('toast.leaving', { name }), n === 1 ? files[0]?.name : t('notif.items', { n }))
+    else if (n === 0 && state?.pro?.left === 0) toast(t('pro.limitToast'), tp(lang, 'pro.limitToastSub', files.length))
+    else if (n === 0) toast(t('toast.nothingToSend'))
+    if (n >= 0) return void refresh()
+  }
+  const plain = files.filter((f) => !folders.includes(f.name))
+  if (plain.length < files.length) toast(t('toast.folderApp'))
+  if (plain.length > 0) await uploadOutbox(plain)
+}
+
+async function uploadOutbox(files: File[]) {
   const bar = $('upBar')
   const fill = $('upProgress')
   bar.classList.remove('hidden')
@@ -1687,7 +2074,7 @@ async function uploadOutbox(files: FileList) {
           refused = 0
         }
         const accepted = files.length - refused
-        if (accepted > 0) toast(tp(lang, 'up.filesReady', accepted), sendTargetLabel() ?? t('up.readyHint'))
+        if (accepted > 0) toast(t('toast.leaving', { name: sendTargetName() ?? '' }), accepted === 1 ? files[0]?.name : t('notif.items', { n: accepted }))
         if (refused > 0) toast(t('pro.limitToast'), tp(lang, 'pro.limitToastSub', refused))
       } else if (xhr.status === 402) {
         toast(t('pro.limitToast'), tp(lang, 'pro.limitToastSub', files.length))
@@ -1699,7 +2086,7 @@ async function uploadOutbox(files: FileList) {
     }
     xhr.onerror = () => {
       bar.classList.add('hidden')
-      toast('Échec de l’envoi')
+      toast(t('up.failed'))
       resolve()
     }
     xhr.send(fd)
@@ -2068,22 +2455,15 @@ window.addEventListener('unhandledrejection', (ev) => reportPageError(ev.reason)
 
 // OS hôte réel (transmis par l'app de bureau via ?os=, ou détecté dans le
 // navigateur en dev). Sert de valeur par défaut pour le style « Automatique ».
-let hostOs: 'mac' | 'win' = 'win'
+let hostOs: 'mac' | 'win' | 'linux' = 'win'
 function detectHostOs() {
   const param = new URLSearchParams(location.search).get('os')
-  hostOs = (param ? param === 'mac' : /Mac/i.test(navigator.platform)) ? 'mac' : 'win'
-}
-
-/** Applique le style : 'auto' suit l'OS réel (mac = macOS, win = Windows 11),
- *  ou on force Apple/Windows quel que soit le système. */
-function applyPlatformSkin(skin: 'auto' | 'apple' | 'windows' = 'auto') {
-  const resolved = skin === 'apple' ? 'mac' : skin === 'windows' ? 'win' : hostOs
-  document.documentElement.setAttribute('data-platform', resolved)
+  hostOs = param === 'mac' || param === 'linux' || param === 'win' ? param : /Mac/i.test(navigator.platform) ? 'mac' : /Linux/i.test(navigator.platform) ? 'linux' : 'win'
+  document.documentElement.setAttribute('data-platform', hostOs)
 }
 
 detectHostOs()
 applyI18n(lang)
-applyPlatformSkin()
 initUI()
 history.replaceState(null, '', location.pathname)
 void refresh().then(() => {

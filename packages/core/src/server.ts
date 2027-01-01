@@ -35,6 +35,9 @@ import { ClipHistory } from './cliphistory.js'
 import { TransferActivity } from './activity.js'
 import { HOST_ACTIONS, type HostAction, type HostPatch, type HostState } from './host.js'
 import { repairProfiles, type FirewallStatus, type RepairResult } from './firewall.js'
+import { PeerClient, PeerError, claimCode, cleanHosts, cleanPeerLink, isLanHost, type PeerLink } from './peer.js'
+import { Discovery } from './discovery.js'
+import { zipFolder } from './zip.js'
 import { saveMultipartFiles } from './uploads.js'
 import { markFromOutside } from './quarantine.js'
 import { pcLink, type PcLink } from './wifi.js'
@@ -77,6 +80,7 @@ export {
   type HostState,
   type HostAction,
 } from './host.js'
+export { syncShellMenu, parseShareArgs, type MenuTarget, type ShellMenuOptions } from './shellmenu.js'
 export { checkWindowsFirewall, repairWindowsFirewall, type FirewallStatus, type RepairResult } from './firewall.js'
 export { License, type Plan, type ProState } from './license.js'
 
@@ -216,7 +220,7 @@ const CSP_WORKER = CSP.replace("script-src 'self'", "script-src 'self' 'wasm-uns
 // Fonctions de cette version que la page du téléphone peut utiliser (annoncées
 // au hello) : une page plus ancienne les ignore, une page plus récente ne les
 // propose pas à un PC qui ne les annonce pas.
-const PHONE_FEATURES = ['speedtest']
+const PHONE_FEATURES = ['speedtest', 'peer']
 // test de vitesse : octets aléatoires, bornés
 const SPEEDTEST_DOWN_MAX = 64 * 1024 * 1024
 const SPEEDTEST_UP_MAX = 8 * 1024 * 1024
@@ -303,6 +307,11 @@ export interface StartOptions {
   /** App de bureau : ouvre le dossier d'un fichier, le fichier sélectionné
    *  (shell.showItemInFolder). */
   revealPath?: (file: string) => void
+  /** App de bureau : cherche les autres ordinateurs Flitdrop du réseau
+   *  (mDNS), seulement pendant un ajout ou quand un ordinateur est relié. */
+  discovery?: boolean
+  /** App de bureau : la liste des appareils a changé (menus du clic droit). */
+  onDevicesChanged?: () => void
   /** App de bureau : miniature PNG d'une photo ou d'une vidéo reçue
    *  (nativeImage.createThumbnailFromPath : HEIC, vidéos), ou null. */
   thumbnail?: (file: string, size: number) => Promise<Buffer | null>
@@ -316,7 +325,9 @@ export interface RunningServer {
   adminUrl: string
   /** Met des fichiers locaux à disposition des téléphones (clic-droit
    *  « Envoyer vers », glisser sur l'icône, ligne de commande). */
-  addLocalFiles: (paths: string[]) => Promise<number>
+  addLocalFiles: (paths: string[], to?: string) => Promise<number>
+  /** Appareils qui peuvent recevoir, pour les menus du système (clic droit). */
+  sendTargets: () => { id: string; name: string; computer: boolean }[]
   /** Enregistre une image copiée sur le PC dans l'historique du presse-papiers
    *  (appelé par l'app de bureau qui lit l'image via Electron). `fp` :
    *  empreinte de la copie, pour ne pas ajouter deux fois la même image. */
@@ -561,20 +572,25 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
   // téléphones (si la synchro est activée). `lastClip` sert d'anti-boucle : le
   // texte reçu d'un téléphone ne doit pas être renvoyé.
   let lastClip = ''
+  const sameText = (a: string, b: string): boolean => a === b || a.replace(/\r\n/g, '\n') === b.replace(/\r\n/g, '\n')
   // pour les images : l'app de bureau pousse les images copiées via
   // addClipboardImage. `lastImageHash` évite de ré-enregistrer une image qu'on
   // vient de recopier soi-même depuis l'historique.
   let lastImageHash = ''
   const imageHash = (png: Buffer): string => `${png.length}:${png.length > 64 ? png.subarray(0, 64).toString('hex') : png.toString('hex')}`
   // ---------- destinataires (plusieurs téléphones) ----------
-  const activePhones = () => devices.listPublic().filter((d) => d.status === 'active')
+  const activeDevices = () => devices.listPublic().filter((d) => d.status === 'active')
+  const activePhones = () => activeDevices().filter((d) => !d.computer)
   // Téléphone proposé par défaut pour un envoi du PC : le dernier choisi,
   // sinon le dernier téléphone vu. 'all' seulement si on l'a choisi.
   const defaultSendTo = (): string => {
-    const active = activePhones()
+    const active = activeDevices()
     if (cfg.lastSendTo === 'all') return 'all'
     if (active.some((d) => d.id === cfg.lastSendTo)) return cfg.lastSendTo
-    const recent = [...active].sort(
+    // un ordinateur relié se signale chaque minute : il passerait toujours
+    // devant le téléphone, qui reste le choix habituel
+    const phones = active.filter((d) => !d.computer)
+    const recent = [...(phones.length > 0 ? phones : active)].sort(
       (a, b) => (Date.parse(b.lastSeenAt ?? b.createdAt) || 0) - (Date.parse(a.lastSeenAt ?? a.createdAt) || 0) || (Date.parse(b.createdAt) || 0) - (Date.parse(a.createdAt) || 0)
     )[0]
     return recent?.id ?? 'all'
@@ -608,10 +624,232 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
   // voient. `null` : aucun téléphone autorisé, rien ne part.
   const clipTargets = (): string[] | undefined | null => {
     const active = activePhones()
-    if (active.length === 0) return undefined
+    // rien que des ordinateurs : ils reçoivent la copie directement
+    if (active.length === 0) return devices.computers().length > 0 ? null : undefined
     const allowed = active.filter((d) => d.clipShare).map((d) => d.id)
     if (allowed.length === 0) return null
     return active.length === 1 ? undefined : allowed
+  }
+  // ---------- ordinateurs reliés (peer.ts) ----------
+  const MY_PLATFORM = process.platform === 'darwin' ? 'mac' : process.platform === 'win32' ? 'windows' : 'linux'
+  const devicesChanged = () => {
+    syncDiscovery()
+    try {
+      opts.onDevicesChanged?.()
+    } catch {
+      // menus du système non critiques
+    }
+  }
+  const myHosts = () => [...localIPv4s().map((ip) => `${ip}:${actualPort}`), `${os.hostname().split('.')[0]}.local:${actualPort}`].filter(isLanHost)
+  const discovery = new Discovery(
+    () => ({ name: cfg.deviceName, port: actualPort, instanceId: cfg.instanceId, platform: MY_PLATFORM }),
+    () => hub.broadcast('nearby-changed', {})
+  )
+  const syncDiscovery = () => {
+    if (!opts.discovery) return
+    if (pairView || devices.computers().length > 0) discovery.start()
+    else discovery.stop()
+  }
+  /** Adresse d'où l'ordinateur vient de parler, avec le port qu'il annonce. */
+  const lanFrom = (req: Request, hosts: string[]): string[] => {
+    const ip = String(req.socket.remoteAddress ?? '').replace(/^::ffff:/, '')
+    const port = hosts[0]?.split(':').pop()
+    return port && isLanHost(`${ip}:${port}`) ? [`${ip}:${port}`] : []
+  }
+  const clientFor = (d: Device): { client: PeerClient; link: PeerLink } => {
+    const link: PeerLink = { ...d.link!, hosts: [...d.link!.hosts] }
+    return { link, client: new PeerClient(link, () => discovery.hostsOf(link.instanceId)) }
+  }
+  const online = new Map<string, boolean>()
+  const markOnline = (id: string, on: boolean) => {
+    if (on) devices.seen(id)
+    if (online.get(id) === on) return
+    online.set(id, on)
+    hub.broadcast('device-online', { id, online: on })
+    if (on) void pumpPeer(id)
+  }
+  const greeting = new Set<string>()
+  /** Bonjour à un ordinateur relié : en ligne ou non, adresses à jour. */
+  const greet = async (id: string): Promise<boolean> => {
+    const d = devices.get(id)
+    if (!d?.link || greeting.has(id)) return online.get(id) === true
+    greeting.add(id)
+    try {
+      const { client, link } = clientFor(d)
+      const before = JSON.stringify(link)
+      await client.hello({ name: cfg.deviceName, platform: MY_PLATFORM, hosts: myHosts(), instanceId: cfg.instanceId })
+      if (JSON.stringify(link) !== before) devices.saveLink(id, link)
+      markOnline(id, true)
+      return true
+    } catch {
+      markOnline(id, false)
+      return false
+    } finally {
+      greeting.delete(id)
+    }
+  }
+  const greetAll = () => devices.computers().forEach((d) => void greet(d.id))
+  const peerTimer = setInterval(greetAll, 60_000)
+  peerTimer.unref?.()
+  // un envoi attend un ordinateur éteint ou en veille : on guette son retour
+  const waitTimer = setInterval(() => {
+    for (const [id, q] of peerQueues) if (q.jobs.length > 0 && !q.running) void greet(id)
+  }, 8_000)
+  waitTimer.unref?.()
+
+  interface PeerJob {
+    file: string
+    name: string
+    size: number
+    historyId: string
+    /** copie ou .zip temporaire : effacé une fois parti */
+    temp: boolean
+    since: number
+  }
+  const peerQueues = new Map<string, { jobs: PeerJob[]; running: boolean }>()
+  const PEER_WAIT_MS = 24 * 60 * 60 * 1000
+  const peerStop = new AbortController()
+  const endPeerJob = (job: PeerJob) => {
+    if (job.temp) fs.unlink(job.file, () => {})
+  }
+  const queueFileTo = (id: string, file: string, name: string, size: number, temp: boolean) => {
+    const d = devices.get(id)
+    if (!d) return
+    const entry = history.add({ dir: 'out', kind: 'file', name, size, deviceId: id, deviceName: d.name, status: 'progress', ...(temp ? {} : { path: file }) })
+    const q = peerQueues.get(id) ?? { jobs: [], running: false }
+    peerQueues.set(id, q)
+    q.jobs.push({ file, name, size, historyId: entry.id, temp, since: Date.now() })
+    hub.broadcast('history-changed', {})
+    void pumpPeer(id)
+  }
+  const pumpPeer = async (id: string): Promise<void> => {
+    const q = peerQueues.get(id)
+    if (!q || q.running) return
+    q.running = true
+    try {
+      for (let job = q.jobs[0]; job; job = q.jobs[0]) {
+        const d = devices.get(id)
+        if (!d?.link || Date.now() - job.since > PEER_WAIT_MS) {
+          q.jobs.shift()
+          history.update(job.historyId, { status: 'error', error: d?.link ? 'peerUnreachable' : 'deviceUnknown' })
+          endPeerJob(job)
+          continue
+        }
+        const actKey = `peer:${job.historyId}`
+        let lastPush = 0
+        try {
+          const { client } = clientFor(d)
+          await client.sendFile(
+            job.file,
+            job.name,
+            (bytes, size) => {
+              activity.update(actKey, bytes, size)
+              if (Date.now() - lastPush < 200 && bytes < size) return
+              lastPush = Date.now()
+              hub.broadcast('peer-progress', { deviceId: id, historyId: job.historyId, name: job.name, bytes, size, deviceName: d.name })
+            },
+            peerStop.signal
+          )
+          q.jobs.shift()
+          history.update(job.historyId, { status: 'ok', error: undefined })
+          transferOk('pc_to_phone', kindOf(undefined), job.size)
+          endPeerJob(job)
+          online.set(id, true)
+          devices.seen(id)
+          hub.broadcast('peer-sent', { deviceId: id, historyId: job.historyId, name: job.name, deviceName: d.name })
+        } catch (e) {
+          const err = e instanceof PeerError ? e : new PeerError((e as NodeJS.ErrnoException)?.code === 'ENOENT' ? 'fileGone' : 'internal')
+          if (err.key === 'cancelled') return
+          if (err.key === 'peerUnreachable' || err.key === 'tooManyTransfers') {
+            // éteint ou en veille : l'envoi attend son retour
+            history.update(job.historyId, { error: 'waiting' })
+            hub.broadcast('history-changed', {})
+            if (err.key === 'peerUnreachable') markOnline(id, false)
+            return
+          }
+          q.jobs.shift()
+          history.update(job.historyId, { status: 'error', error: err.key })
+          telemetry.transferFail('pc_to_phone', 'file', err.status, err.key)
+          endPeerJob(job)
+          hub.broadcast('peer-failed', { deviceId: id, historyId: job.historyId, name: job.name, deviceName: d.name, code: err.key })
+        } finally {
+          activity.end(actKey)
+        }
+        hub.broadcast('history-changed', {})
+      }
+    } finally {
+      q.running = false
+    }
+  }
+  /** Texte vers un ordinateur. `quiet` : copie automatique, aucun message si
+   *  l'autre est éteint. Un deuxième essai après un bonjour (adresse changée). */
+  const sendTextTo = async (id: string, text: string, mode: 'clip' | 'message', quiet = false): Promise<boolean> => {
+    for (let i = 0; i < 2; i++) {
+      const d = devices.get(id)
+      if (!d?.link) return false
+      try {
+        await clientFor(d).client.sendText(text, mode)
+        transferOk('pc_to_phone', mode === 'clip' ? 'clipboard' : 'text')
+        if (!quiet) history.add({ dir: 'out', kind: mode === 'clip' ? 'clip' : 'text', preview: text.slice(0, 160), deviceId: id, deviceName: d.name, status: 'ok' })
+        hub.broadcast('history-changed', {})
+        return true
+      } catch {
+        if (i === 0 && !(await greet(id))) return false
+      }
+    }
+    return false
+  }
+  /** Répartit un envoi entre les téléphones (file d'attente, comme toujours)
+   *  et les ordinateurs reliés (envoi direct). `null` : destinataire inconnu. */
+  const routeTo = (to: unknown): { toPhones: boolean; phones: string[] | undefined; computers: string[] } | null => {
+    const all = activeDevices()
+    const pcs = new Set(all.filter((d) => d.computer).map((d) => d.id))
+    if (pcs.size === 0) {
+      const phones = sendTargets(to)
+      return phones === null ? null : { toPhones: true, phones, computers: [] }
+    }
+    const explicit = typeof to === 'string' && to !== ''
+    if (to === undefined || to === null || to === '') to = defaultSendTo()
+    const want = to === 'all' ? all.map((d) => d.id) : typeof to === 'string' ? [to] : Array.isArray(to) ? [...new Set(to as unknown[])] : []
+    const ids = new Set(all.map((d) => d.id))
+    if (want.length === 0 || !want.every((x): x is string => typeof x === 'string' && ids.has(x))) return null
+    if (explicit && to !== cfg.lastSendTo) {
+      cfg.lastSendTo = to as string
+      try {
+        saveConfig(home, cfg)
+      } catch {
+        // le choix reste en mémoire pour ce lancement
+      }
+    }
+    const phones = (want as string[]).filter((x) => !pcs.has(x))
+    return { toPhones: phones.length > 0, phones: activePhones().length <= 1 ? undefined : phones, computers: (want as string[]).filter((x) => pcs.has(x)) }
+  }
+  const linkTo = async (host: string, code: string): Promise<Device> => {
+    const link = await claimCode(host, code)
+    if (link.instanceId === cfg.instanceId) throw new PeerError('peerSelf')
+    const mine = devices.create(cfg.instanceId)
+    try {
+      const client = new PeerClient(link)
+      const info = await client.hello({
+        name: cfg.deviceName,
+        platform: MY_PLATFORM,
+        hosts: myHosts(),
+        instanceId: cfg.instanceId,
+        peer: { id: mine.id, keyB64: mine.keyB64, instanceId: cfg.instanceId, hosts: myHosts() },
+      })
+      if (!info.features.includes('peer')) throw new PeerError('peerOld')
+      for (const id of devices.linkComputer(mine.id, link, { name: info.name, platform: info.platform })) hub.broadcast('device-revoked', { id })
+      // confirme la clé de session reçue
+      await greet(mine.id)
+    } catch (e) {
+      if (devices.get(mine.id)?.status !== 'active') devices.revoke(mine.id)
+      throw e
+    }
+    const d = devices.get(mine.id)!
+    telemetry.pairingSuccess(d.platform)
+    hub.broadcast('device-paired', { id: d.id, name: d.name, platform: d.platform, computer: true })
+    devicesChanged()
+    return d
   }
   const concealed = (): boolean => {
     try {
@@ -636,7 +874,9 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
     } finally {
       polling = false
     }
-    if (!text || text === lastClip || Buffer.byteLength(text, 'utf8') > MAX_TEXT_BYTES) return false
+    // Windows peut rendre les fins de ligne autrement qu'on les a écrites :
+    // même texte, pas une nouvelle copie
+    if (!text || sameText(text, lastClip) || Buffer.byteLength(text, 'utf8') > MAX_TEXT_BYTES) return false
     lastClip = text
     // lien d'appairage ou adresse du Raccourci copiés depuis Flitdrop : ils
     // portent une clé, jamais gardés dans l'historique ni envoyés aux téléphones
@@ -651,6 +891,8 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
       hub.broadcast('outbox-changed', {})
       hub.broadcast('clip-autopushed', { preview: text.slice(0, 120) })
     }
+    if (cfg.clipboardAutoPush && license.fullFeatures())
+      for (const d of devices.computers()) if (d.clipShare) void sendTextTo(d.id, text, 'clip', true)
     return true
   }
   const clipTimer = opts.manualClipboardPoll ? undefined : setInterval(() => void pollClipboard(), 1500)
@@ -1083,12 +1325,30 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
     const { dev, key, payload } = wd(req)
     // appairage mis de côté qui revient : c'était un autre téléphone
     if (dev.status === 'retired') devices.unretire(dev.id)
+    // un autre ordinateur (peer.ts) : il remet de quoi lui envoyer en retour
+    const given = dev.status === 'pending' ? cleanPeerLink(payload.peer) : null
+    const isComputer = !!given && given.instanceId !== cfg.instanceId
     const wasPending = devices.activate(dev.id, {
       name: typeof payload.deviceLabel === 'string' ? payload.deviceLabel : undefined,
       platform: typeof payload.platform === 'string' ? payload.platform : undefined,
       hw: payload.hw,
     })
-    if (wasPending) {
+    if (isComputer && given) {
+      const from = lanFrom(req, given.hosts)
+      const gone = devices.linkComputer(dev.id, { ...given, hosts: cleanHosts([...from, ...given.hosts]) }, {
+        name: typeof payload.deviceLabel === 'string' ? payload.deviceLabel : undefined,
+        platform: typeof payload.platform === 'string' ? payload.platform : undefined,
+      })
+      for (const id of gone) hub.broadcast('device-revoked', { id })
+      // l'autre sens, vérifié tout de suite
+      setTimeout(() => void greet(dev.id), 300).unref?.()
+    } else if (dev.link && Array.isArray(payload.peerHosts)) {
+      const hosts = cleanHosts(payload.peerHosts)
+      const next = cleanHosts([...lanFrom(req, hosts), ...hosts])
+      if (next.length > 0 && next.join() !== dev.link.hosts.join()) devices.saveLink(dev.id, { ...dev.link, hosts: next })
+      markOnline(dev.id, true)
+    }
+    if (wasPending && !isComputer) {
       const prevId = provenPrevious(payload.prev, dev.id)
       if (prevId && devices.replace(prevId, dev.id)) sameDeviceReplaced([prevId], dev.id)
     }
@@ -1106,7 +1366,7 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
     // déjà appairés, le nouveau ne voit pas ce qui a été envoyé avant lui.
     // Le même téléphone rescanné, lui, retrouve ce qui attendait son ancien
     // appairage (même système, même nom).
-    if (wasPending) {
+    if (wasPending && !isComputer) {
       const twins = devices.twinIds(dev.id)
       if (twins.length > 0) outbox.shareTargets(twins, dev.id)
       else {
@@ -1116,7 +1376,8 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
     }
     const rotatedKey = devices.pendingKey(dev.id)
     const fresh = devices.get(dev.id)
-    if (wasPending) hub.broadcast('device-paired', { id: dev.id, name: fresh?.name, platform: fresh?.platform })
+    if (wasPending) hub.broadcast('device-paired', { id: dev.id, name: fresh?.name, platform: fresh?.platform, computer: isComputer })
+    if (wasPending) devicesChanged()
     else hub.broadcast('device-online', { id: dev.id, name: fresh?.name })
     // compté côté serveur : une seule fois par appairage, même avec plusieurs onglets
     if (wasPending) telemetry.pairingSuccess(fresh?.platform)
@@ -1131,6 +1392,7 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
         key,
         {
           desktopName: cfg.deviceName,
+          platform: MY_PLATFORM,
           maxFileMB: cfg.maxFileMB,
           chunkSize: CHUNK_SIZE,
           requireApproval: cfg.requireApproval,
@@ -1153,6 +1415,16 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
         aad(dev.id, 'hello:res')
       ),
     })
+  })
+
+  // l'autre ordinateur retire la liaison : elle part des deux côtés
+  app.post('/api/phone/bye', jsonSmall, phoneAuth('bye'), (req, res) => {
+    const { dev, key } = wd(req)
+    res.json({ p: sealJSON(key, { ok: true }, aad(dev.id, 'bye:res')) })
+    if (!dev.link) return
+    devices.revoke(dev.id)
+    hub.broadcast('device-revoked', { id: dev.id })
+    devicesChanged()
   })
 
   app.post('/api/phone/transfer/init', jsonSmall, phoneAuth('init'), async (req, res) => {
@@ -1311,12 +1583,15 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
     const mode = payload.mode === 'message' ? 'message' : 'clip'
     let copied = false
     if (mode === 'clip') {
+      // anti-écho : ce texte vient de l'autre appareil, le surveilleur ne doit
+      // pas le renvoyer (retenu avant d'écrire : il peut lire entre les deux)
+      const before = lastClip
+      lastClip = text
       copied = await clip.write(text).then(
         () => true,
         () => false
       )
-      // anti-écho : ce texte vient du téléphone, le surveilleur ne doit pas le renvoyer
-      if (copied) lastClip = text
+      if (!copied && lastClip === text) lastClip = before
     }
     if (cfg.clipHistoryEnabled && clipHistory.add(text, dev.name, cfg)) {
       hub.broadcast('cliphistory-changed', {})
@@ -1862,6 +2137,9 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
         lang: cfg.lang,
         shortcutsEnabled: cfg.shortcutsEnabled,
         autoUpdate: cfg.autoUpdate,
+        // absent hors app de bureau : pas de clic droit à régler
+        sounds: cfg.sounds,
+        shellMenu: opts.onDevicesChanged ? cfg.shellMenu : undefined,
         basicStats: cfg.basicStats,
         telemetryConsent: cfg.telemetryConsent,
         telemetryAsked: cfg.telemetryAsked,
@@ -1935,25 +2213,36 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
     res.json({ ok: true })
   })
 
-  admin.post('/cliphistory/:id/tophone', jsonSmall, (req, res) => {
+  admin.post('/cliphistory/:id/tophone', jsonSmall, async (req, res) => {
     const entry = clipHistory.get(String(req.params.id))
     if (!entry || !clipVisible(entry.id)) return res.status(404).json({ code: 'entryNotFound' })
-    const to = sendTargets((req.body as { to?: unknown } | undefined)?.to)
+    const to = routeTo((req.body as { to?: unknown } | undefined)?.to)
     if (to === null) return res.status(400).json({ code: 'deviceNotFound' })
     if (entry.kind === 'image' && entry.image) {
-      const reserved = reserveUniquePath(outbox.dir, `image-${entry.id}.png`)
-      fs.closeSync(reserved.fd)
+      const copy = (): { file: string; size: number } => {
+        const reserved = reserveUniquePath(outbox.dir, `image-${entry.id}.png`)
+        fs.closeSync(reserved.fd)
+        fs.copyFileSync(entry.image!.path, reserved.path)
+        return { file: reserved.path, size: fs.statSync(reserved.path).size }
+      }
       try {
-        fs.copyFileSync(entry.image.path, reserved.path)
+        if (to.toPhones) {
+          const c = copy()
+          outbox.addFile(path.basename(c.file), c.file, c.size, 'image/png', to.phones)
+        }
+        for (const id of to.computers) {
+          const c = copy()
+          queueFileTo(id, c.file, path.basename(c.file), c.size, true)
+        }
       } catch {
         return res.status(410).json({ code: 'imageGone' })
       }
-      const st = fs.statSync(reserved.path)
-      outbox.addFile(path.basename(reserved.path), reserved.path, st.size, 'image/png', to)
     } else {
-      outbox.addText(entry.text, 'clipboard', to)
+      if (to.toPhones) outbox.addText(entry.text, 'clipboard', to.phones)
+      const sent = await Promise.all(to.computers.map((id) => sendTextTo(id, entry.text, 'clip')))
+      if (!to.toPhones && !sent.some(Boolean)) return res.status(502).json({ code: 'peerUnreachable' })
     }
-    hub.broadcast('outbox-changed', {})
+    if (to.toPhones) hub.broadcast('outbox-changed', {})
     res.json({ ok: true })
   })
 
@@ -2010,14 +2299,49 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
       closePairView()
       pairView = { ids: new Set([d.id]), qrSent: false, scanned: false, openedAt: Date.now(), fwAsked: false }
       telemetry.track('pair_qr_shown')
+      syncDiscovery()
     }
     const code = pairCodes.issue(d.id, PENDING_PAIRING_TTL_MS)
     res.json({ deviceId: d.id, url: pairUrl(d), ttlMs: PENDING_PAIRING_TTL_MS, code: formatCode(code) })
   })
 
+  // Ordinateurs Flitdrop du réseau, pendant que la fenêtre d'ajout est ouverte.
+  admin.get('/nearby', (_req, res) => {
+    syncDiscovery()
+    discovery.refresh()
+    const known = new Set(devices.computers().flatMap((d) => d.link!.hosts))
+    res.json({ items: discovery.list().map((n) => ({ tag: n.tag, name: n.name, platform: n.platform, linked: n.hosts.some((h) => known.has(h)) })) })
+  })
+
+  // Code affiché sur l'autre ordinateur. `tag` : celui choisi dans la liste ;
+  // `host` : adresse tapée (réseau sans découverte) ; sinon, le seul trouvé.
+  admin.post('/peer/pair', jsonSmall, async (req, res) => {
+    const body = (req.body ?? {}) as { code?: unknown; host?: unknown; tag?: unknown }
+    const near = discovery.list()
+    let hosts: string[] = []
+    if (typeof body.host === 'string' && body.host.trim()) {
+      const h = body.host.trim().replace(/^https?:\/\//, '').replace(/\/.*$/, '')
+      hosts = cleanHosts([h.includes(':') ? h : `${h}:${DEFAULT_PORT}`])
+    } else if (typeof body.tag === 'string') hosts = near.find((n) => n.tag === body.tag)?.hosts ?? []
+    else if (near.length === 1) hosts = near[0]!.hosts
+    if (hosts.length === 0) return res.status(400).json({ code: near.length > 1 ? 'peerChoose' : 'peerNotFound' })
+    let last = new PeerError('peerUnreachable')
+    for (const host of hosts) {
+      try {
+        const d = await linkTo(host, String(body.code ?? ''))
+        return res.json({ ok: true, id: d.id, name: d.name })
+      } catch (e) {
+        last = e instanceof PeerError ? e : new PeerError('internal')
+        if (last.key !== 'peerUnreachable') break
+      }
+    }
+    res.status(last.status >= 400 && last.status < 500 ? last.status : 502).json({ code: last.key })
+  })
+
   // La fenêtre d'appairage est refermée (Fermer, Terminer).
   admin.post('/pair/close', (_req, res) => {
     closePairView()
+    syncDiscovery()
     res.json({ ok: true })
   })
 
@@ -2103,6 +2427,7 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
     const name = typeof (req.body as { name?: unknown })?.name === 'string' ? (req.body as { name: string }).name : ''
     if (!name.trim()) return res.status(400).json({ code: 'emptyName' })
     if (!devices.rename(String(req.params.id), name.trim())) return res.status(404).json({ code: 'deviceNotFound' })
+    devicesChanged()
     res.json({ ok: true })
   })
 
@@ -2119,24 +2444,31 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
   })
 
   admin.post('/device/:id/revoke', (req, res) => {
+    const gone = devices.get(String(req.params.id))
+    // un ordinateur : prévenu, pour que la liaison parte des deux côtés
+    if (gone?.link) void clientFor(gone).client.bye().catch(() => {})
     if (!devices.revoke(String(req.params.id))) return res.status(404).json({ code: 'deviceNotFound' })
     hub.broadcast('device-revoked', { id: String(req.params.id) })
+    devicesChanged()
     res.json({ ok: true })
   })
 
-  admin.post('/outbox/text', jsonText, (req, res) => {
+  admin.post('/outbox/text', jsonText, async (req, res) => {
     const text = typeof (req.body as { text?: unknown })?.text === 'string' ? (req.body as { text: string }).text : ''
     if (!text || Buffer.byteLength(text, 'utf8') > MAX_TEXT_BYTES) return res.status(400).json({ code: 'textEmpty' })
-    const to = sendTargets((req.body as { to?: unknown }).to)
+    const to = routeTo((req.body as { to?: unknown }).to)
     if (to === null) return res.status(400).json({ code: 'deviceNotFound' })
-    const item = outbox.addText(text, 'text', to)
-    hub.broadcast('outbox-changed', {})
-    res.json({ ok: true, id: item.id })
+    const item = to.toPhones ? outbox.addText(text, 'text', to.phones) : null
+    if (item) hub.broadcast('outbox-changed', {})
+    // un texte va droit dans le presse-papiers de l'autre ordinateur
+    const sent = await Promise.all(to.computers.map((id) => sendTextTo(id, text, 'clip')))
+    if (!item && !sent.some(Boolean)) return res.status(502).json({ code: 'peerUnreachable' })
+    res.json({ ok: true, id: item?.id, sent: sent.filter(Boolean).length })
   })
 
   admin.post('/outbox/file', async (req, res) => {
     // destinataire dans l'adresse (?to=) : le corps est le fichier lui-même
-    const to = sendTargets(typeof req.query.to === 'string' ? req.query.to : undefined)
+    const to = routeTo(typeof req.query.to === 'string' ? req.query.to : undefined)
     if (to === null) return res.status(400).json({ code: 'deviceNotFound' })
     // limite du jour (gratuit) : les fichiers du PC vers le téléphone
     // comptent aussi. Rien de possible : refusé avant de lire le moindre octet.
@@ -2151,8 +2483,17 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
       const room = license.dailyLeft()
       const kept = saved.slice(0, Math.min(saved.length, room))
       for (const f of saved.slice(kept.length)) fs.unlink(f.path, () => {})
-      const items = kept.map((f) => outbox.addFile(f.name, f.path, f.size, f.mime, to))
-      license.countFiles(items.length)
+      const items = to.toPhones ? kept.map((f) => outbox.addFile(f.name, f.path, f.size, f.mime, to.phones)) : []
+      for (const f of kept)
+        for (const [i, id] of to.computers.entries()) {
+          // la file des téléphones efface sa copie quand elle veut, et chaque
+          // ordinateur avance à son rythme : chacun la sienne
+          const own = !to.toPhones && i === 0
+          const file = own ? f.path : `${f.path}.${randomToken(4)}.peer`
+          if (!own) await fs.promises.copyFile(f.path, file)
+          queueFileTo(id, file, f.name, f.size, true)
+        }
+      license.countFiles(kept.length)
       const refused = saved.length - kept.length
       if (refused > 0) license.noteRefused()
       if (items.length > 0) hub.broadcast('outbox-changed', {})
@@ -2170,16 +2511,18 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
   })
 
   admin.post('/clipboard/push', jsonSmall, async (req, res) => {
-    const to = sendTargets((req.body as { to?: unknown } | undefined)?.to)
+    const to = routeTo((req.body as { to?: unknown } | undefined)?.to)
     if (to === null) return res.status(400).json({ code: 'deviceNotFound' })
     // un mot de passe marqué par un gestionnaire ne part jamais d'office : on
     // peut toujours le coller dans « Envoyer un texte » si on le veut vraiment
     if (concealed()) return res.status(400).json({ code: 'clipboardConcealed' })
     const text = await clip.read().catch(() => '')
     if (!text) return res.status(400).json({ code: 'clipboardEmpty' })
-    const item = outbox.addText(text.slice(0, MAX_TEXT_BYTES), 'clipboard', to)
-    hub.broadcast('outbox-changed', {})
-    res.json({ ok: true, id: item.id, preview: text.slice(0, 120) })
+    const item = to.toPhones ? outbox.addText(text.slice(0, MAX_TEXT_BYTES), 'clipboard', to.phones) : null
+    if (item) hub.broadcast('outbox-changed', {})
+    const sent = await Promise.all(to.computers.map((id) => sendTextTo(id, text.slice(0, MAX_TEXT_BYTES), 'clip')))
+    if (!item && !sent.some(Boolean)) return res.status(502).json({ code: 'peerUnreachable' })
+    res.json({ ok: true, id: item?.id, preview: text.slice(0, 120) })
   })
 
   admin.post('/open-folder', (_req, res) => {
@@ -2333,6 +2676,8 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
     if (typeof body.shortcutsEnabled === 'boolean') cfg.shortcutsEnabled = body.shortcutsEnabled
     if (typeof body.sortPhotosByMonth === 'boolean') cfg.sortPhotosByMonth = body.sortPhotosByMonth
     if (typeof body.autoUpdate === 'boolean') cfg.autoUpdate = body.autoUpdate
+    if (typeof body.shellMenu === 'boolean') cfg.shellMenu = body.shellMenu
+    if (typeof body.sounds === 'boolean') cfg.sounds = body.sounds
     if (typeof body.basicStats === 'boolean' || typeof body.telemetryConsent === 'boolean') {
       const basic = typeof body.basicStats === 'boolean' ? body.basicStats : cfg.basicStats
       // couper la base coupe aussi le détaillé, sauf « oui » explicite dans la même requête
@@ -2600,13 +2945,18 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
     clearTimeout(readyTimer)
     license.start()
   }
+  syncDiscovery()
+  greetAll()
   // premier lancement / mise à jour / actif du jour (no-op hors app de bureau)
   telemetry.start()
 
-  const addLocalFiles = async (paths: string[]): Promise<number> => {
-    // clic droit « Envoyer vers », glisser sur l'icône : pas de choix à
-    // l'écran, le téléphone choisi la dernière fois (ou tous s'il n'y en a qu'un)
-    const to = sendTargets(undefined) ?? undefined
+  /** Fichiers et dossiers du PC (clic droit, glisser sur l'icône). `to` :
+   *  appareil choisi dans le menu ; sinon le dernier choisi. Un dossier part
+   *  en un seul .zip. Rend le nombre d'éléments partis. */
+  const addLocalFiles = async (paths: string[], wanted?: string): Promise<number> => {
+    // appareil retiré entre-temps : rien ne part, surtout pas vers un autre
+    const to = routeTo(wanted)
+    if (!to) return 0
     let added = 0
     for (const p of paths) {
       // limite du jour (gratuit) : le reste n'est pas ajouté, la fenêtre le dit
@@ -2614,22 +2964,40 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
         license.noteRefused()
         break
       }
+      let made = ''
       try {
         const st = await fs.promises.stat(p)
-        if (!st.isFile()) continue
-        if (st.size > cfg.maxFileMB * 1024 * 1024) continue
-        const safe = sanitizeFilename(path.basename(p))
-        const reserved = reserveUniquePath(outbox.dir, safe)
-        fs.closeSync(reserved.fd)
-        await fs.promises.copyFile(p, reserved.path)
-        outbox.addFile(path.basename(reserved.path), reserved.path, st.size, undefined, to)
+        if (!st.isFile() && !st.isDirectory()) continue
+        if (st.isFile() && (st.size === 0 || st.size > cfg.maxFileMB * 1024 * 1024)) continue
+        const base = sanitizeFilename(path.basename(path.resolve(p)))
+        const copy = async (): Promise<{ file: string; name: string; size: number }> => {
+          const name = st.isDirectory() ? `${base}.zip` : base
+          const reserved = reserveUniquePath(outbox.dir, name)
+          fs.closeSync(reserved.fd)
+          made = reserved.path
+          const size = st.isDirectory() ? await zipFolder(p, reserved.path) : (await fs.promises.copyFile(p, reserved.path), st.size)
+          return { file: reserved.path, name, size }
+        }
+        for (const id of to.computers) {
+          // un fichier part directement du disque, sans copie
+          if (st.isFile()) queueFileTo(id, path.resolve(p), base, st.size, false)
+          else {
+            const z = await copy()
+            queueFileTo(id, z.file, z.name, z.size, true)
+          }
+        }
+        if (to.toPhones) {
+          const c = await copy()
+          outbox.addFile(path.basename(c.file), c.file, c.size, undefined, to.phones)
+          hub.broadcast('outbox-changed', {})
+        }
         license.countFiles(1)
         added++
       } catch {
-        // fichier illisible : on passe au suivant
+        // illisible, dossier vide ou disque plein : on passe au suivant
+        if (made) fs.unlink(made, () => {})
       }
     }
-    if (added > 0) hub.broadcast('outbox-changed', {})
     return added
   }
 
@@ -2654,6 +3022,7 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
     home,
     adminUrl,
     addLocalFiles,
+    sendTargets: () => activeDevices().map((d) => ({ id: d.id, name: d.name, computer: d.computer })),
     addClipboardImage,
     pollClipboard,
     telemetry,
@@ -2668,6 +3037,10 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
       clearInterval(clipTimer)
       clearInterval(clipPurgeTimer)
       clearInterval(pendingTimer)
+      clearInterval(peerTimer)
+      clearInterval(waitTimer)
+      peerStop.abort()
+      discovery.stop()
       await transfers.closeAll()
       wss.close()
       const closed = new Promise<void>((resolve) => server.close(() => resolve()))
