@@ -154,7 +154,8 @@ describe('ordinateur vers ordinateur, réseau difficile', () => {
     n.rate = 0
     await via(n).sendFile(long, 'plus tard.bin', () => {})
     expect(sha(arrived('plus tard.bin'))).toBe(longSha)
-    expect(n.sent).toBeLessThan(LONG * 0.65)
+    // 40 % restants, et au pire les morceaux qui étaient en route
+    expect(n.sent).toBeLessThan(LONG * 0.4 + 12 * 8 * MIO)
   }, 30_000)
 
   it('fichier modifié pendant l’envoi : jamais un mélange', async () => {

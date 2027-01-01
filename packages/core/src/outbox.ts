@@ -30,6 +30,10 @@ export interface OutboxItem {
 /** Empreinte courte d'un fichier : change dès qu'il est modifié. */
 export const fileTag = (st: { size: number; mtimeMs: number }): string => createHash('sha256').update(`${st.size}|${st.mtimeMs}`).digest('base64url').slice(0, 16)
 
+const LIST = 'attente.json'
+// comme un fichier reçu à moitié
+const KEEP_MS = 3 * 24 * 3600_000
+
 /** File d'attente PC -> téléphone. Les fichiers sont copiés dans un dossier
  *  interne pour rester disponibles même si l'original bouge. */
 export class Outbox {
@@ -43,12 +47,53 @@ export class Outbox {
   constructor(home: string) {
     this.dir = path.join(home, 'outbox')
     fs.mkdirSync(this.dir, { recursive: true })
-    // au démarrage, purge les fichiers orphelins d'une session précédente
+    this.load()
+    // le reste vient d'une session précédente et n'attend plus personne
+    const kept = new Set([LIST, ...this.items.map((i) => path.basename(i.filePath!))])
     try {
-      for (const f of fs.readdirSync(this.dir)) fs.unlink(path.join(this.dir, f), () => {})
+      for (const f of fs.readdirSync(this.dir)) if (!kept.has(f)) fs.rmSync(path.join(this.dir, f), { force: true, recursive: true })
     } catch {
       // rien à purger
     }
+  }
+
+  /** Les fichiers que les téléphones n'ont pas encore pris survivent à un
+   *  redémarrage de l'app ou de l'ordinateur. Jamais les textes : rien de ce
+   *  qui est copié n'est écrit ici. */
+  private load(): void {
+    let list: unknown
+    try {
+      list = JSON.parse(fs.readFileSync(path.join(this.dir, LIST), 'utf8'))
+    } catch {
+      return // première fois, ou liste abîmée
+    }
+    for (const i of Array.isArray(list) ? (list as OutboxItem[]) : []) {
+      if (!i || i.kind !== 'file' || typeof i.id !== 'string' || typeof i.name !== 'string' || typeof i.filePath !== 'string') continue
+      if (!(Date.now() - Date.parse(i.createdAt) < KEEP_MS)) continue
+      if (i.to !== undefined && !(Array.isArray(i.to) && i.to.every((t) => typeof t === 'string'))) continue
+      try {
+        if (!fs.statSync(i.filePath).isFile()) continue
+      } catch {
+        continue // original effacé ou disque débranché
+      }
+      this.items.push({ ...i, downloads: i.downloads && typeof i.downloads === 'object' ? i.downloads : {} })
+    }
+  }
+
+  private save(): void {
+    const taken = (i: OutboxItem) => (i.to ? i.to.every((t) => i.downloads[t]) : Object.keys(i.downloads).length > 0)
+    const file = path.join(this.dir, LIST)
+    try {
+      fs.writeFileSync(file + '.tmp', JSON.stringify(this.items.filter((i) => i.kind === 'file' && !taken(i))), { mode: 0o600 })
+      fs.renameSync(file + '.tmp', file)
+    } catch {
+      // disque plein : la file marche, elle ne survivra pas au redémarrage
+    }
+  }
+
+  private changed(): void {
+    this.version++
+    this.save()
   }
 
   addText(text: string, origin: 'text' | 'clipboard' = 'text', to?: string[]): OutboxItem {
@@ -91,7 +136,7 @@ export class Outbox {
     if (to) item.to = [...to]
     this.items.unshift(item)
     this.prune()
-    this.version++
+    this.changed()
     return item
   }
 
@@ -109,7 +154,7 @@ export class Outbox {
       item.to = [...deviceIds]
       changed = true
     }
-    if (changed) this.version++
+    if (changed) this.changed()
   }
 
   /** Le même téléphone rescanné (nouvel appairage) : ce qui attendait son
@@ -121,7 +166,7 @@ export class Outbox {
       item.to.push(deviceId)
       changed = true
     }
-    if (changed) this.version++
+    if (changed) this.changed()
   }
 
   get(id: string): OutboxItem | undefined {
@@ -142,7 +187,9 @@ export class Outbox {
 
   markDownloaded(id: string, deviceId: string): void {
     const item = this.get(id)
-    if (item) item.downloads[deviceId] = new Date().toISOString()
+    if (!item) return
+    item.downloads[deviceId] = new Date().toISOString()
+    if (item.kind === 'file') this.save()
   }
 
   remove(id: string): boolean {
@@ -150,7 +197,7 @@ export class Outbox {
     if (idx === -1) return false
     const [item] = this.items.splice(idx, 1)
     if (item?.filePath && item.filePath.startsWith(this.dir)) fs.unlink(item.filePath, () => {})
-    this.version++
+    this.changed()
     return true
   }
 
@@ -160,7 +207,7 @@ export class Outbox {
       if (item.filePath && item.filePath.startsWith(this.dir)) fs.unlink(item.filePath, () => {})
     }
     this.items = []
-    this.version++
+    this.changed()
   }
 
   /** Éléments bruts (usage interne au serveur, jamais renvoyés tels quels). */
