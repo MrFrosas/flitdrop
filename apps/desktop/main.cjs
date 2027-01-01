@@ -406,6 +406,9 @@ async function enableFinderMenu(on) {
     fs.rmSync(mark, { force: true })
     return false
   }
+  // deux copies de Flitdrop sur ce Mac : macOS hésite entre leurs extensions
+  // et n'en charge aucune. Seule celle de l'app ouverte reste inscrite.
+  for (const m of (await pluginkit('-mADvv', '-i', FINDER_ID)).matchAll(/^\s*Path = (.+\/FlitdropFinder\.appex)\s*$/gm)) if (m[1] !== ext) await pluginkit('-r', m[1])
   await pluginkit('-a', ext)
   // activée une seule fois : coupée ensuite dans les Réglages de macOS, elle
   // le reste
