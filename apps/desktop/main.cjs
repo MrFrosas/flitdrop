@@ -627,7 +627,10 @@ if (!gotLock) {
         if (win && !win.isDestroyed()) win.loadURL(url)
       }, 500)
     })
-    win.loadURL(url)
+    // images d'une version précédente encore en cache : on repart à neuf
+    void win.webContents.session.clearCache().catch(() => {}).then(() => {
+      if (win && !win.isDestroyed()) win.loadURL(url)
+    })
     // apparition sans flash blanc : on montre la fenêtre une fois prête
     win.once('ready-to-show', () => {
       if (!startHidden) win.show()

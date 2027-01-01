@@ -1197,7 +1197,9 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
     })
   )
 
-  app.use('/assets', express.static(path.join(PUBLIC_DIR, 'assets'), { maxAge: '7d' }))
+  // gardés en cache mais revérifiés (304) : une mise à jour montre tout de suite
+  // les nouvelles images au lieu des anciennes pendant 7 jours
+  app.use('/assets', express.static(path.join(PUBLIC_DIR, 'assets'), { setHeaders: (res) => res.setHeader('Cache-Control', 'no-cache') }))
 
   const desktopGuard = (req: Request, res: Response, next: NextFunction) => {
     if (!isLoopback(req.socket.remoteAddress)) return res.status(403).send(st(req, 'srv.loopbackOnly'))

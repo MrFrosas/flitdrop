@@ -232,31 +232,73 @@ const VIEW_KEYS: Record<string, string> = {
   settings: 'nav.settings',
 }
 let currentView = 'home'
-const HERO: Record<string, string> = { activity: 'clock', clip: 'clipboard', settings: 'dials' }
+const HERO: Record<string, string> = { activity: 'clock', clip: 'clipboard', settings: 'gear' }
 function viewTitle() {
   const home = currentView === 'home' && state !== null && state.devices.some((d) => d.status === 'active')
   $('viewTitle').textContent = home ? t('home.title') : t(VIEW_KEYS[currentView] ?? 'nav.home')
 }
 
+/** Change de section tout de suite. Le clic dans la barre latérale passe par
+ *  `glideTo`, qui habille ce changement. */
 function switchView(view: string) {
   currentView = view
   document.querySelectorAll<HTMLButtonElement>('.nav-btn').forEach((b) => b.classList.toggle('active', b.dataset.view === view))
   for (const v of Object.keys(VIEW_KEYS)) $(`view-${v}`).classList.toggle('hidden', v !== view)
   if (view === 'activity') uiEvent('history_opened')
   document.body.dataset.view = view
-  document.querySelector<HTMLElement>('.side nav')?.style.setProperty('--nav', String(Object.keys(VIEW_KEYS).indexOf(view)))
+  movePill(Object.keys(VIEW_KEYS).indexOf(view))
   viewTitle()
-  // l'objet de la section entre en scène
   const art = HERO[view]
   const hero = $('hero') as unknown as HTMLImageElement
-  hero.classList.add('hidden')
+  if (art) hero.src = `/assets/art/${art}.webp`
+  hero.classList.toggle('hidden', !art)
+  $('viewSub').classList.toggle('hidden', view !== 'settings')
   $('btnPair').classList.toggle('hidden', view !== 'home')
-  if (art) {
-    hero.src = `/assets/art/${art}.webp`
-    void hero.offsetWidth
-    hero.classList.remove('hidden')
-  }
   document.querySelector('.main')?.scrollTo({ top: 0 })
+}
+
+/** La pastille de la barre latérale s'étire vers sa cible, puis se resserre :
+ *  le bord de tête part avant le bord de queue. */
+const NAV_STEP = 52
+let pillAt = 0
+function movePill(to: number) {
+  const pill = document.querySelector<HTMLElement>('.nav-glow')
+  if (!pill || to < 0 || to === pillAt) return
+  const from = pillAt
+  pillAt = to
+  const y = to * NAV_STEP
+  const now = pill.getBoundingClientRect()
+  const top = now.height > 0 ? now.top - (pill.parentElement?.getBoundingClientRect().top ?? 0) : from * NAV_STEP
+  for (const a of pill.getAnimations()) a.cancel()
+  pill.style.transform = `translateY(${y}px)`
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches || !now.height) return
+  const reach = Math.min(Math.abs(y - top), 30) + 48
+  const mid = top + (y - top) * 0.6 + (48 - reach) / 2
+  pill.animate(
+    [
+      { transform: `translateY(${top}px)`, height: `${now.height}px`, easing: 'cubic-bezier(0.4, 0, 0.7, 0.6)' },
+      { transform: `translateY(${mid}px)`, height: `${reach}px`, offset: 0.34, easing: 'cubic-bezier(0.2, 0.9, 0.25, 1)' },
+      { transform: `translateY(${y}px)`, height: '48px' },
+    ],
+    { duration: 460 },
+  )
+}
+
+/** Passage d'une section à l'autre : l'ancienne se floute et s'efface, le décor
+ *  fond vers sa nouvelle couleur, la nouvelle arrive du côté où l'on va et
+ *  devient nette. Le système dessine une image de l'ancienne page : aucune
+ *  liste n'est recalculée pendant le mouvement. */
+function glideTo(view: string) {
+  if (view === currentView) return
+  const order = Object.keys(VIEW_KEYS)
+  const root = document.documentElement
+  root.style.setProperty('--dir', order.indexOf(view) > order.indexOf(currentView) ? '1' : '-1')
+  const doc = document as Document & { startViewTransition?: (cb: () => void) => { finished: Promise<void>; ready: Promise<void> } }
+  if (!doc.startViewTransition || document.hidden || matchMedia('(prefers-reduced-motion: reduce)').matches) return switchView(view)
+  root.classList.add('moved')
+  const vt = doc.startViewTransition(() => switchView(view))
+  vt.ready.catch(() => {})
+  vt.finished.catch(() => {})
 }
 
 const svg = (d: string) =>
@@ -1696,7 +1738,10 @@ function closePairModal() {
 
 function initUI() {
   document.querySelectorAll<HTMLButtonElement>('.nav-btn').forEach((b) => {
-    b.onclick = () => switchView(b.dataset.view ?? 'home')
+    b.onclick = () => {
+      if (b.dataset.view !== currentView) void play('tick')
+      glideTo(b.dataset.view ?? 'home')
+    }
   })
 
   $('btnPair').onclick = () => void openPairModal()

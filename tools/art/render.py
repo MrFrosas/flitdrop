@@ -41,7 +41,7 @@ def reset():
     w.use_nodes = True
     bg = w.node_tree.nodes.get('Background') or w.node_tree.nodes.new('ShaderNodeBackground')
     bg.inputs[0].default_value = rgb('#9fc4ff')
-    bg.inputs[1].default_value = 0.35
+    bg.inputs[1].default_value = 0.3
 
 
 def mat(name, color, metal=0.0, rough=0.35, coat=0.0, emit=None, power=0.0, trans=0.0, holo=0.0):
@@ -198,7 +198,9 @@ def area(loc, size, power, color, target=(0, 0, 0)):
     o.visible_camera = False
 
 
-def shoot(name, span=2.7, yaw=-24, pitch=9, center=(0, 0, 0)):
+# Tout est vu DE FACE, à peine couché vers l'arrière : on voit la tranche du
+# bas, jamais un côté. Aucun objet n'est tourné (yaw reste à 0).
+def shoot(name, span=2.7, yaw=0, pitch=-9, center=(0, 0, 0)):
     sc = bpy.context.scene
     root = bpy.data.objects.new('root', None)
     bpy.context.collection.objects.link(root)
@@ -206,11 +208,11 @@ def shoot(name, span=2.7, yaw=-24, pitch=9, center=(0, 0, 0)):
         if o.type in ('CURVE', 'MESH', 'FONT') and o.parent is None:
             o.parent = root
     root.rotation_euler = (math.radians(pitch), 0, math.radians(yaw))
-    area((-3.2, -4.2, 3.6), 2.6, 470, '#fff8ef')
-    area((4.0, -1.6, 1.2), 1.6, 260, '#7fd4ff')
-    area((-3.6, 1.8, 0.4), 1.8, 320, '#4d8dff')
-    area((0.5, 2.4, 4.2), 2.4, 420, '#dff1ff')
-    area((0.6, -4.6, -1.6), 2.8, 130, '#e8f0ff')
+    area((0, -3.6, 4.6), 3.4, 300, '#fffaf4')
+    area((-4.0, -1.8, 1.0), 1.8, 120, '#9fdcff')
+    area((4.0, -1.8, 1.0), 1.8, 120, '#ffc9ec')
+    area((0, 2.6, 4.0), 2.6, 330, '#e4f2ff')
+    area((0, -4.6, -2.4), 2.8, 45, '#cfe0ff')
     cam = bpy.data.cameras.new('c')
     cam.lens = 85
     c = bpy.data.objects.new('c', cam)
@@ -245,7 +247,7 @@ def phone(name, frame, wall, island):
     for x in (-0.33, 0.33):
         slab('q', 0.16, 0.16, 0.004, 0.0799, mat('q', '#ffffff', rough=0.3, emit='#ffffff', power=0.35), bevel=0.001, loc=(x, -d / 2 - 0.027, -0.86))
     slab('bar', 0.36, 0.018, 0.004, 0.0089, WHITE(), bevel=0.001, loc=(0, -d / 2 - 0.027, -0.985))
-    shoot(name, span=2.62, yaw=-27, pitch=8)
+    shoot(name, span=2.36)
 
 
 def tablet(name):
@@ -256,7 +258,7 @@ def tablet(name):
     slab('s', w - 0.19, h - 0.19, 0.006, 0.07, screen_mat('#7fe3ff', '#1f7bff', '#1b2fd0'), bevel=0.002, loc=(0, -d / 2 - 0.021, 0))
     label('9:41', 0.34, (0, -d / 2 - 0.028, 0.62), WHITE())
     slab('bar', 0.42, 0.018, 0.004, 0.0089, WHITE(), bevel=0.001, loc=(0, -d / 2 - 0.027, -0.95))
-    shoot(name, span=2.72, yaw=-27, pitch=8)
+    shoot(name, span=2.36)
 
 
 def monitor(name):
@@ -274,7 +276,7 @@ def monitor(name):
     for i, c in enumerate(('#2f9bff', '#ff5c8a', '#ffb648', '#22c58b', '#8a6bff', '#f4f7ff')):
         slab('ic', 0.095, 0.095, 0.004, 0.026, mat('ic', c, rough=0.3, emit=c, power=0.9), bevel=0.001, loc=(-0.4 + i * 0.16, -d / 2 - 0.032, z - 0.58))
     slab('mb', w - 0.14, 0.04, 0.004, 0.0199, glass, bevel=0.001, loc=(0, -d / 2 - 0.027, z + h / 2 - 0.09))
-    shoot(name, span=3.05, yaw=-25, pitch=8, center=(0, 0, -0.1))
+    shoot(name, span=2.72, pitch=-2, center=(0, 0, 0.02))
 
 
 def laptop(name, wall, body='#6d7f9f'):
@@ -316,78 +318,100 @@ def laptop(name, wall, body='#6d7f9f'):
     for o in list(sc.objects):
         if o.type in ('CURVE', 'MESH', 'FONT') and o.parent is None:
             o.parent = root
-    root.rotation_euler = (math.radians(15), 0, math.radians(-25))
-    shoot(name, span=3.1, yaw=0, pitch=0, center=(0, 0, 0.02))
+    root.rotation_euler = (math.radians(13), 0, 0)
+    shoot(name, span=2.86, yaw=0, pitch=0, center=(0, 0, 0.02))
 
 
-def clock(name):
-    reset()
-    cyl(1.0, 0.34, mat('rim', '#0fd0b4', metal=0.05, rough=0.2, coat=1, holo=0.55), (0, 0, 0), bevel=0.11)
-    cyl(0.8, 0.05, mat('face', '#f4fffd', rough=0.25, coat=1), (0, -0.165, 0), bevel=0.02)
-    tick = mat('tick', '#0a6f70', rough=0.35)
-    for i in range(12):
-        a = math.radians(i * 30)
-        l = 0.13 if i % 3 == 0 else 0.06
-        t = slab('t', 0.035, l, 0.02, 0.0165, tick, bevel=0.004, loc=(0.66 * math.sin(a), -0.198, 0.66 * math.cos(a)), segs=3)
-        t.rotation_euler = (math.radians(90), a, 0)
-    hand = mat('hand', '#063f4c', rough=0.25, coat=1)
-    for ang, l, wd in ((-58, 0.4, 0.075), (48, 0.58, 0.058)):
-        a = math.radians(ang)
-        t = slab('h', wd, l, 0.04, wd / 2 - 0.001, hand, bevel=0.012, loc=(math.sin(a) * l * 0.42, -0.24, math.cos(a) * l * 0.42))
-        t.rotation_euler = (math.radians(90), a, 0)
-    cyl(0.075, 0.07, mat('pin', '#ffb648', rough=0.2, coat=1), (0, -0.265, 0), bevel=0.02)
-    shoot(name, span=2.55, yaw=-26, pitch=10)
+# ---------- pastilles : une forme par section, un symbole blanc ----------
 
-
-def clipboard(name):
-    reset()
-    slab('board', 1.6, 2.05, 0.16, 0.2, mat('b', '#ff5c8a', rough=0.22, coat=1, holo=0.55), bevel=0.06)
-    slab('paper', 1.3, 1.66, 0.05, 0.08, mat('p', '#fffafc', rough=0.45), bevel=0.018, loc=(0, -0.1, -0.1))
-    ln = mat('l', '#ffb3c8', rough=0.4)
-    for i, wd in enumerate((0.9, 0.72, 0.9, 0.5)):
-        slab('l', wd, 0.1, 0.02, 0.0499, ln if i else mat('l0', '#ff7ba0', rough=0.35), bevel=0.004, loc=(-0.5 + wd / 2, -0.13, 0.36 - i * 0.28))
-    metal = mat('m', '#ffe3ec', metal=1, rough=0.16)
-    slab('clip', 0.74, 0.24, 0.16, 0.09, metal, bevel=0.045, loc=(0, -0.13, 0.93))
-    slab('clip2', 0.36, 0.26, 0.12, 0.12, metal, bevel=0.045, loc=(0, -0.11, 1.07))
-    shoot(name, span=2.75, yaw=-26, pitch=9, center=(0, 0, 0.05))
-
-
-def dials(name):
-    reset()
-    slab('plate', 2.0, 2.0, 0.2, 0.42, mat('b', '#6f93e8', rough=0.25, coat=1, metal=0.1, holo=0.55), bevel=0.08)
-    groove = mat('g', '#33476b', rough=0.5)
-    knob = mat('k', '#f6f9ff', rough=0.18, coat=1)
-    on = mat('on', '#2f9bff', rough=0.3, emit='#2f9bff', power=0.5)
-    for x, z in ((-0.52, 0.32), (0, -0.38), (0.52, 0.12)):
-        slab('g', 0.13, 1.34, 0.04, 0.0649, groove, bevel=0.01, loc=(x, -0.1, 0))
-        l = z + 0.67
-        slab('on', 0.13, l, 0.045, 0.0649, on, bevel=0.01, loc=(x, -0.102, -0.67 + l / 2))
-        cyl(0.185, 0.17, knob, (x, -0.2, z), bevel=0.05)
-    shoot(name, span=2.62, yaw=-26, pitch=10)
-
-
-def mark(name):
-    reset()
-    m = mat('tile', '#0a6bff', rough=0.16, coat=1, holo=0.55)
+def grad(name, top, bottom, rough=0.16, holo=0.0, glow=0.12):
+    """Dégradé vertical (coordonnées de l'objet) sous un vernis."""
+    m = mat(name, top, rough=rough, coat=1, holo=holo)
     nt = m.node_tree
     b = nt.nodes['Principled BSDF']
-    tc = nt.nodes.new('ShaderNodeTexCoord')
-    sx = nt.nodes.new('ShaderNodeSeparateXYZ')
-    rp = nt.nodes.new('ShaderNodeValToRGB')
-    rp.color_ramp.elements[0].color = rgb('#0a5cff')
-    rp.color_ramp.elements[1].color = rgb('#42c8ff')
+    tc, sx, rp = (nt.nodes.new(t) for t in ('ShaderNodeTexCoord', 'ShaderNodeSeparateXYZ', 'ShaderNodeValToRGB'))
+    rp.color_ramp.elements[0].color, rp.color_ramp.elements[1].color = rgb(bottom), rgb(top)
+    rp.color_ramp.elements[0].position, rp.color_ramp.elements[1].position = 0.08, 0.92
     nt.links.new(tc.outputs['Generated'], sx.inputs[0])
     nt.links.new(sx.outputs[1], rp.inputs[0])
     nt.links.new(rp.outputs[0], b.inputs['Base Color'])
-    slab('tile', 2.0, 2.0, 0.46, 0.5, m, bevel=0.17, segs=14)
-    arrow(1.05, (0, -0.25, 0), mat('w', '#ffffff', rough=0.18, coat=1, emit='#ffffff', power=0.25), depth=0.11)
-    shoot(name, span=2.66, yaw=-26, pitch=10)
+    if not holo:
+        nt.links.new(rp.outputs[0], b.inputs['Emission Color'])
+        b.inputs['Emission Strength'].default_value = glow
+    return m
+
+
+# dessus, dessous de la face ; corps ; symbole haut, bas
+TINTS = {
+    'devices': ('#62b6ff', '#0a57f5', '#0a3fd0', '#ffffff', '#cfe4ff'),
+    'clock': ('#2fe0b6', '#04857a', '#046b66', '#ffffff', '#cafff0'),
+    'clipboard': ('#ff8fc2', '#e01f78', '#b3125f', '#ffffff', '#ffd6e8'),
+    'gear': ('#a9b4ff', '#5059e0', '#3a41b8', '#ffffff', '#dfe2ff'),
+    'mark': ('#55ccff', '#0a5cff', '#0a45d8', '#ffffff', '#dcebff'),
+    'silver': ('#f4f6ff', '#a9b3dc', '#7c87ba', '#5d689f', '#434d82'),
+}
+
+
+def outline(shape, k=1.0):
+    """Contour de la pastille, à l'échelle k."""
+    pts = []
+    if shape == 'clock':
+        pts = [(math.cos(a), math.sin(a)) for a in (math.radians(i * 2) for i in range(180))]
+    elif shape == 'gear':
+        # huit dents rondes
+        for i in range(360):
+            a = math.radians(i)
+            q = 0.915 + 0.095 * math.tanh(3.0 * math.cos(8 * a)) / math.tanh(3.0)
+            pts.append((q * math.sin(a), q * math.cos(a)))
+        pts.reverse()
+    elif shape == 'clipboard':
+        pts = rounded([(-0.78, -1.0), (0.78, -1.0), (0.78, 0.82), (-0.78, 0.82)], 0.34, 24)
+    else:
+        for i in range(240):
+            a = math.radians(i * 1.5)
+            c, n = math.cos(a), 2 / 4.6
+            d = math.sin(a)
+            pts.append((0.95 * math.copysign(abs(c) ** n, c), 0.95 * math.copysign(abs(d) ** n, d)))
+    return [(x * k, y * k) for x, y in pts]
+
+
+def badge(name, silver=False):
+    reset()
+    top, bot, body, g1, g2 = TINTS['silver' if silver else name]
+    holo = 0.0 if silver else 0.4
+    k = 0.86 if name != 'clipboard' else 0.85
+    poly('body', outline(name), 0.42, mat('body', body, rough=0.14, coat=1, holo=holo), 0.13, (0, 0, 0))
+    poly('face', outline(name, k), 0.14, grad('face', top, bot), 0.05, (0, -0.19, 0))
+    g = grad('glyph', g1, g2, rough=0.22, glow=0.25 if not silver else 0.0)
+    y = -0.3
+    if name == 'devices':
+        # un écran et un téléphone, détachés par un filet de la couleur du fond
+        slab('scr', 1.02, 0.7, 0.12, 0.13, g, bevel=0.04, loc=(-0.1, y, 0.14))
+        slab('foot', 0.46, 0.12, 0.12, 0.0599, g, bevel=0.035, loc=(-0.1, y, -0.36))
+        slab('gap', 0.5, 0.84, 0.13, 0.17, mat('gap', bot, rough=0.3), bevel=0.02, loc=(0.4, y - 0.01, -0.1))
+        slab('ph', 0.37, 0.71, 0.14, 0.105, g, bevel=0.04, loc=(0.4, y - 0.04, -0.1))
+    elif name == 'clock':
+        for a, l in ((0, 0.5), (120, 0.38)):
+            t = math.radians(a)
+            h = slab('h', 0.15, l + 0.15, 0.12, 0.0749, g, bevel=0.045, loc=(math.sin(t) * l / 2, y, math.cos(t) * l / 2))
+            h.rotation_euler = (math.radians(90), t, 0)
+    elif name == 'clipboard':
+        slab('clip', 0.72, 0.3, 0.3, 0.13, grad('clip', '#ffffff', g2 if not silver else '#aab4dd', rough=0.16), bevel=0.06, loc=(0, -0.14, 0.82))
+        for i, wd in enumerate((0.84, 0.84, 0.5)):
+            slab('l', wd, 0.145, 0.12, 0.0724, g, bevel=0.045, loc=(-0.42 + wd / 2, y, 0.28 - i * 0.34))
+    elif name == 'gear':
+        bpy.ops.mesh.primitive_torus_add(major_radius=0.34, minor_radius=0.095, major_segments=96, minor_segments=24, location=(0, y, 0), rotation=(math.radians(90), 0, 0))
+        bpy.context.object.data.materials.append(g)
+        bpy.ops.object.shade_smooth()
+    elif name == 'mark':
+        arrow(0.95, (0, y - 0.02, 0), g, depth=0.075)
+    shoot(name + ('-off' if silver else ''), span=2.32, pitch=-11, center=(0, 0, 0.02 if name == 'clipboard' else -0.02))
 
 
 # ---------- types de fichiers : petits objets lisibles à 44 px ----------
 
 def icon(name, **k):
-    shoot(name, span=k.get('span', 2.35), yaw=k.get('yaw', -24), pitch=k.get('pitch', 12), center=k.get('center', (0, 0, 0)))
+    shoot(name, span=k.get('span', 2.35), pitch=k.get('pitch', -10), center=k.get('center', (0, 0, 0)))
 
 
 def poly(name, pts, d, m, bevel, loc):
@@ -438,8 +462,9 @@ def i_photo():
 
 def i_video():
     reset()
-    slab('b', 1.95, 1.5, 0.34, 0.42, mat('b', '#6a4dff', rough=0.16, coat=1, holo=0.75), bevel=0.14)
-    poly('p', rounded([(-0.3, 0.42), (0.46, 0), (-0.3, -0.42)], 0.17), 0.2, mat('p', '#ffffff', rough=0.2, coat=1, emit='#ffffff', power=0.25), 0.07, (0, -0.22, 0))
+    slab('b', 1.95, 1.5, 0.42, 0.42, mat('b', '#4a2fe0', rough=0.14, coat=1, holo=0.5), bevel=0.13)
+    slab('f', 1.68, 1.23, 0.14, 0.32, grad('f', '#a48cff', '#5b38ff'), bevel=0.05, loc=(0, -0.19, 0))
+    poly('p', rounded([(-0.3, 0.42), (0.46, 0), (-0.3, -0.42)], 0.17), 0.13, grad('p', '#ffffff', '#ddd4ff', glow=0.25), 0.05, (0, -0.31, 0))
     icon('f-video')
 
 
@@ -489,13 +514,14 @@ def i_pdf():
 
 def i_sheet():
     reset()
-    slab('b', 1.72, 1.72, 0.26, 0.34, mat('b', '#14b86a', rough=0.16, coat=1, holo=0.6), bevel=0.1)
+    slab('b', 1.8, 1.8, 0.42, 0.42, mat('b', '#08824a', rough=0.14, coat=1, holo=0.4), bevel=0.13)
+    slab('f', 1.55, 1.55, 0.14, 0.32, grad('f', '#4be39a', '#0aa35a'), bevel=0.05, loc=(0, -0.19, 0))
     w = mat('c', '#ffffff', rough=0.25, coat=1)
     g = mat('c2', '#b8f5d3', rough=0.25, coat=1)
     for r_ in range(3):
         for c_ in range(3):
-            slab('c', 0.38, 0.3, 0.07, 0.08, g if r_ == 0 or c_ == 0 else w, bevel=0.025, loc=((c_ - 1) * 0.45, -0.14, (1 - r_) * 0.38), segs=4)
-    icon('f-sheet', span=2.25)
+            slab('c', 0.36, 0.29, 0.1, 0.08, g if r_ == 0 or c_ == 0 else w, bevel=0.025, loc=((c_ - 1) * 0.43, -0.29, (1 - r_) * 0.37), segs=4)
+    icon('f-sheet')
 
 
 def i_zip():
@@ -505,59 +531,54 @@ def i_zip():
     st = mat('st', '#ffffff', rough=0.2, coat=1)
     slab('st', 0.3, 1.24, 0.06, 0.07, st, bevel=0.02, loc=(0, -0.47, -0.16))
     slab('st2', 0.34, 0.5, 0.06, 0.09, st, bevel=0.02, loc=(0, -0.53, 0.54))
-    icon('f-zip', span=2.55, yaw=-30, pitch=16)
+    icon('f-zip', span=2.45, center=(0, 0, 0.02))
 
 
 def i_app():
     reset()
-    bpy.ops.mesh.primitive_cube_add(size=1.34)
-    o = bpy.context.object
-    b = o.modifiers.new('b', 'BEVEL')
-    b.width, b.segments = 0.2, 12
-    o.data.materials.append(mat('b', '#7b4dff', rough=0.14, coat=1, holo=0.85))
-    bpy.ops.object.shade_smooth()
-    slab('w', 0.86, 0.86, 0.08, 0.2, mat('w', '#ffffff', rough=0.2, coat=1), bevel=0.03, loc=(0, -0.68, 0))
-    a = mat('a', '#7b4dff', rough=0.2, coat=1)
-    slab('a1', 0.13, 0.42, 0.06, 0.0649, a, bevel=0.02, loc=(0, -0.74, 0.07))
-    poly('a2', rounded([(-0.25, 0.02), (0.25, 0.02), (0, -0.29)], 0.06), 0.06, a, 0.02, (0, -0.74, 0))
-    icon('f-app', span=2.5, yaw=-34, pitch=20)
+    poly('b', outline('mark', 0.98), 0.44, mat('b', '#5a2fe0', rough=0.14, coat=1, holo=0.6), 0.13, (0, 0, 0))
+    poly('f', outline('mark', 0.84), 0.14, grad('f', '#b79bff', '#6a3bff'), 0.05, (0, -0.19, 0))
+    w = grad('w', '#ffffff', '#e4dcff', glow=0.25)
+    slab('a1', 0.2, 0.56, 0.12, 0.0999, w, bevel=0.045, loc=(0, -0.3, 0.26))
+    poly('a2', rounded([(-0.36, 0.08), (0.36, 0.08), (0, -0.3)], 0.1), 0.12, w, 0.045, (0, -0.3, 0))
+    slab('a3', 0.9, 0.16, 0.12, 0.0799, w, bevel=0.045, loc=(0, -0.3, -0.5))
+    icon('f-app')
 
 
 def i_link():
     reset()
-    def ring(x, z, c):
+    def ring(x, c, tilt):
         cu = bpy.data.curves.new('r', 'CURVE')
         cu.dimensions = '3D'
-        cu.bevel_depth, cu.bevel_resolution = 0.15, 12
+        cu.bevel_depth, cu.bevel_resolution = 0.145, 12
         sp = cu.splines.new('POLY')
         pts = []
         for i in range(97):
             a = math.radians(i * 360 / 96)
-            pts.append((0.3 * math.cos(a), 0.3 * math.sin(a) + (0.3 if math.sin(a) >= 0 else -0.3)))
+            pts.append((0.32 * math.cos(a) + (0.27 if math.cos(a) >= 0 else -0.27), 0.37 * math.sin(a)))
         sp.points.add(len(pts) - 1)
         for p, (px, py) in zip(sp.points, pts):
             p.co = (px, py, 0, 1)
         sp.use_cyclic_u = True
         o = bpy.data.objects.new('r', cu)
         bpy.context.collection.objects.link(o)
-        o.location = (x, 0, z)
-        cu.materials.append(mat('r', c, metal=0.2, rough=0.12, coat=1, holo=0.8))
-        return o
-    a = ring(-0.3, -0.3, '#0a6bff')
-    a.rotation_euler = (math.radians(90), math.radians(45), 0)
-    b_ = ring(0.3, 0.3, '#22c3ff')
-    b_.rotation_euler = (math.radians(90 + 32), math.radians(45), math.radians(18))
-    icon('f-link', span=2.5)
+        o.location = (x, 0, 0)
+        o.rotation_euler = (math.radians(90 + tilt), 0, 0)
+        cu.materials.append(mat('r', c, metal=0.15, rough=0.12, coat=1, holo=0.5))
+    ring(-0.4, '#0a6bff', 24)
+    ring(0.4, '#22c3ff', -24)
+    icon('f-link', span=2.45)
 
 
 def i_text():
     reset()
-    m = mat('b', '#1f8bff', rough=0.16, coat=1, holo=0.65)
-    slab('b', 1.9, 1.36, 0.34, 0.46, m, bevel=0.14, loc=(0, 0, 0.14))
+    m = mat('b', '#0a55e0', rough=0.14, coat=1, holo=0.45)
+    slab('b', 1.94, 1.42, 0.42, 0.48, m, bevel=0.13, loc=(0, 0, 0.14))
+    slab('f', 1.68, 1.16, 0.14, 0.38, grad('f', '#6cc0ff', '#1273ff'), bevel=0.05, loc=(0, -0.19, 0.14))
     poly('t', rounded([(-0.66, -0.98), (0.1, -0.34), (-0.62, -0.2)], 0.1), 0.3, m, 0.1, (0, 0, 0))
     w = mat('w', '#ffffff', rough=0.2, coat=1)
     for i, wd in enumerate((1.1, 1.1, 0.66)):
-        slab('l', wd, 0.14, 0.07, 0.0699, w, bevel=0.025, loc=(-0.55 + wd / 2, -0.19, 0.44 - i * 0.29))
+        slab('l', wd, 0.14, 0.1, 0.0699, w, bevel=0.04, loc=(-0.55 + wd / 2, -0.3, 0.43 - i * 0.29))
     icon('f-text', center=(0, 0, 0.0))
 
 
@@ -569,10 +590,11 @@ def i_file():
 
 def i_alert():
     reset()
-    poly('t', rounded([(-1.06, -0.82), (1.06, -0.82), (0, 1.0)], 0.42), 0.36, mat('t', '#ff5a3c', rough=0.16, coat=1, holo=0.6), 0.14, (0, 0, 0))
+    poly('t', rounded([(-1.06, -0.82), (1.06, -0.82), (0, 1.0)], 0.42), 0.42, mat('t', '#d42f1c', rough=0.14, coat=1, holo=0.4), 0.13, (0, 0, 0))
+    poly('f', rounded([(-0.8, -0.67), (0.8, -0.67), (0, 0.7)], 0.33), 0.14, grad('f', '#ff9a70', '#f5432c'), 0.05, (0, -0.19, 0))
     w = mat('w', '#ffffff', rough=0.2, coat=1)
-    slab('e', 0.19, 0.62, 0.1, 0.0949, w, bevel=0.04, loc=(0, -0.21, 0.02))
-    cyl(0.115, 0.1, w, (0, -0.21, -0.5), bevel=0.04)
+    slab('e', 0.19, 0.62, 0.1, 0.0949, w, bevel=0.04, loc=(0, -0.31, 0.0))
+    cyl(0.115, 0.1, w, (0, -0.31, -0.47), bevel=0.04)
     icon('f-alert', span=2.5, center=(0, 0, 0.02))
 
 
@@ -587,7 +609,7 @@ def gem(name):
         o.data.materials.append(m)
         b = o.modifiers.new('b', 'BEVEL')
         b.width, b.segments = 0.018, 3
-    icon(name, span=2.5, yaw=-10, pitch=24, center=(0, 0, -0.14))
+    icon(name, span=2.5, pitch=14, center=(0, 0, -0.14))
 
 
 ALL = {
@@ -597,10 +619,8 @@ ALL = {
     'mac': lambda: monitor('mac'),
     'windows': lambda: laptop('windows', ('#8ff3ff', '#1596ff', '#0b3fc4')),
     'linux': lambda: laptop('linux', ('#ffe08a', '#ff8a3c', '#a52a5e'), '#8a7a72'),
-    'clock': lambda: clock('clock'),
-    'clipboard': lambda: clipboard('clipboard'),
-    'dials': lambda: dials('dials'),
-    'mark': lambda: mark('mark'),
+    **{n + e: (lambda n=n, e=e: badge(n, bool(e))) for n in ('devices', 'clock', 'clipboard', 'gear') for e in ('', '-off')},
+    'mark': lambda: badge('mark'),
     'gem': lambda: gem('gem'),
     'f-photo': i_photo,
     'f-video': i_video,

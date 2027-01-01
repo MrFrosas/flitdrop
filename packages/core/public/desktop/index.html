@@ -9,39 +9,38 @@
 </head>
 <body data-view="home">
   <div class="worlds" aria-hidden="true"><div class="world w-home"></div><div class="world w-activity"></div><div class="world w-clip"></div><div class="world w-settings"></div></div>
+  <!-- barre latérale : posée sur le même décor que la page, sans fond ni logo ;
+       icônes argentées, seule la section ouverte prend sa couleur -->
   <aside class="side">
-    <div class="mark"><img src="/assets/icon.svg" alt="" width="26" height="26"><b>Flitdrop</b></div>
     <nav>
       <span class="nav-glow" aria-hidden="true"></span>
       <button class="nav-btn active" data-view="home">
-        <img src="/assets/art/mark.webp" alt="" width="36" height="36">
-        <span data-i18n="nav.home">Accueil</span>
+        <span class="nav-ico" aria-hidden="true"><img src="/assets/art/devices-off-s.webp" alt=""><img class="lit" src="/assets/art/devices-s.webp" alt=""></span>
+        <span data-i18n="nav.home">Appareils</span>
       </button>
       <button class="nav-btn" data-view="activity">
-        <img src="/assets/art/clock.webp" alt="" width="36" height="36">
+        <span class="nav-ico" aria-hidden="true"><img src="/assets/art/clock-off-s.webp" alt=""><img class="lit" src="/assets/art/clock-s.webp" alt=""></span>
         <span data-i18n="nav.history">Historique</span>
       </button>
       <button class="nav-btn" data-view="clip">
-        <img src="/assets/art/clipboard.webp" alt="" width="36" height="36">
+        <span class="nav-ico" aria-hidden="true"><img src="/assets/art/clipboard-off-s.webp" alt=""><img class="lit" src="/assets/art/clipboard-s.webp" alt=""></span>
         <span data-i18n="nav.clipboard">Presse-papiers</span>
       </button>
       <button class="nav-btn" data-view="settings">
-        <img src="/assets/art/dials.webp" alt="" width="36" height="36">
+        <span class="nav-ico" aria-hidden="true"><img src="/assets/art/gear-off-s.webp" alt=""><img class="lit" src="/assets/art/gear-s.webp" alt=""></span>
         <span data-i18n="nav.settings">Réglages</span>
       </button>
     </nav>
-    <div class="side-foot">
-      <b id="pcNameHead">…</b>
-      <span id="netInfo">…</span>
-      <span id="versionTag"></span>
-    </div>
   </aside>
 
   <main class="main">
     <header class="head">
-      <h1 id="viewTitle" data-i18n="nav.home">Accueil</h1>
-      <button class="btn" id="btnPair"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span data-i18n="header.add">Ajouter un appareil</span></button>
       <img class="hero hidden" id="hero" alt="">
+      <div class="head-text">
+        <h1 id="viewTitle" data-i18n="nav.home">Appareils</h1>
+        <p class="head-sub hidden" id="viewSub"><b id="pcNameHead">…</b><span id="netInfo">…</span><span id="versionTag"></span></p>
+      </div>
+      <button class="btn" id="btnPair"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span data-i18n="header.add">Ajouter un appareil</span></button>
     </header>
 
     <!-- Question « aider à améliorer », une seule fois (pas une fenêtre) -->
@@ -157,6 +156,7 @@
       <div id="historyList"></div>
       <div class="empty hidden" id="histNoMatch"><p data-i18n="hist.noMatch">Rien de ce type pour l’instant</p></div>
       <div class="empty hidden" id="histEmpty">
+        <img src="/assets/art/clock.webp" alt="">
         <p data-i18n="hist.empty">Encore rien ici</p>
         <small data-i18n="hist.emptyHint">Chaque fichier ou texte échangé apparaîtra dans cet historique.</small>
       </div>
@@ -172,10 +172,12 @@
       <p class="cardhint clip-free hidden" id="clipFreeHint"></p>
       <ul class="clips" id="clipList"></ul>
       <div class="empty hidden" id="clipEmpty">
+        <img src="/assets/art/clipboard.webp" alt="">
         <p data-i18n="clip.empty">Historique vide</p>
         <small data-i18n="clip.emptyHint">Ce que tu copies sur ce PC apparaît ici.</small>
       </div>
       <div class="empty hidden" id="clipDisabled">
+        <img src="/assets/art/clipboard-off.webp" alt="">
         <p data-i18n="clip.disabled">Historique désactivé</p>
         <small data-i18n="clip.disabledHint">Active « Historique du presse-papiers » dans les réglages pour garder ici ce que tu copies.</small>
       </div>
@@ -448,21 +450,25 @@
   <!-- Bienvenue (premier lancement) -->
   <div class="modal hidden" id="welcomeModal">
     <div class="modal-card welcome">
-      <!-- deux colonnes : la présentation à gauche, les choix à droite, pour
-           tenir dans la fenêtre même à sa taille minimale (940 x 620) -->
-      <div class="welcome-intro">
+      <!-- la marque, une seule fois dans toute l'app, au centre ; dessous, la
+           présentation et les choix tiennent côte à côte à 940 x 620 -->
       <div class="welcome-head">
-        <div class="welcome-art" aria-hidden="true">
-          <img src="/assets/art/mark.webp" alt="">
-        </div>
+        <img src="/assets/art/mark.webp" alt="" width="104" height="104">
         <h2 data-i18n="welcome.title">Bienvenue dans Flitdrop</h2>
+        <p data-i18n="welcome.intro">Le partage rapide entre tous tes appareils. Trois choses à savoir, et c’est tout :</p>
       </div>
-      <p class="cardhint" data-i18n="welcome.intro">L’AirDrop de ton PC. Trois choses à savoir, et c’est tout :</p>
+      <div class="welcome-intro">
       <ol class="steps welcome-steps">
         <li data-i18n-html="welcome.step1"><b>Appaire ton téléphone une seule fois.</b> Un QR code à scanner, la connexion est mémorisée, même après un redémarrage.</li>
         <li data-i18n-html="welcome.step2"><b>Envoie dans les deux sens.</b> Le téléphone envoie photos et textes ; toi, tu glisses des fichiers ici, il les récupère.</li>
         <li data-i18n-html="welcome.step3"><b>Tout reste chez toi.</b> Chiffré de bout en bout, sur ton wifi, sans cloud ni compte.</li>
       </ol>
+      <!-- nouvelle installation : lancement à l'ouverture de session, coché,
+           appliqué seulement quand on continue -->
+      <label class="check stat-check hidden" id="welcomeAutostart">
+        <input type="checkbox" id="welcomeAutostartBox" checked>
+        <span><b data-i18n="autostart.label">Lancer Flitdrop à l’ouverture de ma session</b><small data-i18n="autostart.hint">Ton téléphone retrouve ce PC après un redémarrage. Flitdrop démarre discrètement en arrière-plan, sans fenêtre. Tu peux changer ça dans les réglages.</small></span>
+      </label>
       </div>
       <div class="welcome-side">
       <div class="consent-box" id="welcomeConsent">
@@ -476,16 +482,10 @@
         <button class="consent-more" type="button" data-privacy-link data-i18n="consent.more">En savoir plus</button>
       </div>
       <small class="consent-note hidden" id="welcomeConsentDone" data-i18n="consent.saved">Choix enregistré. Tu peux le changer à tout moment dans les réglages.</small>
-      <!-- nouvelle installation : lancement à l'ouverture de session, coché,
-           appliqué seulement quand on continue -->
-      <label class="check stat-check hidden" id="welcomeAutostart">
-        <input type="checkbox" id="welcomeAutostartBox" checked>
-        <span><b data-i18n="autostart.label">Lancer Flitdrop à l’ouverture de ma session</b><small data-i18n="autostart.hint">Ton téléphone retrouve ce PC après un redémarrage. Flitdrop démarre discrètement en arrière-plan, sans fenêtre. Tu peux changer ça dans les réglages.</small></span>
-      </label>
-      <div class="welcome-actions">
-        <button class="btn primary" id="btnWelcome" data-i18n="welcome.start">Appairer mon téléphone</button>
-        <button class="btn ghost" id="btnWelcomeSkip" data-i18n="welcome.skip">Plus tard</button>
       </div>
+      <div class="welcome-actions">
+        <button class="btn ghost" id="btnWelcomeSkip" data-i18n="welcome.skip">Plus tard</button>
+        <button class="btn primary big" id="btnWelcome" data-i18n="welcome.start">Ajouter mon téléphone</button>
       </div>
     </div>
   </div>

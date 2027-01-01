@@ -14,7 +14,7 @@ const en: Dict = {
   'set.sounds': 'Sounds', 'set.soundsHint': 'A quiet sound when something leaves, arrives, or a device is linked.',
   'common.remove': 'Remove',
   // ---------- 0.8 : accueil, ordinateurs, clic droit ----------
-  'nav.home': 'Home',
+  'nav.home': 'Devices',
   'header.add': 'Add a device',
   'home.title': 'Who is it for?',
   'home.hint': 'Drop files or a folder on a device.',
@@ -163,7 +163,7 @@ const en: Dict = {
   'pair.noWifi': 'No Wi-Fi in common? Turn on your phone’s personal hotspot, connect this PC to it, then close and reopen this window and scan the new QR code. Files go straight from the phone to the PC, never through the internet.',
   'pair.waiting': 'Waiting for scan…', 'pair.rename': 'Device name', 'pair.done': 'Done', 'pair.cannotScan': 'Phone can’t scan?', 'pair.copyHint': 'Copy this link and open it on the phone. It contains the pairing key: keep it private.', 'pair.copyLink': 'Copy pairing link', 'pair.linkCopied': 'Pairing link copied ✓', 'pair.linkCopiedHint': 'Open it on the phone.', 'pair.copyFailed': 'Copy failed', 'pair.paired': 'Paired ✓', 'pair.cancel': 'Close', 'pair.code': 'Or type this code on the phone', 'pair.codeHint': 'From the Flitdrop icon on the home screen, which can’t scan.',
   // bienvenue
-  'welcome.title': 'Welcome to Flitdrop', 'welcome.body': 'Send files, photos and clipboard between your phone and this PC, encrypted end to end. Nothing to install on the phone.', 'welcome.start': 'Pair my phone', 'welcome.skip': 'Later',
+  'welcome.title': 'Welcome to Flitdrop', 'welcome.body': 'Send files, photos and clipboard between your phone and this PC, encrypted end to end. Nothing to install on the phone.', 'welcome.start': 'Add my phone', 'welcome.skip': 'Later',
   // divers PC
   'common.copied': 'Copied ✓', 'common.copyFailed': 'Could not copy', 'common.close': 'Close', 'common.open': 'Open',
   'up.filesReady.one': 'File ready ✓', 'up.filesReady.other': '{n} files ready ✓', 'up.readyHint': '« Received » tab on the phone.', 'up.failed': 'Send failed',
@@ -361,7 +361,7 @@ const fr: Dict = {
   'set.sounds': 'Sons', 'set.soundsHint': 'Un son discret à l’envoi, à l’arrivée et quand un appareil est relié.',
   'common.remove': 'Retirer',
   // ---------- 0.8 : accueil, ordinateurs, clic droit ----------
-  'nav.home': 'Accueil',
+  'nav.home': 'Appareils',
   'header.add': 'Ajouter un appareil',
   'home.title': 'Pour quel appareil ?',
   'home.hint': 'Dépose des fichiers ou un dossier sur un appareil.',
@@ -495,7 +495,7 @@ const fr: Dict = {
   'pair.title': 'Appairer un téléphone', 'pair.hint': 'Scanne ce QR code avec l’appareil photo du téléphone (même wifi que le PC).', 'pair.orScan': '  (ou scanne le QR code)',
   'pair.noWifi': 'Pas de wifi en commun ? Active le partage de connexion du téléphone, connecte ce PC dessus, puis ferme et rouvre cette fenêtre et scanne le nouveau QR code. Les fichiers vont directement du téléphone au PC, sans passer par Internet.',
   'pair.waiting': 'En attente du scan…', 'pair.rename': 'Nom de l’appareil', 'pair.done': 'Terminer', 'pair.cannotScan': 'Le téléphone n’arrive pas à scanner ?', 'pair.copyHint': 'Copie ce lien et ouvre-le sur le téléphone. Il contient la clé d’appairage : garde-le privé.', 'pair.copyLink': 'Copier le lien d’appairage', 'pair.linkCopied': 'Lien d’appairage copié ✓', 'pair.linkCopiedHint': 'Ouvre-le sur le téléphone.', 'pair.copyFailed': 'Copie impossible', 'pair.paired': 'Appairé ✓', 'pair.cancel': 'Fermer', 'pair.code': 'Ou tape ce code sur le téléphone', 'pair.codeHint': 'Depuis l’icône Flitdrop de l’écran d’accueil, qui ne peut pas scanner.',
-  'welcome.title': 'Bienvenue sur Flitdrop', 'welcome.body': 'Envoie fichiers, photos et presse-papiers entre ton téléphone et ce PC, chiffré de bout en bout. Rien à installer sur le téléphone.', 'welcome.start': 'Appairer mon téléphone', 'welcome.skip': 'Plus tard',
+  'welcome.title': 'Bienvenue sur Flitdrop', 'welcome.body': 'Envoie fichiers, photos et presse-papiers entre ton téléphone et ce PC, chiffré de bout en bout. Rien à installer sur le téléphone.', 'welcome.start': 'Ajouter mon téléphone', 'welcome.skip': 'Plus tard',
   'common.copied': 'Copié ✓', 'common.copyFailed': 'Impossible de copier', 'common.close': 'Fermer', 'common.open': 'Ouvrir',
   'up.filesReady.one': 'Fichier prêt ✓', 'up.filesReady.other': '{n} fichiers prêts ✓', 'up.readyHint': 'Onglet « Recevoir » sur le téléphone.', 'up.failed': 'Échec de l’envoi',
   'device.seen': 'Vu {when}', 'device.revoke': 'Retirer cet appareil', 'device.rename': 'Renommer', 'device.pairedSeen': 'Appairé {paired} · vu {seen}. Les échanges avec cet appareil sont chiffrés de bout en bout.',
@@ -686,7 +686,7 @@ const de: Dict = {
   'set.sounds': 'Töne', 'set.soundsHint': 'Ein leiser Ton beim Senden, beim Ankommen und wenn ein Gerät verbunden wird.',
   'common.remove': 'Entfernen',
   // ---------- 0.8 : accueil, ordinateurs, clic droit ----------
-  'nav.home': 'Start',
+  'nav.home': 'Geräte',
   'header.add': 'Gerät hinzufügen',
   'home.title': 'Für welches Gerät?',
   'home.hint': 'Zieh Dateien oder einen Ordner auf ein Gerät.',
@@ -934,7 +934,7 @@ const de: Dict = {
   'pair.codeHint': 'Über das Flitdrop-Symbol auf dem Home-Bildschirm, das nicht scannen kann.',
   'welcome.title': 'Willkommen bei Flitdrop',
   'welcome.body': 'Sende Dateien, Fotos und Zwischenablage zwischen deinem Telefon und diesem PC, Ende-zu-Ende-verschlüsselt. Nichts auf dem Telefon zu installieren.',
-  'welcome.start': 'Mein Telefon koppeln',
+  'welcome.start': 'Mein Telefon hinzufügen',
   'welcome.skip': 'Später',
   'common.copied': 'Kopiert ✓',
   'common.copyFailed': 'Kopieren nicht möglich',
