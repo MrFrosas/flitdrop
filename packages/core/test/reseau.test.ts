@@ -222,15 +222,20 @@ describe('ordinateur vers ordinateur, réseau difficile', () => {
         dead.cut(true)
         const stranger = await new BadNetwork(() => other.srv.port).open()
         nets.push(stranger)
+        // le même envoi sans piège : la référence, quelle que soit la machine
+        const alone = Date.now()
+        await via(good).sendFile(long, 'seul.bin', () => {})
+        const ref = Date.now() - alone
         const t0 = Date.now()
         await via(good, tunnel, stranger, dead).sendFile(long, 'piege.bin', () => {})
+        const took = Date.now() - t0
         expect(sha(arrived('piege.bin'))).toBe(longSha)
         expect(stranger.sent).toBeLessThan(10_000)
-        expect(Date.now() - t0).toBeLessThan(6000)
+        expect(took).toBeLessThan(ref * 1.5 + 3000)
       } finally {
         await other.end()
       }
-    }, 30_000)
+    }, 60_000)
   })
 
   it('jamais joint : dit tout de suite', async () => {
