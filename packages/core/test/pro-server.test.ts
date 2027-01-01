@@ -191,6 +191,14 @@ describe('mode payant coupé (pas de licence) : comme avant', () => {
   })
   afterAll(() => shutdown(c))
 
+  it('donner mon avis : la messagerie, avec version et système dans l’objet, rien d’autre', async () => {
+    const c = await boot()
+    expect((await c.adminJSON('/feedback', { url: 'https://pirate.test' })).status).toBe(200)
+    expect(c.opened).toHaveLength(1)
+    // même forme que celle que l'app accepte d'ouvrir (main.cjs)
+    expect(c.opened[0]).toMatch(/^mailto:contact@flitdrop\.com\?subject=Flitdrop%20\d+%2E\d+%2E\d+%20(Windows|Mac|Linux)$/)
+  })
+
   it('aucune limite, aucun dossier par mois, rien de Pro dans l’état ni pour le téléphone', async () => {
     const phone = await c.pair()
     for (let i = 0; i < 32; i++) await send(c, phone, `f${i}.bin`)

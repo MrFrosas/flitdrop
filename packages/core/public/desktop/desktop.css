@@ -357,7 +357,6 @@ label.line { cursor: pointer; }
 .line-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
 .line-text b { font-weight: 600; }
 .line-text small { color: var(--muted); font-size: 13px; line-height: 18px; }
-.line-btns { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
 .line > input:not(.switch), .line > select { flex: 0 1 260px; min-width: 0; }
 .line.sub { padding-left: 20px; }
 .line.saved::after { content: ''; flex: none; width: 16px; height: 9px; margin: -4px 0 0 -8px; border: solid var(--ok); border-width: 0 0 2.5px 2.5px; transform: rotate(-45deg); animation: tickin 1.5s both; }

@@ -45,7 +45,7 @@ import { pcLink, type PcLink } from './wifi.js'
 import { Telemetry, UI_EVENTS, kindOf, type TelemetryOptions, type Direction, type Kind } from './telemetry.js'
 import { answerRating, countTransfer, ratingDue } from './rating.js'
 import { t as tr, tp, resolveLang, langFrom, acceptLang } from './i18n.js'
-import { License, FREE_CLIP_TEXTS, SUPPORT_MAILTO, monthFolder, photoDate, isMedia, type CheckoutWhere, type TokenEnv } from './license.js'
+import { License, FREE_CLIP_TEXTS, SUPPORT_MAILTO, FEEDBACK_MAILTO, monthFolder, photoDate, isMedia, type CheckoutWhere, type TokenEnv } from './license.js'
 import { defaultMarkStore, fileMarkStore, type MarkStore } from './machineid.js'
 import {
   b64u,
@@ -469,7 +469,7 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
   // Pro) : seulement http(s), ou l'adresse fixe du support, jamais
   // interprétée par un shell.
   const openExternal = (url: string): void => {
-    if ((!/^https?:\/\/[^\s]+$/i.test(url) && url !== SUPPORT_MAILTO) || url.length > 2048) return
+    if ((!/^https?:\/\/[^\s]+$/i.test(url) && url !== SUPPORT_MAILTO && url !== FEEDBACK_MAILTO) || url.length > 2048) return
     if (opts.openExternal) {
       opts.openExternal(url)
       return
@@ -3015,6 +3015,16 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
   // du système, adresse fixe construite ici
   admin.post('/pro/contact', (_req, res) => {
     license.contactSupport()
+    res.json({ ok: true })
+  })
+
+  // « Donner mon avis » : la messagerie, à la même adresse
+  admin.post('/feedback', (_req, res) => {
+    try {
+      openExternal(FEEDBACK_MAILTO)
+    } catch {
+      // pas de messagerie : l'adresse est écrite à côté du bouton
+    }
     res.json({ ok: true })
   })
 

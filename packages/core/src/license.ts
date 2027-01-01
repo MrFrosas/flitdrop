@@ -77,6 +77,7 @@
 // renouvellement du jeton une fois par semaine (dès qu'il a 7 jours) : un
 // achat remboursé coupe Pro en une semaine au plus. Toujours avec un délai maximal, jamais bloquant, jamais d'erreur
 // remontée à l'interface.
+import { VERSION } from './constants.js'
 import crypto from 'node:crypto'
 import { saveConfig, type Config, type LicenseStateStored } from './config.js'
 import { localDay } from './telemetry.js'
@@ -92,6 +93,8 @@ export const LICENSE_CONFIG_URL = LICENSE_BASE_URL + '/api/license/config'
 export type TokenEnv = 'production' | 'sandbox'
 /** Écrire au support (achat utilisé sur trop d'ordinateurs). */
 export const SUPPORT_MAILTO = 'mailto:contact@flitdrop.com?subject=Flitdrop%20Pro'
+/** « Donner mon avis » : version et système dans l'objet, rien d'autre. */
+export const FEEDBACK_MAILTO = `mailto:contact@flitdrop.com?subject=Flitdrop%20${VERSION.replace(/[^0-9.]/g, '').replaceAll('.', '%2E')}%20${process.platform === 'win32' ? 'Windows' : process.platform === 'darwin' ? 'Mac' : 'Linux'}`
 /** Fichiers par jour en gratuit : installation d'avant la 0.7.2. */
 export const FREE_DAILY_FILES = 30
 /** Fichiers par jour en gratuit : installation neuve (0.7.2 et après). */

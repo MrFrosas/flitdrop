@@ -2241,17 +2241,7 @@ function initUI() {
     }
   }
 
-  const REPO = 'https://github.com/MrFrosas/flitdrop'
-  const openIssue = (kind: 'bug' | 'idea') => {
-    const title = kind === 'bug' ? t('help.issueBug') : t('help.issueIdea')
-    const os = navigator.platform || ''
-    const body = `\n\n---\n${t('help.version')} : v${state?.version ?? ''} · ${os}`
-    void postJSON('/open-url', {
-      url: `${REPO}/issues/new?title=${encodeURIComponent(title)}&body=${encodeURIComponent(body)}`,
-    }).catch(() => toast(t('common.copyFailed')))
-  }
-  $('btnReportBug').onclick = () => openIssue('bug')
-  $('btnSuggest').onclick = () => openIssue('idea')
+  $('btnFeedback').onclick = () => void postJSON('/feedback', {}).catch(() => {})
   // les deux niveaux sont liés : le détaillé inclut la base, couper la base
   // coupe aussi le détaillé
   const basicBox = $('setBasicStats') as unknown as HTMLInputElement
