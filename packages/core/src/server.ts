@@ -2350,7 +2350,8 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
       host,
       ips: localIPv4s(),
       devices: ((paused) => devices.listPublic().map((d) => (paused.has(d.id) ? { ...d, paused: true } : d)))(pausedIds()),
-      history: history.list(),
+      // tout l'historique gardé : la recherche de la fenêtre y cherche
+      history: history.list(300),
       outbox: outbox.listAdmin(),
       clipHistory: clipView(),
       // entrées gardées mais pas montrées (version gratuite)

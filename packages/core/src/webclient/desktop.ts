@@ -1,4 +1,5 @@
-import { burst, calm, endFlow, play, puff, setMotion, setSounds, startFlow, type Flow } from './stage.js'
+import { looksLikeCode, query, type Doc, type Sort } from './search.js'
+import { calm, fly, play, setMotion, setSounds } from './stage.js'
 import { t as tr, sayMac, tp, rtf, fmtBytes, resolveLang, langFrom, type Lang } from '../i18n.js'
 import { applyI18n } from '../i18n-dom.js'
 import { pairCodeState, firewallCheckDue, addVisibleMs, firewallStepKeys } from './onboarding.js'
@@ -37,6 +38,8 @@ interface HistEntry {
   status: 'ok' | 'error' | 'progress'
   path?: string
   error?: string
+  /** Trouvé dans ce qui a été copié, pas dans les échanges. */
+  clip?: ClipEntry
 }
 interface OutboxEntry {
   id: string
@@ -255,7 +258,6 @@ function switchView(view: string) {
   $('viewTitle').textContent = t(VIEW_KEYS[view] ?? 'nav.home')
   $('viewSub').classList.toggle('hidden', view !== 'settings')
   document.querySelector('.main')?.scrollTo({ top: 0 })
-  if (view === 'home') followThread()
 }
 
 /** La pastille glisse sous l'onglet choisi : elle s'étire vers lui, puis se
@@ -311,51 +313,6 @@ function glideTo(view: string) {
   vt.finished.catch(() => {})
 }
 
-// ---------- le fil ----------
-
-// Un trait de lumière va de la zone d'envoi à l'appareil choisi. Il se balance
-// vers le nouveau quand on change, puis s'arrête : rien ne tourne au repos.
-const thread = { x: 0, y: 0, vx: 0, set: false, until: 0, raf: 0, last: 0 }
-function threadEnd(): { x: number; y: number; cx: number; cy: number } | null {
-  const tile = document.querySelector<HTMLElement>('.tile.on')
-  const comp = $('composer')
-  const box = $('tiles')
-  if (!tile || !comp.offsetWidth) return null
-  return { x: box.offsetLeft + tile.offsetLeft + tile.offsetWidth / 2, y: box.offsetTop + tile.offsetTop + tile.offsetHeight + 2, cx: comp.offsetLeft + comp.offsetWidth / 2, cy: comp.offsetTop }
-}
-function drawThread(e: { cx: number; cy: number }) {
-  const gap = e.cy - thread.y
-  const d = `M${e.cx.toFixed(1)} ${e.cy.toFixed(1)}C${e.cx.toFixed(1)} ${(e.cy - gap * 0.85).toFixed(1)} ${(thread.x - thread.vx * 0.05).toFixed(1)} ${(thread.y + gap * 0.85).toFixed(1)} ${thread.x.toFixed(1)} ${thread.y.toFixed(1)}`
-  for (const p of document.querySelectorAll('#thread path')) p.setAttribute('d', d)
-}
-function followThread() {
-  const e = threadEnd()
-  if (!e) return void (thread.set = false)
-  if (!thread.set || calm() || document.hidden) {
-    Object.assign(thread, { x: e.x, y: e.y, vx: 0, set: true })
-    return drawThread(e)
-  }
-  // déjà au bon endroit : rien à dessiner
-  if (!thread.raf && Math.abs(e.x - thread.x) < 0.5 && Math.abs(e.y - thread.y) < 0.5) return drawThread(e)
-  thread.until = performance.now() + 900
-  if (thread.raf) return
-  thread.last = performance.now()
-  const step = (now: number) => {
-    thread.raf = 0
-    const to = threadEnd()
-    if (!to) return
-    const dt = Math.min(0.032, (now - thread.last) / 1000)
-    thread.last = now
-    thread.vx += ((to.x - thread.x) * 260 - thread.vx * 20) * dt
-    thread.x += thread.vx * dt
-    thread.y += (to.y - thread.y) * Math.min(1, dt * 14)
-    if (now > thread.until) Object.assign(thread, { x: to.x, y: to.y, vx: 0 })
-    else thread.raf = requestAnimationFrame(step)
-    drawThread(to)
-  }
-  thread.raf = requestAnimationFrame(step)
-}
-
 const svg = (d: string) =>
   `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`
 const ICON = {
@@ -387,8 +344,8 @@ function deviceArt(look: Look, tablet = false): string {
 
 const isOnline = (d: DevicePub): boolean => !!d.lastSeenAt && Date.now() - Date.parse(d.lastSeenAt) < (d.computer ? 90_000 : 30_000)
 
-// transferts en cours vers ou depuis un appareil : anneau sous l'objet et
-// courant de lumière entre lui et cet ordinateur (le bouton d'envoi)
+// envois en cours vers un appareil : une barre sous son nom (une réception a
+// déjà la sienne, dans sa ligne)
 const tileBusy = new Map<string, { pct: number; until: ReturnType<typeof setTimeout> }>()
 const tileOf = (id: string) => document.querySelector<HTMLElement>(`.tile[data-id="${CSS.escape(id)}"]`)
 const rectOf = (el: Element | null | undefined): DOMRect | undefined => {
@@ -396,12 +353,6 @@ const rectOf = (el: Element | null | undefined): DOMRect | undefined => {
   return b && b.width > 0 ? b : undefined
 }
 const objRect = (id: string) => rectOf(tileOf(id)?.querySelector('.obj'))
-/** d'où part (et où arrive) ce qui passe par cet ordinateur : le pied du fil */
-const hereRect = () => {
-  const b = rectOf($('composer'))
-  return b && new DOMRect(b.left + b.width / 2 - 24, b.top - 8, 48, 24)
-}
-const passing = () => $('homeMain').classList.toggle('passing', tileBusy.size > 0)
 function showBusy(id: string) {
   const el = tileOf(id)
   const b = tileBusy.get(id)
@@ -412,50 +363,60 @@ function showBusy(id: string) {
   const d = state?.devices.find((x) => x.id === id)
   if (st && d) st.textContent = b ? t('home.pct', { pct: Math.round(b.pct) }) : d.paused ? t('home.paused') : isOnline(d) ? t('radar.online') : rel(d.lastSeenAt)
 }
-function setBusy(id: string | undefined, bytes: number, size: number, dir: 'in' | 'out') {
+function setBusy(id: string | undefined, bytes: number, size: number) {
   if (!id || !(size > 0)) return
   clearTimeout(tileBusy.get(id)?.until)
   tileBusy.set(id, { pct: Math.min(100, (bytes / size) * 100), until: setTimeout(() => endBusy(id, false), 15_000) })
-  startFlow(id, dir === 'out' ? { from: hereRect, to: () => objRect(id) } : { from: () => objRect(id), to: hereRect })
   showBusy(id)
-  passing()
 }
-function bounce(id: string) {
+function replay(id: string, cls: string) {
   const el = tileOf(id)
   if (!el) return
-  el.classList.remove('hit')
+  el.classList.remove(cls)
   void el.offsetWidth
-  el.classList.add('hit')
+  el.classList.add(cls)
 }
-/** `arrived` : où la gerbe éclate, chez lui ou ici. */
-function endBusy(id: string | undefined, ok: boolean, arrived: 'there' | 'here' = 'there') {
+/** `there` : c'est bien arrivé chez lui, une coche le dit. */
+function endBusy(id: string | undefined, there: boolean) {
   if (!id) return
   const b = tileBusy.get(id)
   if (b) clearTimeout(b.until)
   tileBusy.delete(id)
-  endFlow(id)
   showBusy(id)
-  passing()
-  if (!ok) return
-  if (arrived === 'there') {
-    burst(objRect(id))
-    bounce(id)
-  } else burst(hereRect())
+  if (there) replay(id, 'got')
 }
 const idByName = (name?: string) => activeDevices().find((d) => d.name === name)?.id
 
-/** Départ : une volée de lumière du geste vers l'appareil choisi. */
-function flitTo(from: HTMLElement | { x: number; y: number }) {
+const artOf = (cls: string): HTMLImageElement => {
+  const img = new Image()
+  img.src = `/assets/art/f-${cls}.webp`
+  return img
+}
+/** Ce qui s'envole pour un fichier : la photo elle-même, sinon l'objet 3D. */
+function flyerOf(f: File): HTMLImageElement {
+  if (!/^image\/(jpeg|png|webp|gif|avif)$/.test(f.type) || f.size > 15e6) return artOf(fileKind(f.name).cls)
+  const img = new Image()
+  const url = URL.createObjectURL(f)
+  img.className = 'pic'
+  img.src = url
+  img.onload = () => URL.revokeObjectURL(url)
+  img.onerror = () => {
+    URL.revokeObjectURL(url)
+    img.onerror = null
+    img.className = ''
+    img.src = '/assets/art/f-photo.webp'
+  }
+  return img
+}
+
+/** Départ : ce qu'on envoie va du geste jusqu'à l'appareil choisi. */
+function flitTo(from: HTMLElement | { x: number; y: number }, what: HTMLImageElement[]) {
   const tile = document.querySelector<HTMLElement>('.tile.on') ?? document.querySelector<HTMLElement>('.tile[data-id]')
   const id = tile?.dataset.id
   if (!id) return
-  const flow: Flow = { from: () => (from instanceof HTMLElement ? rectOf(from) : new DOMRect(from.x - 20, from.y - 20, 40, 40)), to: () => objRect(id) }
   void play('send')
-  puff(flow, 34)
-  setTimeout(() => {
-    burst(objRect(id))
-    bounce(id)
-  }, 620)
+  const start = from instanceof HTMLElement ? rectOf(from) : new DOMRect(from.x - 1, from.y - 1, 2, 2)
+  what.slice(0, 3).forEach((img, i) => fly(img, start, objRect(id), 26, i * 110, () => replay(id, 'hit')))
 }
 
 let tilesKey = ''
@@ -486,8 +447,7 @@ function renderDevices() {
       pick.type = 'button'
       pick.className = 'pick'
       pick.setAttribute('role', 'radio')
-      // anneau : ellipse dessinée depuis le haut, longueur ramenée à 100
-      pick.innerHTML = `<span class="obj"><svg class="ring" viewBox="0 0 200 64" aria-hidden="true"><ellipse cx="100" cy="32" rx="94" ry="27"/><path class="bar" fill="none" stroke-width="5" pathLength="100" d="M100 5a94 27 0 1 1 0 54a94 27 0 1 1 0-54"/></svg>${art}</span>`
+      pick.innerHTML = `<span class="obj">${art}<i class="tick" aria-hidden="true"></i></span>`
       const b = document.createElement('b')
       b.textContent = name
       const st = document.createElement('span')
@@ -499,7 +459,6 @@ function renderDevices() {
         if (sendChoice !== id) void play('tick')
         sendChoice = id
         renderDevices()
-        followThread()
       }
       el.append(pick)
       if (more) {
@@ -538,7 +497,9 @@ function renderDevices() {
   }
   // rien encore reçu de ce téléphone : la ligne d'aide dit le premier geste
   $('homeHint').textContent = t(state.config.firstTransferDone === false && activePhones().length > 0 ? 'guide.title' : 'home.hint')
-  followThread()
+  // la zone d'envoi dit à qui elle parle
+  const who = to === 'all' ? undefined : active.find((d) => d.id === to)?.name
+  ;($('outText') as unknown as HTMLTextAreaElement).placeholder = who ? t('home.phTo', { name: who }) : t('home.phAll')
 }
 
 /** Famille d'un fichier d'après son extension : vignette et filtres. */
@@ -638,7 +599,38 @@ function receivedOpener(historyId: string | undefined, name: string, ...content:
 }
 
 let histFilter: 'all' | 'media' | 'files' | 'texts' = 'all'
-const histGroup = (e: HistEntry): 'media' | 'files' | 'texts' => (e.kind !== 'file' ? 'texts' : /^(photo|video)$/.test(fileKind(e.name ?? '').cls) ? 'media' : 'files')
+let histQuery = ''
+
+// ce que la recherche lit d'un élément : gardé tant que l'élément existe, refait
+// quand le titre d'une vidéo YouTube arrive
+const docs = new WeakMap<object, { doc: Doc; title: string }>()
+const KIND_SORTS: Record<string, Sort[]> = { photo: ['photo'], video: ['video'], audio: ['sound'], pdf: ['pdf', 'doc'], doc: ['doc'], sheet: ['sheet', 'doc'], zip: ['archive'], app: ['app'] }
+const CLIP_SORTS: Record<string, Sort[]> = { youtube: ['youtube', 'video', 'link'], link: ['link'], image: ['photo', 'link'], email: ['email', 'text'], color: ['color'], code: ['code', 'text'], text: ['text'] }
+function searchDoc(of: object, kind: 'file' | 'image' | 'text', text: string, rest: Pick<Doc, 'ts' | 'dir' | 'device'>): Doc {
+  const video = kind === 'text' ? youtubeId(text) : undefined
+  const title = video ? (titleNow.get(video) ?? '') : ''
+  const hit = docs.get(of)
+  if (hit && hit.title === title) return hit.doc
+  const sorts = kind === 'file' ? (KIND_SORTS[fileKind(text).cls] ?? []) : kind === 'image' ? (['photo'] as const) : (CLIP_SORTS[classifyClip(text).kind] ?? [])
+  const doc: Doc = { ...rest, text: title ? `${text} ${title}` : text, sorts }
+  docs.set(of, { doc, title })
+  return doc
+}
+const histDoc = (e: HistEntry): Doc => searchDoc(e, e.kind === 'file' ? 'file' : 'text', (e.kind === 'file' ? e.name : e.preview) ?? '', { ts: e.ts, dir: e.dir, device: e.deviceName })
+const clipDoc = (c: ClipEntry): Doc => searchDoc(c, c.kind, c.text, { ts: c.ts, device: c.source === 'pc' ? undefined : c.source })
+
+/** Ce qui répond à la recherche : les échanges, puis ce qui a été copié sans
+ *  être déjà dans les échanges, du plus récent au plus ancien. */
+function searchAll(all: HistEntry[], match: (d: Doc) => boolean): HistEntry[] {
+  const found = all.filter((e) => match(histDoc(e)))
+  const seen = new Set(found.filter((e) => e.kind !== 'file').map((e) => (e.preview ?? '').slice(0, 150)))
+  for (const c of state?.clipHistory ?? []) {
+    if ((c.kind === 'text' && seen.has(c.text.slice(0, 150))) || !match(clipDoc(c))) continue
+    found.push({ id: 'clip-' + c.id, ts: c.ts, dir: 'in', kind: 'clip', preview: c.text.slice(0, 160), deviceName: c.source === 'pc' ? undefined : c.source, status: 'ok', clip: c })
+  }
+  return found.sort((a, b) => Date.parse(b.ts) - Date.parse(a.ts))
+}
+const histGroup = (e: HistEntry): 'media' | 'files' | 'texts' => (e.clip?.kind === 'image' ? 'media' : e.kind !== 'file' ? 'texts' : /^(photo|video)$/.test(fileKind(e.name ?? '').cls) ? 'media' : 'files')
 
 function dayLabel(ts: string): string {
   const d = new Date(ts)
@@ -661,9 +653,13 @@ function histStatus(e: HistEntry): { text: string; bad: boolean } | null {
 function renderHistory() {
   if (!state) return
   const all = state.history
-  $('histEmpty').classList.toggle('hidden', all.length > 0)
+  const match = query(histQuery)
+  // rien échangé, mais des choses copiées : la recherche sert déjà
+  const nothing = all.length === 0 && !match
+  $('histEmpty').classList.toggle('hidden', !nothing)
+  $('histSearchBox').classList.toggle('hidden', all.length === 0 && state.clipHistory.length === 0)
   const filters = $('histFilters')
-  filters.parentElement!.classList.toggle('hidden', all.length === 0)
+  filters.parentElement!.classList.toggle('hidden', nothing)
   $('histTip').classList.toggle('hidden', !all.some((e) => e.dir === 'in' && e.kind === 'file' && e.status === 'ok'))
   filters.innerHTML = ''
   for (const f of ['all', 'media', 'files', 'texts'] as const) {
@@ -679,8 +675,9 @@ function renderHistory() {
     }
     filters.append(b)
   }
-  const shown = all.filter((e) => histFilter === 'all' || histGroup(e) === histFilter).slice(0, 120)
-  $('histNoMatch').classList.toggle('hidden', all.length === 0 || shown.length > 0)
+  const shown = (match ? searchAll(all, match) : all).filter((e) => histFilter === 'all' || histGroup(e) === histFilter).slice(0, 120)
+  $('histNoMatch').classList.toggle('hidden', nothing || shown.length > 0)
+  $('histNoMatchText').textContent = match ? t('hist.noResult', { q: histQuery.trim().slice(0, 60) }) : t('hist.noMatch')
   const box = $('historyList')
   box.innerHTML = ''
   let day = ''
@@ -710,10 +707,10 @@ function historyRow(e: HistEntry): HTMLLIElement {
   main.className = 'hmain'
   const name = document.createElement('div')
   name.className = 'hname' + (e.kind === 'file' || link ? '' : ' soft')
-  name.textContent = e.kind === 'file' ? fname || t('hist.file') : link ? domainOf(preview) : preview || t('hist.text')
+  name.textContent = e.kind === 'file' ? fname || t('hist.file') : e.clip?.kind === 'image' ? t('clip.kind.image') : link ? domainOf(preview) : preview || t('hist.text')
   const sub = document.createElement('div')
   sub.className = 'hsub'
-  const who = e.deviceName ? t(e.dir === 'in' ? 'hist.from' : 'hist.to', { name: e.deviceName }) : ''
+  const who = e.clip && !e.deviceName ? t('clip.copiedHere') : e.deviceName ? t(e.dir === 'in' ? 'hist.from' : 'hist.to', { name: e.deviceName }) : ''
   const time = new Date(e.ts).toLocaleTimeString(lang, { hour: '2-digit', minute: '2-digit' })
   const kind = e.kind === 'file' ? [fileKind(fname).cls === 'app' ? t('hist.program') : '', fmtSize(e.size ?? 0)].filter(Boolean).join(' · ') : ''
   sub.textContent = [who, kind, time].filter(Boolean).join(' · ')
@@ -747,10 +744,21 @@ function historyRow(e: HistEntry): HTMLLIElement {
       if (title) name.textContent = title
     })
   }
+  const thumb = e.clip?.image?.thumb
+  if (thumb) {
+    const img = document.createElement('img')
+    img.className = 'hthumb'
+    img.alt = ''
+    img.src = thumb
+    badge = img
+  }
   li.append(badge, main)
   if (link) li.append(iconButton(ICON.open, t('clip.open'), () => void postJSON('/open-url', { url: preview.trim() }).catch((err) => toast((err as Error).message))))
   // aperçu de 160 caractères : proposé à la copie seulement s'il est entier
-  if (e.kind !== 'file' && preview && preview.length < 160) li.append(iconButton(ICON.copy, t('clip.copy'), () => void copy(preview)))
+  // (trouvé dans ce qui a été copié : l'élément complet est recopié)
+  const clip = e.clip
+  if (clip) li.append(iconButton(ICON.copy, t('clip.copy'), () => copyClip(clip.id)))
+  else if (e.kind !== 'file' && preview && preview.length < 160) li.append(iconButton(ICON.copy, t('clip.copy'), () => void copy(preview)))
   return li
 }
 
@@ -768,10 +776,11 @@ function youtubeThumb(id: string): HTMLImageElement {
   return img
 }
 const titles = new Map<string, Promise<string>>()
+const titleNow = new Map<string, string>()
 function youtubeTitle(id: string): Promise<string> {
   let p = titles.get(id)
   if (!p) {
-    p = api<{ title?: string }>(`/youtube/${id}`).then((r) => r.title ?? '').catch(() => '')
+    p = api<{ title?: string }>(`/youtube/${id}`).then((r) => (titleNow.set(id, r.title ?? ''), r.title ?? '')).catch(() => '')
     titles.set(id, p)
   }
   return p
@@ -1067,9 +1076,14 @@ function classifyShort(text: string): ClipKind {
   }
   if (/^[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)+$/.test(t)) return { kind: 'email', label: tr(lang, 'clip.kind.email') }
   if (/^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(t) || /^rgba?\([\d.,\s%/]+\)$/i.test(t)) return { kind: 'color', label: tr(lang, 'clip.kind.color') }
-  if (/[{};=()<>]/.test(t) && /\n/.test(t)) return { kind: 'code', label: tr(lang, 'clip.kind.code') }
+  if (looksLikeCode(t)) return { kind: 'code', label: tr(lang, 'clip.kind.code') }
   return { kind: 'text', label: tr(lang, 'clip.kind.text') }
 }
+
+const copyClip = (id: string) =>
+  void postJSON(`/cliphistory/${id}/copy`, {})
+    .then(() => (void play('copy'), toast(t('common.copied'))))
+    .catch(() => toast(t('common.copyFailed')))
 
 let clipFilter = ''
 function renderClipHistory() {
@@ -1077,10 +1091,12 @@ function renderClipHistory() {
   const list = $('clipList')
   list.innerHTML = ''
   const enabled = state.config.clipHistoryEnabled
-  const q = clipFilter.trim().toLowerCase()
-  const items = state.clipHistory.filter((e) => !q || e.text.toLowerCase().includes(q))
+  const match = query(clipFilter)
+  const items = state.clipHistory.filter((e) => !match || match(clipDoc(e)))
   $('clipDisabled').classList.toggle('hidden', enabled)
-  $('clipEmpty').classList.toggle('hidden', !enabled || items.length > 0 || q.length > 0)
+  $('clipEmpty').classList.toggle('hidden', !enabled || items.length > 0 || !!match)
+  $('clipNoMatch').classList.toggle('hidden', !enabled || items.length > 0 || !match)
+  $('clipNoMatchText').textContent = match ? t('hist.noResult', { q: clipFilter.trim().slice(0, 60) }) : ''
   // version gratuite : les 20 derniers textes, le reste est gardé
   const hint = $('clipFreeHint')
   const limited = enabled && proPlan() === 'free' && (state.clipHidden ?? 0) > 0
@@ -1130,7 +1146,7 @@ function renderClipHistory() {
       txt.textContent = e.text.length > 600 ? e.text.slice(0, 600) + '…' : e.text
       body.append(txt)
     }
-    body.onclick = () => void postJSON(`/cliphistory/${e.id}/copy`, {}).then(() => (void play('copy'), toast(t('common.copied')))).catch(() => toast(t('common.copyFailed')))
+    body.onclick = () => copyClip(e.id)
     const foot = document.createElement('div')
     foot.className = 'clip-foot'
     const when = document.createElement('span')
@@ -1455,21 +1471,28 @@ async function chooseTelemetry(choice: 'full' | 'basic_only' | 'none', where: 'w
 function feedCardBase(): HTMLLIElement {
   const li = document.createElement('li')
   li.className = 'fcard'
-  $('feedBox').classList.remove('hidden')
+  const box = $('feedBox')
   const list = $('feedList')
+  const moved = ['tiles', 'composer', 'homeHint'].map($)
+  const before = box.classList.contains('hidden') ? moved[1]!.getBoundingClientRect().top : undefined
+  box.classList.remove('hidden')
   list.prepend(li)
+  // la première ligne fait remonter la page : elle glisse au lieu de sauter
+  const dy = before === undefined ? 0 : before - moved[1]!.getBoundingClientRect().top
+  if (dy && !calm()) for (const el of moved) el.animate([{ transform: `translateY(${dy}px)` }, { transform: 'none' }], { duration: 480, easing: 'cubic-bezier(0.3, 0, 0.1, 1)' })
   while (list.children.length > 6) list.lastChild?.remove()
   return li
 }
 
 function feedTransferStart(d: { id: string; name: string; size: number; deviceName: string }) {
   const li = feedCardBase()
-  const head = document.createElement('div')
-  head.className = 'fhead'
+  // la même ligne qu'à l'arrivée : rien ne saute quand le fichier est là
+  const icon = fileBadge(d.name)
+  const text = document.createElement('div')
+  text.className = 'ftexts'
   const name = document.createElement('div')
   name.className = 'fname'
   name.textContent = d.name
-  head.appendChild(name)
   const sub = document.createElement('div')
   sub.className = 'fsub'
   sub.textContent = t('feed.receiving', { name: d.deviceName })
@@ -1477,8 +1500,19 @@ function feedTransferStart(d: { id: string; name: string; size: number; deviceNa
   bar.className = 'fbar'
   const fill = document.createElement('span')
   bar.appendChild(fill)
-  li.append(head, sub, bar)
+  text.append(name, sub, bar)
+  const row = document.createElement('div')
+  row.className = 'frow'
+  row.append(icon, text)
+  li.append(row)
   progressCards.set(d.id, { li, bar: fill, sub, meter: new SpeedMeter() })
+  // le fichier sort de l'appareil et vient prendre sa place dans la ligne. La
+  // place se lit après les lignes du même lot, qui la décalent.
+  const from = idByName(d.deviceName)
+  if (currentView !== 'home' || !from) return
+  const rank = $('feedList').querySelectorAll('.coming').length
+  li.classList.add('coming', 'flown')
+  setTimeout(() => fly(artOf(fileKind(d.name).cls), objRect(from), rectOf(icon), 48, 0, () => li.classList.remove('coming')), 60 + Math.min(rank, 5) * 130)
 }
 
 function feedTransferDone(d: { id: string; historyId?: string; name: string; size: number; deviceName: string }) {
@@ -1566,10 +1600,7 @@ function connectWS() {
         void refresh().then(() => {
           if (!pid || currentView !== 'home') return
           // la fenêtre d'ajout s'efface d'abord, puis l'appareil éclot
-          setTimeout(() => {
-            burst(objRect(pid))
-            bounce(pid)
-          }, (data as { computer?: boolean }).computer ? 500 : 1900)
+          setTimeout(() => replay(pid, 'got'), (data as { computer?: boolean }).computer ? 500 : 1900)
         })
         break
       }
@@ -1585,8 +1616,6 @@ function connectWS() {
         feedTransferStart(data as { id: string; name: string; size: number; deviceName: string })
         break
       case 'transfer-progress': {
-        const pd = data as { deviceId?: string; bytes: number; size: number }
-        setBusy(pd.deviceId, pd.bytes, pd.size, 'in')
         const card = progressCards.get((data as { id: string }).id)
         if (card) {
           const { bytes, size } = data as { bytes: number; size: number }
@@ -1599,7 +1628,6 @@ function connectWS() {
         break
       }
       case 'transfer-done':
-        endBusy(idByName((data as { deviceName?: string }).deviceName), true, 'here')
         void play('receive')
         feedTransferDone(data as { id: string; name: string; size: number; deviceName: string })
         void refresh()
@@ -1642,7 +1670,7 @@ function connectWS() {
         clearTimeout(outboxProgressEnd.get(d.itemId))
         outboxProgressEnd.delete(d.itemId)
         if (d.ended) endBusy(idByName(d.deviceName), false)
-        else setBusy(idByName(d.deviceName), d.bytes, d.size, 'out')
+        else setBusy(idByName(d.deviceName), d.bytes, d.size)
         if (d.ended) {
           // téléchargement interrompu : la ligne redevient normale tout de suite
           if (outboxProgress.delete(d.itemId)) renderOutbox()
@@ -1688,14 +1716,15 @@ function connectWS() {
       // vers un autre ordinateur
       case 'peer-progress': {
         const d = data as { deviceId: string; bytes: number; size: number }
-        setBusy(d.deviceId, d.bytes, d.size, 'out')
+        setBusy(d.deviceId, d.bytes, d.size)
         break
       }
       case 'peer-sent': {
         const d = data as { deviceId: string; name: string; deviceName: string }
         endBusy(d.deviceId, true)
         void play('copy')
-        toast(t('toast.sentTo', { name: d.deviceName }), d.name)
+        // l'appareil sous les yeux porte déjà la coche
+        if (currentView !== 'home' || document.hidden) toast(t('toast.sentTo', { name: d.deviceName }), d.name)
         void refresh()
         break
       }
@@ -1981,6 +2010,15 @@ function initUI() {
   }
   window.addEventListener('keydown', (e) => {
     if (lookKeys(e)) return e.preventDefault()
+    // Ctrl+F ou ⌘F : chercher, d'où que l'on soit
+    if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'f' && !document.querySelector('.modal:not(.hidden), .welcome:not(.hidden)')) {
+      e.preventDefault()
+      if (currentView !== 'clip' && currentView !== 'activity') switchView('activity')
+      const field = $(currentView === 'clip' ? 'clipSearch' : 'histSearch') as unknown as HTMLInputElement
+      field.focus()
+      field.select()
+      return
+    }
     if (e.key !== 'Escape') return
     if (isPairOpen()) closePairModal()
     if (proOpen) closePro()
@@ -1996,7 +2034,6 @@ function initUI() {
     if (e.target === $('lookStage')) closeLook()
   }
   new ResizeObserver(() => placePill(false)).observe(document.querySelector('.tabs')!)
-  new ResizeObserver(() => followThread()).observe($('homeMain'))
   $('btnPairCancel').onclick = () => {
     closePairModal()
     void refresh()
@@ -2099,7 +2136,7 @@ function initUI() {
   $('btnFiles').onclick = () => fileInput.click()
   fileInput.onchange = () => {
     if (fileInput.files?.length) {
-      flitTo($('btnFiles'))
+      flitTo($('btnFiles'), [...fileInput.files].slice(0, 3).map(flyerOf))
       void sendFiles([...fileInput.files], [])
     }
     fileInput.value = ''
@@ -2143,7 +2180,7 @@ function initUI() {
     if (id) sendChoice = id
     renderDevices()
     const folders = [...e.dataTransfer.items].map((i) => i.webkitGetAsEntry?.()).filter((x) => x?.isDirectory).map((x) => x!.name)
-    flitTo({ x: e.clientX, y: e.clientY })
+    flitTo({ x: e.clientX, y: e.clientY }, [...e.dataTransfer.files].slice(0, 3).map((f) => (folders.includes(f.name) ? artOf('zip') : flyerOf(f))))
     void sendFiles([...e.dataTransfer.files], folders)
   })
 
@@ -2158,7 +2195,7 @@ function initUI() {
     const name = sendTargetName()
     if (!text || !name) return
     sendBtn.disabled = true
-    flitTo(sendBtn)
+    flitTo(sendBtn, [artOf(isLink(text) ? 'link' : 'text')])
     try {
       await postJSON('/outbox/text', { text, to: sendTarget() })
       ta.value = ''
@@ -2174,7 +2211,7 @@ function initUI() {
     if (!name) return
     try {
       const r = (await postJSON('/clipboard/push', { to: sendTarget() })) as { preview?: string }
-      flitTo($('btnPushClip'))
+      flitTo($('btnPushClip'), [artOf(isLink(r.preview ?? '') ? 'link' : 'text')])
       toast(t('toast.sentTo', { name }), r.preview)
       void refresh()
     } catch (e) {
@@ -2301,6 +2338,20 @@ function initUI() {
     clipFilter = clipSearch.value
     renderClipHistory()
   }
+  const histSearch = $('histSearch') as unknown as HTMLInputElement
+  histSearch.oninput = () => {
+    histQuery = histSearch.value
+    renderHistory()
+  }
+  for (const field of [clipSearch, histSearch])
+    field.onkeydown = (e) => {
+      // Échap vide le champ, puis le quitte ; flèche bas passe aux résultats
+      if (e.key === 'Escape' && field.value) {
+        e.stopPropagation()
+        field.value = ''
+        field.dispatchEvent(new Event('input'))
+      } else if (e.key === 'Escape' || (e.key === 'ArrowDown' && field === histSearch)) field.blur()
+    }
   $('btnClipClear').onclick = async () => {
     await postJSON('/cliphistory/clear', {})
     toast(t('toast.histCleared'))
@@ -2437,6 +2488,14 @@ function renderProSection() {
         ? tp(lang, 'pro.status.trial', pro.trialDaysLeft ?? 0)
         : t('pro.status.free', { used: pro.used ?? 0, limit: pro.limit ?? 30 })
   $('proSee').classList.toggle('hidden', plan === 'pro')
+  $('proChipText').textContent = plan === 'trial' ? tp(lang, 'pro.chip.trial', pro.trialDaysLeft ?? 0) : t('pro.badge')
+  // gratuit et Pro côte à côte : seulement ce qui change pour cette personne
+  $('proFreeFiles').textContent = String(pro.limit ?? 30)
+  $('proFreeClips').textContent = '20'
+  $('proAllClips').textContent = String(state?.config.clipHistoryMaxItems ?? 200)
+  $('proRowDevices').classList.toggle('hidden', !pro.oneOfEach)
+  $('proRowPush').classList.toggle('hidden', pro.legacy === true)
+  $('proRowClips').classList.toggle('hidden', pro.legacy === true)
   $('proBuyBox').classList.toggle('hidden', plan === 'pro')
   $('proHave').classList.toggle('hidden', plan !== 'pro')
   const early = $('proEarly')
@@ -2485,7 +2544,6 @@ function renderProCard() {
   if (kind === 'success' && !thanked && document.visibilityState === 'visible') {
     thanked = true
     void play('linked')
-    setTimeout(() => burst(rectOf(document.querySelector('.pro-hero img'))), 500)
   }
   // dans la fiche ouverte, la suite de l'achat remplace l'offre ; ailleurs, la
   // carte se pose en haut des appareils
@@ -2532,6 +2590,9 @@ function renderProCard() {
       kind === 'limit'
         ? t('pro.card.limit.body', { price: proPrice() })
         : t(pro.legacy ? 'pro.card.trial.bodyLegacy' : pro.oneOfEach ? 'pro.card.trial.bodyOne' : 'pro.card.trial.body', { limit: pro.limit ?? 30, price: proPrice() })
+    // fin d'essai : ce que Flitdrop a déjà fait pour cette personne (vrai compte)
+    const passed = (state?.history ?? []).filter((e) => e.kind === 'file' && e.status === 'ok').length
+    if (kind === 'trial' && passed >= 10) body = t('pro.card.trial.passed', { n: passed }) + ' ' + body
     button(t('pro.buy', { price: proPrice() }), true, () => void proCheckout(kind))
     button(t('pro.later'), false, () => void proClose())
   } else if (kind === 'welcome') {

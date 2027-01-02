@@ -38,12 +38,12 @@
   <meta name="twitter:image" content="https://flitdrop.com/assets/og-en.jpg">
 
   <link rel="stylesheet" href="/style.css?v=47452798f5">
-  <link rel="stylesheet" href="/home.css?v=55076b191e">
+  <link rel="stylesheet" href="/home.css?v=40af807055">
 
   <script async src="/js/analytics.js?v=c1c2795529"></script>
-  <script defer src="/js/i18n-data.js?v=66e542653d"></script>
+  <script defer src="/js/i18n-data.js?v=27d5e9428b"></script>
   <script defer src="/js/i18n.js?v=57106100b7"></script>
-  <script defer src="/js/home.js?v=981bfbc607"></script>
+  <script defer src="/js/home.js?v=3de8389dfa"></script>
 
   <script type="application/ld+json">
   {
@@ -55,7 +55,7 @@
         "url": "https://flitdrop.com/",
         "applicationCategory": "UtilitiesApplication",
         "operatingSystem": "Windows, macOS, Linux",
-        "softwareVersion": "0.8.0",
+        "softwareVersion": "0.8.1",
         "downloadUrl": "https://github.com/MrFrosas/flitdrop/releases/latest",
         "softwareHelp": "https://flitdrop.com/#faq",
         "screenshot": "https://flitdrop.com/assets/og-en.jpg",
@@ -460,7 +460,14 @@
       <img class="room-land" src="/assets/world/land.webp" srcset="/assets/world/land-s.webp 1200w, /assets/world/land.webp 2400w" sizes="(max-width: 760px) 180vw, 110vw" alt="" width="2400" height="1350" loading="lazy">
       <div class="last-in">
         <div class="dl-copy">
-          <img class="glass" src="/assets/world/mark.webp" alt="" width="560" height="560" loading="lazy"><h2 class="big" data-i18n-html="home.download">Ready to send <em>your first file?</em></h2>
+          <ul class="dl-os">
+            <li><a href="https://github.com/MrFrosas/flitdrop/releases/latest" data-dl="mac"><img src="/assets/art/mac.webp" alt="" width="320" height="320" loading="lazy"><b>Mac</b><span data-i18n="download.get">Download</span></a></li>
+            <li><a href="https://github.com/MrFrosas/flitdrop/releases/latest" data-dl="windows"><img src="/assets/art/windows.webp" alt="" width="320" height="320" loading="lazy"><b>Windows</b><span data-i18n="download.get">Download</span></a></li>
+            <li><a href="https://github.com/MrFrosas/flitdrop/releases/latest" data-dl="linux"><img src="/assets/art/linux.webp" alt="" width="320" height="320" loading="lazy"><b>Linux</b><span data-i18n="download.get">Download</span></a></li>
+            <li><div><img src="/assets/art/ios.webp" alt="" width="320" height="320" loading="lazy"><b>iPhone</b><span data-i18n="download.none">Nothing to install</span></div></li>
+            <li><div><img src="/assets/art/android.webp" alt="" width="320" height="320" loading="lazy"><b>Android</b><span data-i18n="download.none">Nothing to install</span></div></li>
+          </ul>
+          <h2 class="big" data-i18n-html="home.download">Ready to send <em>your first file?</em></h2>
           <p class="sub" data-i18n="download.blurb">Install Flitdrop on your computer, keep the phone as it is.</p>
           <div class="dl-buttons">
             <a class="btn btn-light btn-lg" href="https://github.com/MrFrosas/flitdrop/releases/latest" target="_blank" rel="noopener" data-dl="mac"><span data-i18n="download.mac">Download for Mac</span></a>

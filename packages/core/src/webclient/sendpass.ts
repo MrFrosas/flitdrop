@@ -62,3 +62,61 @@ export function afterFailure(st: Lanes): void {
   st.lanes = Math.max(1, Math.ceil(st.lanes / 2))
   st.okStreak = 0
 }
+
+// Plusieurs fichiers à la fois. Un lot de photos partait une par une : entre
+// deux, le réseau ne faisait rien le temps d'annoncer la suivante. Les morceaux
+// de tous les fichiers se partagent les mêmes voies : rien de plus en mémoire
+// ni sur le wifi qu'avec un seul fichier.
+
+/** Au plus `free` tâches en même temps, dans l'ordre des demandes. */
+export class Gate {
+  private waiting: (() => void)[] = []
+  constructor(private free: number) {}
+  async run<T>(job: () => Promise<T>): Promise<T> {
+    if (this.free > 0) this.free--
+    else await new Promise<void>((go) => this.waiting.push(go))
+    try {
+      return await job()
+    } finally {
+      const next = this.waiting.shift()
+      // la place passe directement au suivant
+      if (next) next()
+      else this.free++
+    }
+  }
+}
+
+/** Fichiers en route à la fois : quatre petits, ou deux gros (`big`). Dans
+ *  l'ordre du lot. `send` rend false pour arrêter là (limite du jour) : plus
+ *  rien ne part. Rend les rangs non partis, dans l'ordre (`send` a répondu
+ *  false pour eux, ou ils n'ont pas été tentés). */
+export async function runFiles(count: number, big: (i: number) => boolean, send: (i: number) => Promise<boolean>): Promise<number[]> {
+  const left: number[] = []
+  let next = 0
+  let load = 0
+  let stop = false
+  await new Promise<void>((resolve) => {
+    const launch = () => {
+      while (next < count && !stop) {
+        const w = big(next) ? 2 : 1
+        if (load + w > 4) break
+        const i = next++
+        load += w
+        void send(i)
+          .catch(() => true)
+          .then((ok) => {
+            load -= w
+            if (!ok) {
+              stop = true
+              left.push(i)
+            }
+            launch()
+          })
+      }
+      if (load === 0) resolve()
+    }
+    launch()
+  })
+  while (next < count) left.push(next++)
+  return left.sort((a, b) => a - b)
+}

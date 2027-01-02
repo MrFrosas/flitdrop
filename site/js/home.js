@@ -124,6 +124,8 @@
         });
         buttons.appendChild(copy);
       }
+      // sur un téléphone, ces fichiers ne serviraient à rien : la rangée informe seulement
+      document.querySelectorAll('.dl-os a').forEach(function (a) { a.removeAttribute('href'); a.removeAttribute('data-dl'); var s = a.querySelector('span'); s.setAttribute('data-i18n', 'download.ok'); s.textContent = t('download.ok'); });
       var more = document.querySelector('.dl-more');
       if (more) more.hidden = true;
       return;

@@ -4,6 +4,7 @@ import fs from 'node:fs'
 import http from 'node:http'
 import { webcrypto } from 'node:crypto'
 import { hchacha } from '@noble/ciphers/chacha'
+import { Gate, runFiles } from '../../src/webclient/sendpass.js'
 import { openJSON, randomToken, sealJSON } from '../../src/crypto.js'
 
 const CHUNK = 8 * 1024 * 1024
@@ -75,6 +76,32 @@ const ops: Record<string, (m: any) => Promise<unknown>> = {
     await Promise.all([lane(), lane(), lane(), lane()])
     await fh.close()
     await call(`/api/phone/transfer/${transferId}/finish`, 'finish', { transferId })
+  },
+  // lot de photos, comme la page web : `together` ou une par une ; `wait` :
+  // aller-retour du wifi ajouté à chaque demande
+  batch: async (m) => {
+    const photo = Buffer.alloc(m.bytes, 7)
+    const lag = () => new Promise((r) => setTimeout(r, m.wait))
+    const gate = new Gate(4)
+    const one = async (i: number) => {
+      const chunks = Math.ceil(m.bytes / CHUNK)
+      await lag()
+      const { transferId } = await call('/api/phone/transfer/init', 'init', { meta: { name: `lot ${i}.jpg`, size: m.bytes, chunkSize: CHUNK, chunks } })
+      await Promise.all(
+        Array.from({ length: chunks }, (_, n) =>
+          gate.run(async () => {
+            const sealed = await seal(photo.subarray(n * CHUNK, (n + 1) * CHUNK), aad('chunk', `${transferId}|${n}`))
+            await lag()
+            await text(await post(`/api/phone/transfer/${transferId}/chunk/${n}`, sealed, 'application/octet-stream'))
+          })
+        )
+      )
+      await lag()
+      await call(`/api/phone/transfer/${transferId}/finish`, 'finish', { transferId })
+      return true
+    }
+    if (m.together) await runFiles(m.count, () => m.bytes > 4 * CHUNK, one)
+    else for (let i = 0; i < m.count; i++) await one(i)
   },
   // sans `out` : compte seulement les octets (mesure du PC) ; avec : déchiffre et écrit
   download: async (m) => {

@@ -19,7 +19,7 @@
       <button class="nav-btn" data-view="clip" data-i18n-title="nav.clipboard"><span class="nav-ico" aria-hidden="true"><img src="/assets/art/clipboard-off-s.webp" alt=""><img class="lit" src="/assets/art/clipboard-s.webp" alt=""></span><span class="nav-label" data-i18n="nav.clipboard">Presse-papiers</span></button>
       <button class="nav-btn" data-view="settings" data-i18n-title="nav.settings"><span class="nav-ico" aria-hidden="true"><img src="/assets/art/gear-off-s.webp" alt=""><img class="lit" src="/assets/art/gear-s.webp" alt=""></span><span class="nav-label" data-i18n="nav.settings">Réglages</span></button>
     </nav>
-    <button class="pro-chip hidden" id="btnProChip" type="button"><img src="/assets/art/gem.webp" alt=""><span data-i18n="pro.badge">Pro</span></button>
+    <button class="pro-chip hidden" id="btnProChip" type="button"><img src="/assets/art/gem.webp" alt=""><span id="proChipText">Pro</span></button>
   </header>
 
   <main class="main">
@@ -103,12 +103,10 @@
         <button class="btn primary big" id="btnPair2" data-i18n="header.add">Ajouter un appareil</button>
       </div>
       <div id="homeMain" class="home-main">
-        <!-- le fil : de cet ordinateur à l'appareil choisi -->
-        <svg class="thread" id="thread" aria-hidden="true"><defs><linearGradient id="threadInk" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="var(--accent)"/><stop offset="1" stop-color="var(--spark)"/></linearGradient></defs><path class="thread-glow"/><path class="thread-line" stroke="url(#threadInk)"/></svg>
         <div class="tiles" id="tiles" role="radiogroup" data-i18n-aria="home.title"></div>
         <div class="composer" id="composer">
           <div class="composer-in">
-            <textarea id="outText" rows="1" data-i18n-ph="home.ph" data-i18n-aria="home.ph" placeholder="Écris ou colle un texte, un lien…"></textarea>
+            <textarea id="outText" rows="1" data-i18n-aria="home.ph" placeholder="Écris ou colle un texte, un lien…"></textarea>
             <div class="composer-row">
               <button class="btn" id="btnFiles" data-i18n-title="home.files"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span data-i18n="home.filesShort">Fichiers</span></button>
               <button class="btn" id="btnPushClip" data-i18n-title="home.clip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5.5" y="5" width="13" height="15.5" rx="2.5"/><path d="M9.5 5a2.5 2.5 0 0 1 5 0"/></svg><span data-i18n="home.clipShort">Ce que j’ai copié</span></button>
@@ -127,20 +125,22 @@
 
     <!-- HISTORIQUE -->
     <section class="view hidden" id="view-activity">
+      <label class="search hidden" id="histSearchBox"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.500 4.500"/></svg><input id="histSearch" type="search" autocomplete="off" spellcheck="false" maxlength="200" data-i18n-ph="hist.search" data-i18n-aria="hist.search" placeholder="Photo, facture, YouTube, hier…"></label>
       <div class="filters"><div class="chips" id="histFilters" role="radiogroup"></div><small id="histTip" data-i18n="hist.tip">Barre d’espace : aperçu</small></div>
       <div id="historyList"></div>
-      <div class="empty hidden" id="histNoMatch"><p data-i18n="hist.noMatch">Rien de ce type pour l’instant</p></div>
+      <div class="empty hidden" id="histNoMatch"><p id="histNoMatchText">Rien de ce type pour l’instant</p></div>
       <div class="empty hidden" id="histEmpty"><img src="/assets/art/clock.webp" alt=""><p data-i18n="hist.empty">Encore rien ici</p><small data-i18n="hist.emptyHint"></small></div>
     </section>
 
     <!-- PRESSE-PAPIERS -->
     <section class="view hidden" id="view-clip">
       <div class="clip-toolbar">
-        <input id="clipSearch" type="search" data-i18n-ph="clip.search" placeholder="Rechercher…">
+        <label class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.500 4.500"/></svg><input id="clipSearch" type="search" autocomplete="off" spellcheck="false" maxlength="200" data-i18n-ph="clip.search" data-i18n-aria="clip.search" placeholder="Rechercher…"></label>
         <button class="btn" id="btnClipClear" data-i18n="clip.clear">Tout effacer</button>
       </div>
       <p class="cardhint clip-free hidden" id="clipFreeHint"></p>
       <ul class="clips" id="clipList"></ul>
+      <div class="empty hidden" id="clipNoMatch"><p id="clipNoMatchText"></p></div>
       <div class="empty hidden" id="clipEmpty"><img src="/assets/art/clipboard.webp" alt=""><p data-i18n="clip.empty">Historique vide</p><small data-i18n="clip.emptyHint"></small></div>
       <div class="empty hidden" id="clipDisabled"><img src="/assets/art/clipboard-off.webp" alt=""><p data-i18n="clip.disabled">Historique désactivé</p><small data-i18n="clip.disabledHint"></small></div>
     </section>
@@ -285,7 +285,6 @@
   <!-- Bienvenue : une image qui montre, une phrase, un bouton -->
   <div class="welcome hidden" id="welcomeModal" role="dialog" aria-modal="true" aria-labelledby="welcomeTitle">
     <div class="welcome-scene" id="welcomeScene" aria-hidden="true">
-      <svg viewBox="0 0 640 300" class="welcome-thread"><path d="M300 214C370 262 460 262 506 206"/></svg>
       <img class="w-pc" src="/assets/art/windows.webp" alt=""><img class="w-phone" src="/assets/art/ios.webp" alt="">
       <img class="w-fly f1" src="/assets/art/f-photo.webp" alt=""><img class="w-fly f2" src="/assets/art/f-video.webp" alt=""><img class="w-fly f3" src="/assets/art/f-pdf.webp" alt="">
     </div>
@@ -305,11 +304,17 @@
       <div id="proOffer" class="pro-offer">
         <h2 id="proSheetTitle" data-i18n="pro.title">Flitdrop Pro</h2>
         <p class="pro-sub" data-i18n="pro.sub">Paie une fois. Garde-le toute ta vie.</p>
-        <ul class="pro-feats">
-          <li><img src="/assets/art/f-zip.webp" alt=""><span><b data-i18n="pro.f1">Sans limite</b><small data-i18n="pro.f1b">Autant de fichiers que tu veux, chaque jour.</small></span></li>
-          <li><img src="/assets/art/f-photo.webp" alt=""><span><b data-i18n="pro.f2">Photos rangées</b><small data-i18n="pro.f2b">Un dossier par mois, tout seul.</small></span></li>
-          <li><img src="/assets/art/f-text.webp" alt=""><span><b data-i18n="pro.f3">Copie ici, colle là-bas</b><small data-i18n="pro.f3b">Ce que tu copies part tout seul, avec tout l’historique.</small></span></li>
-        </ul>
+        <table class="pro-table">
+          <thead><tr><td></td><th scope="col" data-i18n="pro.t.free"></th><th scope="col" class="pro-col">Pro</th></tr></thead>
+          <tbody>
+            <tr><th scope="row"><img src="/assets/art/f-zip.webp" alt=""><span data-i18n="pro.t.files"></span></th><td id="proFreeFiles"></td><td class="pro-col" data-i18n="pro.t.unlimited"></td></tr>
+            <tr id="proRowDevices"><th scope="row"><img src="/assets/art/devices-s.webp" alt=""><span data-i18n="pro.t.devices"></span></th><td data-i18n="pro.t.one"></td><td class="pro-col" data-i18n="pro.t.all"></td></tr>
+            <tr><th scope="row"><img src="/assets/art/f-photo.webp" alt=""><span data-i18n="pro.t.months"></span></th><td data-no><span class="sr" data-i18n="pro.t.no"></span></td><td class="pro-col"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5.500 12.500 4.200 4.200 8.800-9.400"/></svg><span class="sr" data-i18n="pro.t.yes"></span></td></tr>
+            <tr id="proRowPush"><th scope="row"><img src="/assets/art/f-text.webp" alt=""><span data-i18n="pro.t.push"></span></th><td data-no><span class="sr" data-i18n="pro.t.no"></span></td><td class="pro-col"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5.500 12.500 4.200 4.200 8.800-9.400"/></svg><span class="sr" data-i18n="pro.t.yes"></span></td></tr>
+            <tr id="proRowClips"><th scope="row"><img src="/assets/art/clipboard-s.webp" alt=""><span data-i18n="pro.t.clips"></span></th><td id="proFreeClips"></td><td class="pro-col" id="proAllClips"></td></tr>
+          </tbody>
+        </table>
+        <p class="pro-both" data-i18n="pro.t.both"></p>
         <p class="pro-early hidden" id="proEarly"></p>
         <div id="proBuyBox">
           <button class="btn primary big pro-buy" id="btnProBuy" type="button"></button>
@@ -366,7 +371,7 @@
   </div>
 
   <div id="toasts" aria-live="polite"></div>
-  <canvas id="fx" aria-hidden="true"></canvas>
+  <div id="fx" aria-hidden="true"></div>
   <script src="app.js"></script>
 </body>
 </html>
