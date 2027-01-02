@@ -63,6 +63,23 @@
   Pop $R0
 !macroend
 
+; Windows 11 : le paquet du clic droit et de « Partager » (shellmenu.ts) est
+; retire AVANT les fichiers. Windows ferme alors le processus qui tient la DLL :
+; sinon une mise a jour pourrait echouer sur un fichier occupe. Flitdrop
+; l'inscrit de nouveau au lancement suivant. PowerShell 64 bits : Sysnative.
+!macro customUnInit
+  IfFileExists "$INSTDIR\win-menu\flitdrop-menu.msix" 0 flitdrop_menu_done
+    Push $R9
+    StrCpy $R9 "$WINDIR\Sysnative\WindowsPowerShell\v1.0\powershell.exe"
+    IfFileExists $R9 +2 0
+      StrCpy $R9 "$SYSDIR\WindowsPowerShell\v1.0\powershell.exe"
+    nsExec::Exec /TIMEOUT=60000 '"$R9" -NoProfile -NonInteractive -ExecutionPolicy Bypass -Command "Get-AppxPackage -Name CCsGlobal.Flitdrop.Menu | Remove-AppxPackage"'
+    Pop $R9
+    Delete "$INSTDIR\win-menu\inscrit"
+    Pop $R9
+  flitdrop_menu_done:
+!macroend
+
 !macro customUnInstall
   Delete "$SENDTO\Flitdrop.lnk"
   ; une ligne par appareil, et le sous-menu du clic droit (shellmenu.ts) ;

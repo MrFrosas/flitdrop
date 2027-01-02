@@ -1,0 +1,3 @@
+# construits par build.ps1
+out/
+obj/
