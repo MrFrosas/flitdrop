@@ -22,6 +22,8 @@ files:
   - build/icon.png
   - build/icon.ico
   - build/tray.png
+  - build/trayTemplate.png
+  - build/trayTemplate@2x.png
   # rien d'npm à l'exécution (coeur et updater sont bundlés) : on n'embarque
   # aucun node_modules (appdmg et ses modules natifs s'y glissaient sur Mac)
   - '!**/node_modules{,/**/*}'

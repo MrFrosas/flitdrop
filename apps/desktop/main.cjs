@@ -38,6 +38,20 @@ const isMacOS = process.platform === 'darwin'
 // Windows n'affiche les notifications que sous l'identité du raccourci posé
 // par l'installeur (appId d'electron-builder.yml)
 if (process.platform === 'win32') app.setAppUserModelId('app.flitdrop.desktop')
+// Raccourci posé par une vieille version : il porte une autre identité, et la
+// barre des tâches ne lui relie ni l'icône ni les notifications. Réparé.
+function repairShortcut() {
+  if (process.platform !== 'win32' || !app.isPackaged) return
+  const file = path.join(app.getPath('appData'), 'Microsoft', 'Windows', 'Start Menu', 'Programs', 'Flitdrop.lnk')
+  try {
+    if (!fs.existsSync(file)) return
+    const link = shell.readShortcutLink(file)
+    if (link.target.toLowerCase() !== process.execPath.toLowerCase() || link.appUserModelId === 'app.flitdrop.desktop') return
+    shell.writeShortcutLink(file, 'update', { ...link, appUserModelId: 'app.flitdrop.desktop' })
+  } catch {
+    // raccourci illisible : laissé tel quel
+  }
+}
 
 // i18n : fonctions du bundle coeur, chargées au démarrage. `tr` traduit selon le
 // réglage de langue du PC, sinon la locale du système d'exploitation.
@@ -175,6 +189,13 @@ function onCoreEvent(type, data) {
   arrivals.event(type, data)
 }
 function showArrival(a) {
+  const last = a.files[a.files.length - 1]
+  // réglage « Ouvrir le dossier » : comme AirDrop, le fichier se montre de
+  // lui-même, une fois par lot. Pas de notification en plus.
+  if (core && core.cfg.openOnReceive && last && fs.existsSync(last.path)) {
+    if (!a.update) shell.showItemInFolder(last.path)
+    return () => {}
+  }
   if (!core || core.cfg.notifications === false || !Notification.isSupported()) return null
   if (win && !win.isDestroyed() && win.isVisible() && win.isFocused()) return null
   const n = a.files.length
@@ -187,7 +208,6 @@ function showArrival(a) {
   note.on('click', () => {
     done()
     if (core) core.telemetry.use('notif_click')
-    const last = a.files[n - 1]
     if (last && fs.existsSync(last.path)) shell.showItemInFolder(last.path)
     else showWindow()
   })
@@ -260,13 +280,102 @@ function openViewer(page) {
   void viewer.loadURL(url)
 }
 
+// Panneau de l'icône de la barre (Mac, Windows) : les derniers fichiers reçus,
+// leur dossier, l'application. Ouvert d'un clic, caché dès qu'on clique
+// ailleurs, et fermé pour de bon après deux minutes (il rend sa mémoire).
+const PANEL = { width: 372, height: 500 }
+/** @type {import('electron').BrowserWindow | null} */
+let panel = null
+let panelHiddenAt = 0
+let panelTimer = null
+function placePanel() {
+  const { screen } = require('electron')
+  const icon = tray.getBounds()
+  const near = icon.width > 0 ? { x: Math.round(icon.x + icon.width / 2), y: Math.round(icon.y + icon.height / 2) } : screen.getCursorScreenPoint()
+  const at = host.panelSpot(icon.width > 0 ? icon : { ...near, width: 1, height: 1 }, screen.getDisplayNearestPoint(near).workArea, PANEL)
+  panel.setBounds({ ...at, ...PANEL })
+}
+function togglePanel() {
+  if (!core || !tray) return
+  const open = panel && !panel.isDestroyed()
+  // le clic qui ferme le panneau l'a déjà caché en lui prenant le premier plan
+  if ((open && panel.isVisible()) || Date.now() - panelHiddenAt < 300) {
+    if (open) panel.hide()
+    return
+  }
+  clearTimeout(panelTimer)
+  core.telemetry.use('panel_open')
+  if (open) {
+    placePanel()
+    panel.show()
+    return
+  }
+  const origin = `http://127.0.0.1:${core.port}`
+  panel = new BrowserWindow({
+    ...PANEL,
+    show: false,
+    frame: false,
+    resizable: false,
+    movable: false,
+    minimizable: false,
+    maximizable: false,
+    fullscreenable: false,
+    skipTaskbar: true,
+    alwaysOnTop: true,
+    title: 'Flitdrop',
+    backgroundColor: nativeTheme.shouldUseDarkColors ? '#0a1022' : '#f6f9ff',
+    // pas de preload : la page n'a besoin que du serveur local
+    webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true },
+  })
+  // Mac : s'ouvre sur l'espace affiché, même par-dessus une app en plein écran
+  if (isMacOS) panel.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true, skipTransformProcessType: true })
+  panel.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
+  panel.webContents.on('will-navigate', (e, to) => {
+    if (!String(to).startsWith(origin + '/app/')) e.preventDefault()
+  })
+  panel.once('ready-to-show', () => {
+    if (!panel || panel.isDestroyed()) return
+    placePanel()
+    panel.show()
+  })
+  panel.on('blur', () => panel && !panel.isDestroyed() && panel.hide())
+  panel.on('hide', () => {
+    panelHiddenAt = Date.now()
+    clearTimeout(panelTimer)
+    panelTimer = setTimeout(() => panel && !panel.isDestroyed() && !panel.isVisible() && panel.destroy(), 120_000)
+  })
+  panel.on('closed', () => {
+    panel = null
+  })
+  void panel.loadURL(`${origin}/app/panel.html?k=${encodeURIComponent(core.adminToken)}`)
+}
+
+// Mac : icône du Dock selon le réglage. Sans elle, Flitdrop s'ouvre par son
+// icône en haut de l'écran (jamais cachée si celle-ci n'a pas pu se poser).
+const dockWanted = () => !tray || !core || core.cfg.showInDock !== false
+function applyDock() {
+  if (!app.dock) return
+  const visible = !!win && !win.isDestroyed() && win.isVisible()
+  if (!dockWanted() && !dockHidden) {
+    dockHidden = true
+    app.dock.hide()
+    // Electron ignore hide() pendant la seconde qui suit un show()
+    setTimeout(() => {
+      if (dockHidden && !dockWanted() && app.dock.isVisible()) app.dock.hide()
+    }, 1200)
+    // macOS retire le premier plan à l'app : la fenêtre ouverte le reprend
+    if (visible) setTimeout(() => showWindow(), 250)
+  } else if (dockWanted() && dockHidden && visible) showWindow()
+}
+
 // Montre la fenêtre, et l'icône du Dock si elle était cachée (lancement à
 // l'ouverture de session sur Mac).
 function showWindow() {
   if (!win) return
   win.show()
   win.focus()
-  if (dockHidden && app.dock) {
+  if (isMacOS) app.focus({ steal: true })
+  if (dockHidden && app.dock && dockWanted()) {
     dockHidden = false
     try {
       // l'icône revient ; la fenêtre reprend le premier plan une fois là
@@ -323,7 +432,7 @@ function setAutoStart(on) {
     // le menu relit l'état réel ci-dessous
   }
   syncLoginItemStatus()
-  if (tray) tray.setContextMenu(buildTrayMenu())
+  if (tray && process.platform === 'linux') tray.setContextMenu(buildTrayMenu())
 }
 
 // macOS 13 et plus : l'inscription peut attendre l'accord de la personne dans
@@ -383,7 +492,9 @@ async function checkMacUpdateByHand() {
 
 // La page demande une action du système (jamais une adresse de sa part)
 function onHostAction(action) {
-  if (action === 'openMacUpdate' && macUpdate && macUpdate.url) {
+  if (action === 'openWindow') showWindow()
+  else if (action === 'trayMenu' && panel && !panel.isDestroyed()) buildTrayMenu().popup({ window: panel })
+  else if (action === 'openMacUpdate' && macUpdate && macUpdate.url) {
     void shell.openExternal(macUpdate.url).catch(() => {})
   } else if (action === 'openLoginItems' && isMacOS) {
     void shell.openExternal('x-apple.systempreferences:com.apple.LoginItems-Settings.extension').catch(() => {})
@@ -645,6 +756,7 @@ if (!gotLock) {
         if (clipWatcher) clipWatcher.poke()
         syncContextMenu()
         followTheme()
+        applyDock()
       },
       onEvent: onCoreEvent,
       // barre d'espace dans l'historique : Coup d'œil du Mac
@@ -739,6 +851,7 @@ if (!gotLock) {
     core.telemetry.measure('start_ms', process.uptime() * 1000)
     // mémoire de toute l'application, relevée une fois par heure
     setInterval(() => core.telemetry.measure('memory_mb', app.getAppMetrics().reduce((a, m) => a + m.memory.workingSetSize, 0) / 1024), 3600_000).unref()
+    repairShortcut()
     syncContextMenu()
     watchClipboard(ClipboardWatcher)
     watchTransfers()
@@ -872,11 +985,19 @@ if (!gotLock) {
       if (process.platform === 'darwin') trayImg.setTemplateImage(true)
       tray = new Tray(trayImg)
       tray.setToolTip(tr('tray.tip'))
-      tray.setContextMenu(buildTrayMenu())
+      if (process.platform === 'linux') {
+        // Linux n'annonce pas le clic sur l'icône : le menu, seul
+        tray.setContextMenu(buildTrayMenu())
+      } else {
+        if (isMacOS) tray.setIgnoreDoubleClickEvents(true)
+        tray.on('click', togglePanel)
+        tray.on('right-click', () => tray.popUpContextMenu(buildTrayMenu()))
+      }
       tray.on('double-click', () => showWindow())
     } catch {
       // pas bloquant si l'icône de zone de notification échoue
     }
+    applyDock()
 
     // fichiers passés au tout premier lancement (Envoyer vers, Ouvrir avec)
     for (const argv of [process.argv, ...pendingArgv.splice(0)]) {

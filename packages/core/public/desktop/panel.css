@@ -1,0 +1,52 @@
+/* Panneau de l'icône de la barre (Mac en haut, Windows en bas) : les derniers
+   fichiers reçus, leur dossier, l'application. Même charte que desktop.css. */
+html, body.panel { height: 100%; overflow: hidden; }
+body.panel { display: flex; flex-direction: column; gap: 12px; margin: 0; padding: 14px; box-sizing: border-box; background: linear-gradient(var(--home-a), var(--home-b) 70%); color: var(--text); font-family: var(--font-text); user-select: none; }
+.panel header { flex: none; display: flex; align-items: center; justify-content: space-between; padding-left: 4px; }
+.panel h1 { margin: 0; font: 700 22px/32px var(--font); }
+.panel #menu svg { width: 22px; height: 22px; }
+
+/* mosaïque : le dernier arrivé en grand, jamais de trou, de 1 à 6 fichiers */
+#wall { flex: 1; min-height: 0; display: grid; grid-template: repeat(3, minmax(0, 1fr)) / repeat(3, minmax(0, 1fr)); gap: 8px; }
+.cell { position: relative; min-width: 0; min-height: 0; border-radius: 14px; overflow: hidden; background: var(--solid); box-shadow: inset 0 0 0 1px var(--stroke), var(--shadow); }
+.cell:first-child { grid-area: 1 / 1 / span 2 / span 2; }
+#wall[data-n='1'] .cell { grid-area: 1 / 1 / -1 / -1; }
+#wall[data-n='2'] .cell:first-child { grid-area: 1 / 1 / span 2 / -1; }
+#wall[data-n='2'] .cell:last-child { grid-column: 1 / -1; }
+#wall[data-n='3'] .cell:first-child { grid-area: 1 / 1 / span 2 / -1; }
+#wall[data-n='3'] .cell:nth-child(2), #wall[data-n='5'] .cell:last-child { grid-column: span 2; }
+#wall[data-n='4'] .cell:last-child { grid-column: 1 / -1; }
+
+.cell .open { all: unset; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; width: 100%; height: 100%; padding: 10px; cursor: pointer; }
+.cell .open:focus-visible { box-shadow: inset 0 0 0 3px var(--accent); border-radius: 14px; }
+.cell .art { width: min(52%, 92px); min-height: 0; flex: 0 1 auto; object-fit: contain; filter: drop-shadow(0 6px 8px var(--objshadow)); transition: transform 0.45s var(--spring); }
+.cell .pic { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: transform 0.45s var(--glide); }
+.cell:hover .pic { transform: scale(1.04); }
+.cell:hover .art { transform: scale(1.06); }
+.cell .name { max-width: 100%; text-align: center; font: 500 12px/16px var(--font-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cell .from { color: var(--muted); font: 400 12px/16px var(--font-text); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cell:first-child .name { font-size: 14px; line-height: 20px; font-weight: 600; }
+/* sur une photo, le texte se lit sur un fond sombre */
+.cell.photo .words { position: absolute; inset: auto 0 0; padding: 28px 12px 10px; box-sizing: border-box; display: grid; color: #fff; background: linear-gradient(transparent, rgba(6, 14, 38, 0.72)); }
+.cell.photo .name, .cell.photo .from { text-align: left; color: #fff; }
+.cell:not(.photo) .words { display: grid; justify-items: center; max-width: 100%; }
+.cell .play { position: absolute; left: 50%; top: 50%; width: 34px; height: 34px; translate: -50% -50%; border-radius: 50%; display: grid; place-items: center; background: rgba(6, 14, 38, 0.6); color: #fff; }
+.cell .play svg { width: 18px; height: 18px; }
+.cell .reveal { position: absolute; top: 6px; right: 6px; width: 32px; min-height: 32px; height: 32px; background: var(--solid); box-shadow: var(--shadow); opacity: 0; transition: opacity 0.15s, transform 0.35s var(--spring); }
+.cell .reveal svg { width: 18px; height: 18px; }
+.cell:hover .reveal, .cell .reveal:focus-visible { opacity: 1; }
+
+.going { flex: none; display: grid; gap: 8px; padding: 12px 14px; border-radius: 14px; background: var(--solid); box-shadow: inset 0 0 0 1px var(--stroke); font: 500 13px/18px var(--font-text); }
+.going.hidden { display: none; }
+.going i { height: 6px; border-radius: 9px; background: var(--control); overflow: hidden; }
+.going b { display: block; height: 100%; width: 0; border-radius: 9px; background: linear-gradient(90deg, var(--accent), var(--spark)); transition: width 0.25s linear; }
+
+.none { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 0 20px; text-align: center; }
+.none.hidden, #wall.hidden { display: none; }
+.none img { width: 132px; margin-bottom: 10px; filter: drop-shadow(0 12px 16px var(--objshadow)); }
+.none b { font: 600 18px/24px var(--font); }
+.none p { margin: 0; text-wrap: balance; color: var(--muted); font-size: 14px; line-height: 20px; }
+
+.panel footer { flex: none; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.panel footer .btn { min-height: 42px; padding: 0 10px; white-space: nowrap; }
+@media (prefers-reduced-motion: reduce) { .panel * { transition: none !important; } }

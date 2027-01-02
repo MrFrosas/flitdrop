@@ -15,6 +15,8 @@ const webTargets = [
   { entry: 'src/webclient/desktop.ts', out: 'public/desktop/app.js' },
   // aperçu d'un fichier reçu, dans sa propre fenêtre
   { entry: 'src/webclient/viewer.ts', out: 'public/desktop/viewer.js' },
+  // petit panneau ouvert par l'icône de la barre
+  { entry: 'src/webclient/panel.ts', out: 'public/desktop/panel.js' },
 ]
 
 async function buildWeb() {

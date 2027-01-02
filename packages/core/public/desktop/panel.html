@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Flitdrop</title>
+  <link rel="stylesheet" href="desktop.css">
+  <link rel="stylesheet" href="panel.css">
+</head>
+<body class="panel">
+  <header>
+    <h1 data-i18n="ph.tab.recv">Reçus</h1>
+    <button class="hbtn icon" id="menu" data-i18n-aria="panel.menu"><svg viewBox="0 0 24 24" aria-hidden="true"><g fill="currentColor"><circle cx="6" cy="12" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="18" cy="12" r="1.9"/></g></svg></button>
+  </header>
+  <div class="going hidden" id="going" role="status"><span id="goingText"></span><i><b id="goingBar"></b></i></div>
+  <main id="wall"></main>
+  <section class="none hidden" id="none">
+    <img src="/assets/art/devices-s.webp" alt="">
+    <b id="noneTitle"></b>
+    <p id="noneBody"></p>
+  </section>
+  <footer>
+    <button class="btn" id="app" data-i18n="tray.open">Ouvrir Flitdrop</button>
+    <button class="btn primary" id="folder" data-i18n="feed.openFolder">Ouvrir le dossier</button>
+  </footer>
+  <script src="panel.js"></script>
+</body>
+</html>

@@ -33,6 +33,10 @@ export interface Config {
   clickSounds: boolean
   // notification du système quand quelque chose arrive
   notifications: boolean
+  // un fichier arrive : son dossier s'ouvre, le fichier sélectionné
+  openOnReceive: boolean
+  // Mac : icône dans le Dock ; sans elle, Flitdrop vit en haut de l'écran
+  showInDock: boolean
   // animations : 'auto' les réduit sur un ordinateur peu puissant
   motion: 'auto' | 'full' | 'reduced'
   // la personne l'a déjà coupé elle-même : un achat de Flitdrop Pro ne le
@@ -266,6 +270,10 @@ export function loadConfig(home: string): Config {
     sounds: stored.sounds !== false,
     clickSounds: stored.clickSounds === true,
     notifications: stored.notifications !== false,
+    // allumé d'office sur une installation neuve ; une plus ancienne n'a jamais
+    // vu de dossier s'ouvrir seul, elle choisit
+    openOnReceive: typeof stored.openOnReceive === 'boolean' ? stored.openOnReceive : !existed,
+    showInDock: stored.showInDock !== false,
     motion: stored.motion === 'full' || stored.motion === 'reduced' ? stored.motion : 'auto',
     clipboardAutoPushOffByUser: stored.clipboardAutoPushOffByUser === true,
     clipHistoryEnabled: stored.clipHistoryEnabled !== false,

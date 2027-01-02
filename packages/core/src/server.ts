@@ -81,6 +81,8 @@ export {
   reviewUrl,
   type HostState,
   type HostAction,
+  panelSpot,
+  ArrivalNotices,
 } from './host.js'
 export { syncShellMenu, parseShareArgs, writeFinderList, takeFinderJobs, ANY_DEVICE, type MenuTarget, type ShellMenuOptions } from './shellmenu.js'
 export { checkWindowsFirewall, repairWindowsFirewall, type FirewallStatus, type RepairResult } from './firewall.js'
@@ -106,6 +108,8 @@ const SETTINGS_KEYS = [
   'basicStats',
   'telemetryConsent',
   'sortPhotosByMonth',
+  'openOnReceive',
+  'showInDock',
 ] as const
 
 /** Ports essayés dans l'ordre : le port mémorisé, puis des ports fixes
@@ -2454,6 +2458,8 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
         notifications: cfg.notifications,
         motion: cfg.motion,
         shellMenu: opts.onDevicesChanged ? cfg.shellMenu : undefined,
+        openOnReceive: opts.revealPath ? cfg.openOnReceive : undefined,
+        showInDock: opts.onHostAction && process.platform === 'darwin' ? cfg.showInDock : undefined,
         basicStats: cfg.basicStats,
         telemetryConsent: cfg.telemetryConsent,
         telemetryAsked: cfg.telemetryAsked,
@@ -2980,6 +2986,17 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
   })
   // ce que la fenêtre d'aperçu montre : le fichier, et ses voisins aux flèches
   // (photos et vidéos ensemble, les autres fichiers entre eux)
+  // panneau de l'icône de la barre : les six derniers fichiers reçus encore là
+  admin.get('/panel', (_req, res) => {
+    const items: object[] = []
+    for (const e of history.list(300)) {
+      const f = e.dir === 'in' && e.kind === 'file' ? receivedFile(e.id) : null
+      if (f) items.push({ id: e.id, name: f.name, ts: e.ts, device: e.deviceName, media: isMedia(undefined, f.path) })
+      if (items.length === 6) break
+    }
+    res.json({ lang: cfg.lang, theme: cfg.theme, devices: activeDevices().map((d) => ({ id: d.id, name: d.name })), items })
+  })
+
   admin.get('/viewer/:id', (req, res) => {
     const id = String(req.params.id)
     const base = { lang: cfg.lang, theme: cfg.theme }
@@ -3193,6 +3210,8 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
     if (typeof body.sounds === 'boolean') cfg.sounds = body.sounds
     if (typeof body.clickSounds === 'boolean') cfg.clickSounds = body.clickSounds
     if (typeof body.notifications === 'boolean') cfg.notifications = body.notifications
+    if (typeof body.openOnReceive === 'boolean') cfg.openOnReceive = body.openOnReceive
+    if (typeof body.showInDock === 'boolean') cfg.showInDock = body.showInDock
     if (body.motion === 'auto' || body.motion === 'full' || body.motion === 'reduced') cfg.motion = body.motion
     if (typeof body.basicStats === 'boolean' || typeof body.telemetryConsent === 'boolean') {
       const basic = typeof body.basicStats === 'boolean' ? body.basicStats : cfg.basicStats

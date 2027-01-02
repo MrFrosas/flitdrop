@@ -11,6 +11,8 @@ function cfgWith(maxItems: number, maxDays: number): Config {
     port: 0,
     downloadDir: '/tmp',
     lostDir: '',
+    openOnReceive: false,
+    showInDock: true,
     clipAutoAsked: true,
     maxFileMB: 100,
     requireApproval: false,

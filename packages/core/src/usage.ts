@@ -16,7 +16,7 @@ export const USED = [
   'preview', 'open_file', 'reveal_file', 'show_grid', 'show_list', 'filter',
   'search', 'search_closest', 'search_empty',
   'clip_copy', 'clip_send', 'clip_open', 'clip_synced', 'clip_undo',
-  'folder_open', 'folder_change', 'help_seen', 'notif_click',
+  'folder_open', 'folder_change', 'help_seen', 'notif_click', 'panel_open',
 ] as const
 /** Durées (la pire de la journée) et mesures. */
 export const MEASURED = ['start_ms', 'page_ms', 'search_ms', 'memory_mb', 'clip_items'] as const

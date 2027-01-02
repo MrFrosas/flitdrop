@@ -9,6 +9,7 @@ packages/core/public/phone/app.js
 packages/core/public/phone/cw.js
 packages/core/public/desktop/app.js
 packages/core/public/desktop/viewer.js
+packages/core/public/desktop/panel.js
 
 # artefacts de packaging Electron générés (gen-icon.mjs / prepare.mjs)
 apps/desktop/core/

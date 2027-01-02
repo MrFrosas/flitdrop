@@ -89,6 +89,10 @@ interface State {
     autoUpdate: boolean
     /** clic droit de l'Explorateur et du Finder ; absent hors app de bureau */
     shellMenu?: boolean
+    /** ouvrir le dossier à l'arrivée ; absent hors app de bureau */
+    openOnReceive?: boolean
+    /** icône dans le Dock ; absent ailleurs que dans l'app du Mac */
+    showInDock?: boolean
     sounds: boolean
     clickSounds: boolean
     notifications: boolean
@@ -1283,6 +1287,10 @@ function renderSettings() {
   ;($('setShortcuts') as unknown as HTMLInputElement).checked = state.config.shortcutsEnabled
   ;($('setAutoUpdate') as unknown as HTMLInputElement).checked = state.config.autoUpdate
   $('setShellMenuRow').classList.toggle('hidden', typeof state.config.shellMenu !== 'boolean' || hostOs === 'linux')
+  for (const [id, v] of [['setOpenRecv', state.config.openOnReceive], ['setDock', state.config.showInDock]] as const) {
+    $(id + 'Row').classList.toggle('hidden', typeof v !== 'boolean')
+    ;($(id) as unknown as HTMLInputElement).checked = v === true
+  }
   ;($('setSounds') as unknown as HTMLInputElement).checked = state.config.sounds
   ;($('setClicks') as unknown as HTMLInputElement).checked = state.config.clickSounds
   ;($('setNotifs') as unknown as HTMLInputElement).checked = state.config.notifications !== false
@@ -2787,6 +2795,8 @@ function initUI() {
   auto('setAutoUpdate', 'autoUpdate', on)
   auto('setShellMenu', 'shellMenu', on)
   auto('setNotifs', 'notifications', on)
+  auto('setOpenRecv', 'openOnReceive', on)
+  auto('setDock', 'showInDock', on)
   auto('setSounds', 'sounds', on)
   auto('setClicks', 'clickSounds', on)
   auto('setMotion', 'motion', text)
