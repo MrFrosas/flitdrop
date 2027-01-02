@@ -50,6 +50,8 @@
     <string name="folders_sub">Photos et vidéos dans ta galerie, le reste dans Téléchargements, dossier Flitdrop.</string>
     <string name="privacy">Chiffré, directement d’un appareil à l’autre. Aucun traceur.</string>
     <string name="version">Version %1$s</string>
+    <string name="newer">Nouvelle version de Flitdrop</string>
+    <string name="update">Mettre à jour</string>
     <string name="pc_copied">Copié sur %1$s</string>
     <string name="copy">Copier</string>
     <string name="copied">Copié</string>

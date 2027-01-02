@@ -9,10 +9,8 @@
 // macOS : signature ad-hoc de l'app. Sans aucune signature, macOS sur Apple
 // Silicon refuse d'ouvrir l'app téléchargée avec « Flitdrop est endommagé et ne
 // peut pas être ouvert ». Une signature ad-hoc (codesign -s -) suffit à la rendre
-// lançable : il restera l'avertissement « développeur non identifié », normal
-// tant que l'app n'est pas notariée. Depuis macOS 15, le clic droit > Ouvrir ne
-// suffit plus : on ouvre l'app une fois, puis Réglages Système >
-// Confidentialité et sécurité > Ouvrir quand même.
+// lançable. C'est l'état des essais : avant de publier, notarize-mac.mjs remplace
+// cette signature par celle de Developer ID et fait valider l'app par Apple.
 //
 // Linux : lanceur pour l'AppImage. Dans une AppImage, l'assistant de bac à sable
 // de Chromium (chrome-sandbox) ne peut pas être setuid root, et Ubuntu 24.04+
@@ -86,7 +84,5 @@ exports.default = async function afterPack(context) {
     throw new Error(`signature ad-hoc de ${appName}.app échouée : ${e.message}`)
   }
   console.log(`  • signature ad-hoc appliquée à ${appName}.app et vérifiée`)
-  console.log(
-    '  • 1er lancement (app non notariée) : ouvrir l’app une fois, puis Réglages Système > Confidentialité et sécurité > Ouvrir quand même'
-  )
+  console.log('  • pour la publier : node notarize-mac.mjs (signature et validation par Apple)')
 }

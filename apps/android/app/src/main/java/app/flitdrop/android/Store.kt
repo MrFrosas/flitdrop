@@ -114,6 +114,11 @@ class Prefs(context: Context) {
     var lastComputer: String
         get() = p.getString("last", "") ?: ""
         set(v) = p.edit().putString("last", v).apply()
+
+    /** Dernière fois que l'app a cherché une nouvelle version. */
+    var updateChecked: Long
+        get() = p.getLong("updateChecked", 0)
+        set(v) = p.edit().putLong("updateChecked", v).apply()
 }
 
 fun JSONObject.str(key: String): String? = (opt(key) as? String)?.takeIf { it.isNotEmpty() }

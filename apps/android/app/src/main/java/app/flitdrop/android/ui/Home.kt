@@ -1,6 +1,8 @@
 package app.flitdrop.android.ui
 
 import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
@@ -87,6 +89,7 @@ fun Home(computers: List<Computer>, selected: Computer, allowed: Boolean, onSele
     val sent by context.app.sender.works.collectAsStateWithLifecycle()
     val got by context.app.receiver.works.collectAsStateWithLifecycle()
     val clip by context.app.receiver.pcClip.collectAsStateWithLifecycle()
+    val newer by context.app.updates.newer.collectAsStateWithLifecycle()
     val works = (sent + got).sortedWith(compareByDescending<Work> { it.live }.thenByDescending { it.at }).take(6)
     val link by context.app.peers[selected.id].link.collectAsStateWithLifecycle()
 
@@ -112,6 +115,11 @@ fun Home(computers: List<Computer>, selected: Computer, allowed: Boolean, onSele
                 Line(Kind.ofText(c.text).icon, stringResource(R.string.pc_copied, c.computer), c.text.trim().take(160)) { Pill(stringResource(R.string.copy)) { copy(context, c.text) } }
             }
             works.forEach { WorkLine(it) }
+            newer?.let { n ->
+                Line(R.drawable.f_app, stringResource(R.string.newer), stringResource(R.string.version, n.version)) {
+                    Pill(stringResource(R.string.update)) { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(n.url))) } }
+                }
+            }
             if (works.isNotEmpty() && works.none { it.live }) Quiet(stringResource(R.string.a_clear), Modifier.align(Alignment.CenterHorizontally), Ink.muted) {
                 context.app.sender.clear()
                 context.app.receiver.clear()
@@ -121,7 +129,7 @@ fun Home(computers: List<Computer>, selected: Computer, allowed: Boolean, onSele
     Screen {
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val wide = maxWidth >= 840.dp || (maxWidth > maxHeight && maxHeight < 560.dp)
-            val busy = works.isNotEmpty() || clip?.computerId == selected.id
+            val busy = works.isNotEmpty() || clip?.computerId == selected.id || newer != null
             val art = minOf(if (wide) maxWidth * .28f else maxWidth * .68f, maxHeight * if (wide && maxHeight < 560.dp) .22f else if (!busy || wide) .42f else if (maxHeight < 640.dp) .2f else .3f, 340.dp)
             val hero: @Composable (Modifier) -> Unit = { m ->
                 Column(m, Arrangement.Center, Alignment.CenterHorizontally) {

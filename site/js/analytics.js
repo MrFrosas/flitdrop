@@ -520,11 +520,12 @@
   // Liens directs vers le fichier de la dernière version (un clic, pas de page
   // GitHub à fouiller). Les href statiques restent la page des versions si l'API
   // est injoignable ou limitée : jamais de cul-de-sac.
-  // data-dl : windows | mac | linux | auto (système du visiteur) ; data-dl-file
+  // data-dl : windows | mac | linux | android | auto (système du visiteur) ; data-dl-file
   // force un fichier précis (mac-x64, linux-appimage...).
   var RELEASE_API = 'https://api.github.com/repos/MrFrosas/flitdrop/releases/latest';
   var FILE_RE = {
     windows: /^Flitdrop-Setup-[\d.]+\.exe$/,
+    android: /^Flitdrop-[\d.]+\.apk$/,
     'mac-arm64': /-arm64\.dmg$/,
     'mac-x64': /-x64\.dmg$/,
     'linux-deb': /\.deb$/,
