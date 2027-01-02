@@ -12,6 +12,8 @@
 //     30 jours glissants) ;
 //   - used_challenges : codes de restauration déjà utilisés (usage unique partout) ;
 //   - counters : plafonds partagés entre isolats (par adresse e-mail, par jour) ;
+//   - play_purchases : achats faits dans l'app Android (client interne -> jeton d'achat
+//     Google), pour relire chez Google un remboursement au renouvellement ;
 //   - withdrawals : rétractations reçues par le formulaire de /refund, avec leur date
 //     et leur heure de réception (preuve, gardée 3 ans) ;
 //   - price_cache : prix localisé par pays (aperçu Paddle), gardé 6 heures.
@@ -44,6 +46,7 @@ export const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS counters (key TEXT PRIMARY KEY, n INTEGER NOT NULL, expires_at INTEGER NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS withdrawals (id TEXT PRIMARY KEY, received_at INTEGER NOT NULL, name TEXT NOT NULL, email TEXT NOT NULL, order_ref TEXT, lang TEXT NOT NULL, ack_sent INTEGER NOT NULL DEFAULT 0)`,
   `CREATE TABLE IF NOT EXISTS price_cache (country TEXT PRIMARY KEY, currency TEXT NOT NULL, display TEXT NOT NULL, display_early TEXT NOT NULL, ok INTEGER NOT NULL, fetched_at INTEGER NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS play_purchases (customer_id TEXT PRIMARY KEY, purchase_token TEXT NOT NULL, created_at INTEGER NOT NULL)`,
 ]
 
 // Panne de la base : les points d'entrée répondent 503 (jamais de licence, jamais
@@ -162,6 +165,16 @@ export async function rememberCustomer(db, cus, customerId) {
 export async function customerIdByCus(db, cus) {
   const row = await guard(db.prepare('SELECT customer_id FROM customers WHERE cus = ?1').bind(cus).first(), 'customer_read')
   return row && typeof row.customer_id === 'string' ? row.customer_id : null
+}
+
+// Achat fait dans l'app Android (le jeton d'achat ne change jamais).
+export async function rememberPlayPurchase(db, customerId, purchase) {
+  await guard(db.prepare('INSERT OR IGNORE INTO play_purchases (customer_id, purchase_token, created_at) VALUES (?1, ?2, ?3)').bind(customerId, purchase, nowSec()).run(), 'play_write')
+}
+
+export async function playPurchaseOf(db, customerId) {
+  const row = await guard(db.prepare('SELECT purchase_token FROM play_purchases WHERE customer_id = ?1').bind(customerId).first(), 'play_read')
+  return row && typeof row.purchase_token === 'string' ? row.purchase_token : null
 }
 
 // --- appareils --------------------------------------------------------------------------

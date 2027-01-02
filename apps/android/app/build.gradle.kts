@@ -39,6 +39,14 @@ android {
     // les trois langues restent dans l'app : on peut en changer sans rien télécharger
     bundle { language { enableSplit = false } }
 
+    // site : téléchargée sur flitdrop.com, sans rien de Google. play : la même app,
+    // plus l'achat de Flitdrop Pro par Google Play (src/play).
+    flavorDimensions += "store"
+    productFlavors {
+        create("site") { dimension = "store"; isDefault = true }
+        create("play") { dimension = "store" }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = true
@@ -75,6 +83,9 @@ dependencies {
     implementation(libs.okhttp)
     implementation(libs.zxing)
     implementation(libs.tink)
+    "playImplementation"(libs.billing)
+    // la bibliothèque d'achat amène un Fragment trop ancien pour le choix de photos
+    "playImplementation"(libs.fragment)
     testImplementation(libs.junit)
     testImplementation(libs.json)
 }

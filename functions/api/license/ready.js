@@ -7,11 +7,14 @@
 //
 // checks.* : "ok", "missing" (absent), "wrong_env" (valeur de l'autre environnement),
 // "invalid" (mal formé), "wrong_key" (clé de signature qui n'est pas celle de l'app),
+// androidSale (à part, ne compte pas dans ready) : "off" (PLAY_SERVICE_ACCOUNT absent),
+// "ok" (Google accepte la clé pour cette app), "invalid", "denied" ou "unavailable".
 // "denied" (Paddle refuse : droit manquant), "not_found" (prix ou remise inconnus de
 // ce compte Paddle), "unavailable" (Paddle injoignable, à refaire plus tard).
 import { readLicenseEnv, hostAllowed, decodeSigningKey } from '../../_lib/license/config.js'
 import { publicKeyBase64 } from '../../_lib/license/crypto.js'
 import { createPaddle, PaddleError } from '../../_lib/license/paddle.js'
+import { playPurchase } from '../../_lib/license/play.js'
 import { json, methodNotAllowed, tooMany, clientIp, hit } from '../../_lib/license/http.js'
 
 // Clés publiques embarquées dans l'app (packages/core/src/license-key.ts) : la clé de
@@ -47,6 +50,18 @@ async function paddleChecks(cfg, checks) {
   const body = { items: [{ price_id: cfg.priceId, quantity: 1 }], address: { country_code: 'FR' } }
   await probe('paddlePrice', () => paddle.post('/pricing-preview', body))
   if (cfg.earlyDiscountId) await probe('paddleDiscount', () => paddle.post('/pricing-preview', { ...body, discount_id: cfg.earlyDiscountId }))
+}
+
+// Question posée à Google sur un achat inventé : « inconnu » prouve que la clé est acceptée.
+async function androidSale(env, cfg) {
+  if (!env || typeof env.PLAY_SERVICE_ACCOUNT !== 'string' || !env.PLAY_SERVICE_ACCOUNT.trim()) return 'off'
+  if (!cfg.play) return 'invalid'
+  try {
+    await playPurchase(cfg.play, 'flitdrop-ready-check-0000')
+    return 'ok'
+  } catch (err) {
+    return err && (err.status === 401 || err.status === 403 || err.code === 'oauth' || err.code === 'service_key') ? 'denied' : 'unavailable'
+  }
 }
 
 export async function onRequest({ request, env }) {
@@ -119,6 +134,7 @@ export async function onRequest({ request, env }) {
       launchedAt: cfg.launchedAt || null,
       env: cfg.paddleEnv || null,
       checks,
+      androidSale: await androidSale(env, cfg),
     },
     200,
     { 'cache-control': 'public, max-age=300' },

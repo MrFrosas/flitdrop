@@ -80,6 +80,7 @@ test('config : réglages publics quand tout est là, aucun secret, prix de lance
     priceId: 'pri_pro',
     earlyDiscountId: 'dsc_early',
     launchedAt: '2026-10-15T00:00:00.000Z',
+    playEnabled: false,
     trialDays: 14,
     earlyDays: 30,
     displayPrice: { EUR: '5,99 €', USD: '$5.99', GBP: '£5.49' },
@@ -144,7 +145,7 @@ test('schéma : docs/licence-schema.sql est la copie exacte de celui du code, et
   resetLicenseState()
   assert.equal((await call(claimRoute, { secret: SECRET, device: DEV })).status, 200)
   const tables = T.db.rows("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name").map((r) => r.name)
-  assert.deepEqual(tables, ['claim_devices', 'counters', 'customers', 'devices', 'price_cache', 'purchases', 'registrations', 'used_challenges', 'withdrawals'])
+  assert.deepEqual(tables, ['claim_devices', 'counters', 'customers', 'devices', 'play_purchases', 'price_cache', 'purchases', 'registrations', 'used_challenges', 'withdrawals'])
 })
 
 test('config : prix localisé par pays, demandé par le serveur à Paddle, en cache 6 heures', async () => {

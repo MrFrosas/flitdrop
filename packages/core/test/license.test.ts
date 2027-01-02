@@ -1031,6 +1031,42 @@ describe('achat', () => {
     expect(r.lic.card()).toBeNull()
   })
 
+  it('achat fait dans l’app Android : vérifié par le serveur, débloque cet ordinateur ; rien de retiré sur un doute', async () => {
+    const purchase = 'abcdefghijklmnop.AO-J1Oz_achat'
+    let answer: { status: number; body?: unknown } = { status: 503 }
+    let sale = false
+    const net = fakeFetch({ 'GET /api/license/config': () => { const c = configOn(); return { ...c, body: { ...(c as { body: object }).body, playEnabled: sale } } }, 'POST /api/license/play': () => answer })
+    const r = await rig({ fetchImpl: net.f })
+    await r.lic.refreshConfig()
+    expect(r.lic.playSale()).toBe(false)
+    sale = true
+    await r.lic.refreshConfig()
+    expect(r.lic.playSale()).toBe(true)
+    const asked = () => net.calls.filter((c) => c.key === 'POST /api/license/play')
+    for (const bad of [undefined, 3, 'court', 'a b'.repeat(20), 'x'.repeat(1501)]) expect(await r.lic.redeemPlay(bad)).toBe('refused')
+    expect(asked()).toHaveLength(0)
+    expect(await r.lic.redeemPlay(purchase)).toBe('busy')
+    answer = { status: 202, body: { pending: true } }
+    expect(await r.lic.redeemPlay(purchase)).toBe('pending')
+    answer = { status: 403, body: { error: 'cancelled' } }
+    expect(await r.lic.redeemPlay(purchase)).toBe('refused')
+    answer = { status: 403, body: { error: 'too_many_devices' } }
+    expect(await r.lic.redeemPlay(purchase)).toBe('devices')
+    answer = { status: 200, body: { token: 'faux.jeton' } }
+    expect(await r.lic.redeemPlay(purchase)).toBe('busy')
+    expect(r.lic.plan()).not.toBe('pro')
+    answer = { status: 200, body: { token: tokenFor(DEV_A, clock, 30) } }
+    expect(await r.lic.redeemPlay(purchase)).toBe('unlocked')
+    expect(r.lic.plan()).toBe('pro')
+    expect(r.lic.playSale()).toBe(false)
+    expect(asked().at(-1)?.body).toEqual({ purchase, device: DEV_A })
+    // déjà Pro : plus aucune demande ; le jeton d'achat n'est gardé nulle part
+    const n = asked().length
+    expect(await r.lic.redeemPlay(purchase)).toBe('unlocked')
+    expect(asked()).toHaveLength(n)
+    expect(JSON.stringify(r.cfg) + JSON.stringify(r.events)).not.toContain(purchase)
+  })
+
   it('30 minutes au plus en automatique ; « J’ai payé » marche toujours', async () => {
     const net = fakeFetch({ 'GET /api/license/config': () => configOn(), 'POST /api/license/claim': () => ({ status: 202 }) })
     const r = await rig({ fetchImpl: net.f })

@@ -1460,7 +1460,8 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
     if (dev.status !== 'active' && req.path !== '/hello') return res.status(403).json({ code: 'authRefused' })
     // en pause (gratuit : un appareil de chaque sorte) ; un envoi déjà
     // commencé finit toujours
-    if (dev.status === 'active' && !RUNNING_TRANSFER_ROUTE.test(req.path) && pausedIds().has(dev.id)) return res.status(402).json({ code: 'deviceLimit', error: 'device_limit' })
+    // l'achat de Pro passe toujours : c'est lui qui réveille l'appareil
+    if (dev.status === 'active' && req.path !== '/pro' && !RUNNING_TRANSFER_ROUTE.test(req.path) && pausedIds().has(dev.id)) return res.status(402).json({ code: 'deviceLimit', error: 'device_limit' })
     next()
   })
 
@@ -1596,6 +1597,15 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
         aad(dev.id, 'hello:res')
       ),
     })
+  })
+
+  // Flitdrop Pro dans l'app Android : où en est cet ordinateur, et l'achat
+  // Google que le téléphone lui confie (`purchase`, vérifié par flitdrop.com)
+  app.post('/api/phone/pro', jsonSmall, phoneAuth('pro'), async (req, res) => {
+    const { dev, key, payload } = wd(req)
+    devices.touch(dev.id)
+    const result = payload.purchase === undefined ? undefined : await license.redeemPlay(payload.purchase).catch(() => 'busy' as const)
+    res.json({ p: sealJSON(key, { plan: license.plan(), sale: license.playSale(), result }, aad(dev.id, 'pro:res')) })
   })
 
   // l'autre ordinateur retire la liaison : elle part des deux côtés

@@ -28,6 +28,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -84,7 +85,7 @@ private fun Duo(size: Dp) = Box(Modifier.size(size * 1.45f, size)) {
 }
 
 @Composable
-fun Home(computers: List<Computer>, selected: Computer, allowed: Boolean, onSelect: (Computer) -> Unit, onSend: () -> Unit, onSettings: () -> Unit, onLink: () -> Unit, onAllow: () -> Unit) {
+fun Home(computers: List<Computer>, selected: Computer, allowed: Boolean, onSelect: (Computer) -> Unit, onSend: () -> Unit, onSettings: () -> Unit, onLink: () -> Unit, onAllow: () -> Unit, onPro: () -> Unit) {
     val context = LocalContext.current
     val sent by context.app.sender.works.collectAsStateWithLifecycle()
     val got by context.app.receiver.works.collectAsStateWithLifecycle()
@@ -92,6 +93,14 @@ fun Home(computers: List<Computer>, selected: Computer, allowed: Boolean, onSele
     val newer by context.app.updates.newer.collectAsStateWithLifecycle()
     val works = (sent + got).sortedWith(compareByDescending<Work> { it.live }.thenByDescending { it.at }).take(6)
     val link by context.app.peers[selected.id].link.collectAsStateWithLifecycle()
+
+    val sale by context.app.pro.open.collectAsStateWithLifecycle()
+    val price by context.app.pro.price.collectAsStateWithLifecycle()
+    val bought by context.app.pro.bought.collectAsStateWithLifecycle()
+    val buyable = selected.id in sale && (price != null || bought != null)
+    val held = works.any { it.phase == Phase.Limit }
+    // demandé à l'ordinateur quand on le retrouve, et quand sa limite arrête un envoi
+    LaunchedEffect(selected.id, link, held, bought) { if (allowed && !selected.removed) context.app.pro.look(selected.id) }
 
     val state: @Composable () -> Unit = {
         when {
@@ -114,7 +123,7 @@ fun Home(computers: List<Computer>, selected: Computer, allowed: Boolean, onSele
             clip?.takeIf { it.computerId == selected.id }?.let { c ->
                 Line(Kind.ofText(c.text).icon, stringResource(R.string.pc_copied, c.computer), c.text.trim().take(160)) { Pill(stringResource(R.string.copy)) { copy(context, c.text) } }
             }
-            works.forEach { WorkLine(it) }
+            works.forEach { WorkLine(it, onPro.takeIf { buyable }) }
             newer?.let { n ->
                 Line(R.drawable.f_app, stringResource(R.string.newer), stringResource(R.string.version, n.version)) {
                     Pill(stringResource(R.string.update)) { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(n.url))) } }
@@ -155,6 +164,7 @@ fun Home(computers: List<Computer>, selected: Computer, allowed: Boolean, onSele
                 }
                 Box(Modifier.fillMaxWidth().padding(bottom = 16.dp, top = 4.dp), Alignment.Center) { button() }
             }
+            if (buyable && !held) ProPill(stringResource(R.string.pro_short), Modifier.align(Alignment.TopStart).padding(start = 16.dp, top = 4.dp), onPro)
             IconButton(R.drawable.art_gear, stringResource(R.string.settings), Modifier.align(Alignment.TopEnd).padding(end = 8.dp, top = 4.dp), 32.dp, onSettings)
         }
     }
@@ -211,7 +221,7 @@ fun Bar(fraction: Float, modifier: Modifier = Modifier) {
 
 /** Un envoi ou une réception : où il en est, et la seule chose utile à faire. */
 @Composable
-fun WorkLine(w: Work) {
+fun WorkLine(w: Work, onPro: (() -> Unit)? = null) {
     val context = LocalContext.current
     val sub = when (w.phase) {
         Phase.Running -> listOfNotNull(
@@ -230,6 +240,7 @@ fun WorkLine(w: Work) {
     Line(w.kind.icon, w.title, sub, m.semantics { if (!w.live) liveRegion = LiveRegionMode.Polite }, if (w.live && w.text == null) w.fraction else null, w.phase == Phase.Failed, 4) {
         when {
             w.live -> IconButton(R.drawable.ic_close, stringResource(R.string.cancel)) { if (w.incoming) context.app.receiver.cancel(w.id) else context.app.sender.cancel(w.id) }
+            w.phase == Phase.Limit && onPro != null -> ProPill(stringResource(R.string.pro_short), onClick = onPro)
             w.phase == Phase.Done && w.incoming && viewIntent(w) != null -> Pill(stringResource(R.string.open)) {
                 try {
                     context.startActivity(viewIntent(w))

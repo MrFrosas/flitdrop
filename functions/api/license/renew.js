@@ -16,10 +16,22 @@
 import { readLicenseEnv } from '../../_lib/license/config.js'
 import { json, methodNotAllowed, badRequest, tooMany, disabled, undetermined, failClosed, readJsonBody, clientIp, isHex32, hitAll, nowSec } from '../../_lib/license/http.js'
 import { createPaddle, customerPurchaseState } from '../../_lib/license/paddle.js'
-import { openDb, customerIdByCus, deviceState, touchDevice } from '../../_lib/license/db.js'
+import { playPurchase, isPlayCustomer } from '../../_lib/license/play.js'
+import { openDb, playPurchaseOf, customerIdByCus, deviceState, touchDevice } from '../../_lib/license/db.js'
 import { signToken, verifyToken, deviceHash } from '../../_lib/license/crypto.js'
 
 const MAX_TOKEN_AGE_SEC = 365 * 86400
+
+// État de l'achat chez celui qui l'a encaissé : Google (app Android) ou Paddle.
+// Google : seul un achat annulé est une preuve ; clé retirée ou jeton inconnu, non.
+async function purchaseState(db, cfg, customerId) {
+  if (!isPlayCustomer(customerId)) return customerPurchaseState(createPaddle(cfg), cfg, customerId)
+  const bought = await playPurchaseOf(db, customerId)
+  if (!bought || !cfg.play) return 'none'
+  const { state } = await playPurchase(cfg.play, bought)
+  return state === 'valid' ? 'valid' : state === 'cancelled' ? 'revoked' : 'none'
+}
+
 const revoked = () => json({ error: 'revoked' }, 403)
 
 export async function onRequest({ request, env }) {
@@ -56,8 +68,7 @@ export async function onRequest({ request, env }) {
     if (st === 'evicted') return revoked()
     if (st !== 'active') return undetermined()
 
-    const paddle = createPaddle(cfg)
-    const purchase = await customerPurchaseState(paddle, cfg, customerId)
+    const purchase = await purchaseState(db, cfg, customerId)
     if (purchase === 'revoked') return revoked()
     if (purchase !== 'valid') {
       console.error('license renew: no purchase found for a known customer')

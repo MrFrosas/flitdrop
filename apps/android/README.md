@@ -7,12 +7,15 @@ App native (Kotlin, Jetpack Compose), Android 8 et plus. Envoie et reçoit en di
 Il faut un JDK 21 et le SDK Android (`ANDROID_HOME`), plateforme 37.2.
 
 ```sh
-./gradlew :app:testDebugUnitTest :app:assembleDebug
-./gradlew :app:assembleRelease :app:lintRelease
+./gradlew :app:testSiteDebugUnitTest :app:assembleSiteDebug
+./gradlew :app:assembleSiteRelease :app:lintSiteRelease
+./gradlew :app:bundlePlayRelease :app:lintPlayRelease
 ```
 
-- `app/build/outputs/apk/debug/app-debug.apk`
-- `app/build/outputs/apk/release/app-release.apk`
+Deux éditions de la même app :
+
+- **site** : `app/build/outputs/apk/site/release/app-site-release.apk`, à publier sous le nom `Flitdrop-X.Y.Z.apk`. Rien de Google dedans.
+- **play** : `app/build/outputs/bundle/playRelease/app-play-release.aab`, pour Google Play. Elle vend Flitdrop Pro (produit `flitdrop_pro`, `src/play/PlayShop.kt`). En debug, un faux magasin sans argent (`src/playDebug`) permet d'essayer l'écran.
 
 La signature release est lue hors du dépôt (voir `app/build.gradle.kts`). Ne jamais ajouter la clé ou son mot de passe ici.
 
@@ -21,6 +24,7 @@ La signature release est lue hors du dépôt (voir `app/build.gradle.kts`). Ne j
 - `Sender.kt`, `SendService` : file d'envoi sur disque, morceaux chiffrés, reprise (`resume`).
 - `Receiver.kt`, `ReceiveService.kt` : réception vers MediaStore, reprise (`dlresume`), option « Rester prêt à recevoir ».
 - `ShareActivity.kt`, `Shortcuts.kt`, `ClipTile.kt` : menu Partager, partage direct, tuile du presse-papiers.
+- `Pro.kt`, `ui/ProSheet.kt` : Flitdrop Pro. L'achat est confié à l'ordinateur relié, qui le fait vérifier par flitdrop.com (voir `docs/licence.md`).
 - `Crypto.kt`, `Peer.kt`, `Linker.kt`, `Lan.kt`, `Nearby.kt` : protocole de `packages/core`.
 - `ui/Kit.kt` : couleurs claires et de nuit, mêmes jetons que `apps/ios/Shared/Look.swift`.
 
