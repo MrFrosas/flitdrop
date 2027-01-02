@@ -109,7 +109,12 @@ if ($Partie -eq 'faux') {
 
   Write-Host '== vrai Explorateur (pour information : dépend du bureau du serveur) =='
   Liste $deux
+  # l'ancien menu (registre) à côté du nouveau, comme chez une vraie personne
+  $reg = 'HKCU\Software\Classes\*\shell\Flitdrop'
+  reg.exe add $reg /v MUIVerb /d 'Ancien Flitdrop' /f | Out-Null
+  reg.exe add "$reg\command" /ve /d "`"$racine\Flitdrop.exe`" `"%1`"" /f | Out-Null
   try { & "$PSScriptRoot\explorateur.ps1" -Fichier $fichiers[1] -Images (Join-Path $ici 'obj\captures') -Recu $recu } catch { Write-Host "    explorateur : $_" }
+  reg.exe delete $reg /f | Out-Null
 
   Write-Host '== retrait =='
   PS5 "Get-AppxPackage -Name $nom | Remove-AppxPackage"
