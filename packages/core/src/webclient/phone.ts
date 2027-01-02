@@ -1297,7 +1297,7 @@ async function downloadInto(item: OutboxItem, li: HTMLLIElement): Promise<boolea
     if (blob.type.startsWith('image/')) {
       const img = $('imgPreview') as HTMLImageElement
       img.src = url
-      $('imgModal').classList.remove('hidden')
+      openSheet('imgModal')
     } else {
       const a = document.createElement('a')
       a.href = url
@@ -1505,7 +1505,7 @@ async function runSpeedTest() {
 function openSpeedSheet() {
   $('menuSheet').classList.add('hidden')
   $('speedIntro').textContent = t('st.intro', { name: hello?.desktopName ?? '' })
-  $('speedSheet').classList.remove('hidden')
+  openSheet('speedSheet')
 }
 
 // ---------- un conseil à la fois ----------
@@ -1577,7 +1577,7 @@ function openInstall() {
     return
   }
   $('installSteps').textContent = t(isIOS() ? 'ph.install.ios' : 'ph.install.android')
-  $('installSheet').classList.remove('hidden')
+  openSheet('installSheet')
 }
 
 // ---------- feuilles ----------
@@ -1587,7 +1587,16 @@ function closeImg() {
   if (img.src.startsWith('blob:')) URL.revokeObjectURL(img.src)
   img.removeAttribute('src')
 }
+/** La feuille se pose à la hauteur où en est la page. Un élément « fixed »
+ *  s'arrête au-dessus de la barre flottante de Safari, et laisse un vide. */
+function openSheet(id: string) {
+  const s = $(id)
+  s.style.top = `${Math.max(0, window.scrollY)}px`
+  s.classList.remove('hidden')
+  document.documentElement.classList.add('sheeted')
+}
 function closeSheets() {
+  document.documentElement.classList.remove('sheeted')
   for (const s of document.querySelectorAll('.sheet:not(.hidden)')) {
     s.classList.add('hidden')
     if (s.id === 'imgModal') closeImg()
@@ -1679,7 +1688,7 @@ function initUI() {
       void sendFiles(list)
     }
   const android = platformLabel().platform === 'android'
-  $('btnPick').onclick = () => (android ? $('pickSheet').classList.remove('hidden') : files.click())
+  $('btnPick').onclick = () => (android ? openSheet('pickSheet') : files.click())
   $('btnPhotos').onclick = () => {
     closeSheets()
     photos.click()
@@ -1694,7 +1703,7 @@ function initUI() {
   const btnSend = $('btnSendText') as unknown as HTMLButtonElement
   txt.oninput = () => (btnSend.disabled = !txt.value.trim())
   $('btnText').onclick = () => {
-    $('textSheet').classList.remove('hidden')
+    openSheet('textSheet')
     txt.focus()
   }
   btnSend.onclick = async () => {
@@ -1759,7 +1768,7 @@ function initUI() {
   }
   $('btnMenu').onclick = () => {
     $('btnInstall').classList.toggle('hidden', isStandalone() || inAppBrowser() || platformLabel().platform === 'web')
-    $('menuSheet').classList.remove('hidden')
+    openSheet('menuSheet')
   }
   $('btnInstall').onclick = openInstall
   $('btnSpeed').onclick = openSpeedSheet

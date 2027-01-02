@@ -46,7 +46,10 @@
 * { box-sizing: border-box; margin: 0; -webkit-tap-highlight-color: transparent; }
 /* la couleur du haut : Safari la prolonge derrière l'heure */
 html { background: var(--sky-a); -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
-body { min-height: 100vh; min-height: 100dvh; font: 400 16px/24px var(--text); color: var(--ink); overflow-x: hidden; -webkit-font-smoothing: antialiased; }
+html.sheeted { overflow: hidden; }
+/* le ciel défile avec la page : Safari ne peint pas un fond fixe derrière ses
+   barres. La couleur de fond (le haut du ciel) est celle qu'il met derrière l'heure. */
+body { position: relative; background: linear-gradient(var(--sky-a), transparent 90px) 0 0 / 100% 900px no-repeat, radial-gradient(90% 360px at 50% 270px, var(--glow), transparent 100%) 0 0 / 100% 900px no-repeat, linear-gradient(var(--sky-a), var(--sky-b) 78%) 0 0 / 100% 900px no-repeat, linear-gradient(var(--sky-b), var(--sky-b)) var(--sky-a); min-height: 100vh; min-height: calc(100lvh + 60px); font: 400 16px/24px var(--text); color: var(--ink); overflow-x: hidden; -webkit-font-smoothing: antialiased; }
 .hidden { display: none !important; }
 button, input, select, textarea { font: inherit; color: inherit; }
 button, a { -webkit-user-select: none; user-select: none; touch-action: manipulation; }
@@ -56,8 +59,6 @@ img { display: block; }
 ul { list-style: none; padding: 0; }
 h1 { font: 700 30px/36px var(--title); letter-spacing: -0.02em; text-wrap: balance; overflow-wrap: anywhere; }
 h2 { font: 700 22px/28px var(--title); letter-spacing: -0.015em; overflow-wrap: anywhere; }
-
-.sky { position: fixed; inset: 0; top: -60px; bottom: -60px; z-index: -1; pointer-events: none; background: radial-gradient(90% 46% at 50% 30%, var(--glow), transparent 100%), linear-gradient(var(--sky-a), var(--sky-b) 78%); }
 
 .screen { position: relative; width: 100%; max-width: 560px; margin: 0 auto; padding: 0 20px; padding: calc(env(safe-area-inset-top, 0px) + 8px) calc(env(safe-area-inset-right, 0px) + 20px) calc(env(safe-area-inset-bottom, 0px) + 32px) calc(env(safe-area-inset-left, 0px) + 20px); }
 .lead { color: var(--quiet); font-size: 17px; line-height: 25px; text-wrap: pretty; }
@@ -152,9 +153,8 @@ h2 { font: 700 22px/28px var(--title); letter-spacing: -0.015em; overflow-wrap: 
 .flying { position: fixed; z-index: 5; left: 0; top: 0; width: 56px; height: 56px; pointer-events: none; filter: drop-shadow(0 10px 12px var(--drop)); }
 
 /* ---------- feuilles ---------- */
-/* descend sous la barre flottante de Safari : aucun vide sous la feuille */
-.sheet { position: fixed; inset: 0; bottom: -100px; padding-bottom: 100px; z-index: 10; display: flex; align-items: flex-end; justify-content: center; background: rgba(6, 12, 32, 0.42); animation: fade 0.2s both; }
-.card { width: 100%; max-width: 560px; max-height: 92vh; max-height: 92dvh; overflow: auto; -webkit-overflow-scrolling: touch; display: flex; flex-direction: column; gap: 16px; padding: 24px 20px 24px; padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 24px); border-radius: 28px 28px 0 0; background: linear-gradient(var(--sky-a), var(--sky-b)); text-align: center; box-shadow: 0 100px 0 var(--sky-b); animation: up 0.42s cubic-bezier(0.2, 0.9, 0.25, 1) both; }
+.sheet { position: absolute; left: 0; right: 0; top: 0; height: calc(100vh + 100px); height: calc(100lvh + 100px); padding-bottom: 100px; padding-bottom: calc(100lvh - 100dvh + 100px); z-index: 10; display: flex; align-items: flex-end; justify-content: center; background: rgba(6, 12, 32, 0.42); animation: fade 0.2s both; }
+.card { width: 100%; max-width: 560px; max-height: 92vh; max-height: 92dvh; overflow: auto; -webkit-overflow-scrolling: touch; display: flex; flex-direction: column; gap: 16px; padding: 24px 20px 24px; padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 24px); border-radius: 28px 28px 0 0; background: linear-gradient(var(--sky-a), var(--sky-b)); text-align: center; box-shadow: 0 100px 0 var(--sky-b), 0 200px 0 var(--sky-b); animation: up 0.42s cubic-bezier(0.2, 0.9, 0.25, 1) both; }
 @keyframes fade { from { opacity: 0; } }
 @keyframes up { from { transform: translateY(60%); } }
 .big-row { display: flex; align-items: center; gap: 16px; width: 100%; min-height: 84px; padding: 12px 20px; border: 0; border-radius: 24px; background: var(--panel); box-shadow: inset 0 0 0 1px var(--hair); text-align: left; }
