@@ -54,9 +54,10 @@ describe('premier niveau du clic droit, Windows 11', () => {
     fs.writeFileSync(path.join(dir, 'flitdrop-menu.msix'), '1')
     await syncModernMenu([iphone], { ...o, release: '10.0.19045' }) // Windows 10
     expect(calls).toEqual([])
-    await syncModernMenu([iphone], o) // échec : nouvel essai au lancement suivant
+    expect(await syncModernMenu([iphone], o)).toBe(false) // échec : nouvel essai au lancement suivant
     ok = true
-    await syncModernMenu([iphone], o)
+    expect(await syncModernMenu([iphone], o)).toBe(true)
+    expect(await syncModernMenu([iphone], o)).toBe(true)
     await syncModernMenu([iphone, evil], o)
     expect(calls).toEqual([dir, dir])
     expect(fs.readFileSync(path.join(root, '.flitdrop', 'menu', 'liste-windows.txt'), 'utf8')).toBe(windowsMenuList([iphone, evil], label))

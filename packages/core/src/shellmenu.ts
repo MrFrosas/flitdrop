@@ -119,24 +119,28 @@ const powershell = (script: string, env: Record<string, string>): Promise<boolea
 
 /** Inscrit ou retire le paquet. Rien à faire si ce paquet précis est déjà
  *  inscrit depuis ce dossier : une marque à côté de la DLL le retient, et part
- *  avec elle à la désinstallation. */
-export async function syncModernMenu(targets: MenuTarget[], o: { exe: string; homeDir: string; label: (name: string) => string; release?: string; run?: typeof powershell }): Promise<void> {
+ *  avec elle à la désinstallation. Rend `true` si le menu moderne est en
+ *  place : l'ancien ferait alors doublon dans « Afficher plus d'options ». */
+export async function syncModernMenu(targets: MenuTarget[], o: { exe: string; homeDir: string; label: (name: string) => string; release?: string; run?: typeof powershell }): Promise<boolean> {
   const dir = path.join(path.dirname(o.exe), 'win-menu')
   const msix = path.join(dir, 'flitdrop-menu.msix')
-  if (Number((o.release ?? os.release()).split('.')[2]) < WIN11_BUILD || (process as { windowsStore?: boolean }).windowsStore || !fs.existsSync(msix)) return
+  if (Number((o.release ?? os.release()).split('.')[2]) < WIN11_BUILD || (process as { windowsStore?: boolean }).windowsStore || !fs.existsSync(msix)) return false
   const run = o.run ?? powershell
   const mark = path.join(dir, 'inscrit')
   const before = fs.existsSync(mark) ? fs.readFileSync(mark, 'utf8') : ''
   if (usable(targets).length === 0) {
     if (before && (await run(PS_REMOVE, {}))) fs.rmSync(mark, { force: true })
-    return
+    return false
   }
   const list = path.join(o.homeDir, '.flitdrop', 'menu', 'liste-windows.txt')
   fs.mkdirSync(path.dirname(list), { recursive: true })
   fs.writeFileSync(`${list}.tmp`, windowsMenuList(targets, o.label))
   fs.renameSync(`${list}.tmp`, list)
   const now = `${createHash('sha256').update(fs.readFileSync(msix)).digest('hex')} ${dir}`
-  if (before !== now && (await run(PS_ADD, { FLITDROP_MSIX: msix, FLITDROP_MENU: dir }))) fs.writeFileSync(mark, now)
+  if (before === now) return true
+  if (!(await run(PS_ADD, { FLITDROP_MSIX: msix, FLITDROP_MENU: dir }))) return false
+  fs.writeFileSync(mark, now)
+  return true
 }
 
 /** Grande sélection : les chemins déposés par la DLL (`--envoi=<dépôt>`), pris
@@ -290,13 +294,13 @@ export function syncShellMenu(targets: MenuTarget[], o: ShellMenuOptions): Promi
       if (o.platform === 'darwin' && o.appPath) {
         if (syncMacServices(path.join(o.homeDir, 'Library', 'Services'), targets, o.appPath, o.label)) await run('/System/Library/CoreServices/pbs', ['-update'])
       } else if (o.platform === 'win32') {
-        for (const args of windowsRegistryCalls(targets, o.exe, o.label)) await run('reg.exe', args)
+        const modern = await syncModernMenu(targets, o).catch(() => false)
+        for (const args of windowsRegistryCalls(modern ? [] : targets, o.exe, o.label)) await run('reg.exe', args)
         if (o.sendToDir && o.writeShortcut) {
           const links = windowsSendToLinks(targets)
           for (const f of fs.readdirSync(o.sendToDir)) if (f.endsWith(SENDTO_SUFFIX) && !links.some((l) => l.file === f)) fs.rmSync(path.join(o.sendToDir, f), { force: true })
           for (const l of links) o.writeShortcut(path.join(o.sendToDir, l.file), { target: o.exe, args: l.args, icon: o.exe, iconIndex: 0 })
         }
-        await syncModernMenu(targets, o)
       }
     } catch {
       // menus du système non critiques ; nouvel essai au prochain changement
