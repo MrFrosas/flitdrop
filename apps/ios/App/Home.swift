@@ -81,6 +81,7 @@ struct HomeView: View {
         .sheet(isPresented: $settings) { SettingsView() }
         .sheet(isPresented: $all) { ReceivedView() }
         #if DEBUG
+        #if DEBUG
         .task {
             // photos de la fiche App Store
             if UserDefaults.standard.bool(forKey: "essaiRecus") { try? await Task.sleep(for: .seconds(1)); all = true }
@@ -100,7 +101,10 @@ struct HomeView: View {
                 host.present(v, animated: true)
             }
         }
+        #endif
+        #if DEBUG
         .task { if let f = UserDefaults.standard.string(forKey: "essaiEnvoyer") { send(urls: f.split(separator: "|").map { URL(fileURLWithPath: String($0)) }) } }
+        #endif
         #endif
         .onAppear { if !pcs.contains(where: { $0.id == current }) { current = pcs[0].id } }
         .onChange(of: pcs) { _, p in if !p.contains(where: { $0.id == current }) { current = p.last?.id ?? "" } }
