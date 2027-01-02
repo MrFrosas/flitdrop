@@ -365,9 +365,9 @@ html.anim .home .room-win.reveal.in { transform: none; }
 .win p { display: flex; align-items: center; justify-content: space-between; margin: 0 0 2.6cqi; }
 .win p > b { font: 700 4.4cqi/1.2 'Bricolage Grotesque', system-ui, sans-serif; letter-spacing: -0.02em; }
 .count { display: inline-flex; gap: 0.3em; padding: 0.35em 0.8em; border-radius: 99px; background: #e2ebff; font-size: 3.3cqi; line-height: 1.3; transition: background 0.3s, color 0.3s; }
-.count s { text-decoration: none; color: #55638a; }
+.count small { font-size: inherit; color: #55638a; }
 .count.free { background: #1458f5; color: #fff; }
-.count.free s { display: none; }
+.count.free small { display: none; }
 .shots { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1.6cqi; }
 .shots i { aspect-ratio: 1; border-radius: 2.2cqi; background: url(/assets/world/shots.webp) calc(var(--c) * 33.333%) calc(var(--r) * 50%) / 400% 300%; }
 .s-files .from { left: -1cqi; bottom: 1cqi; width: 27cqi; z-index: 2; }
