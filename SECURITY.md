@@ -7,7 +7,7 @@ Flitdrop moves your files and clipboard between devices, so we take security ser
 Please report vulnerabilities privately, not in a public issue.
 
 - Preferred: open a private security advisory on GitHub, at [github.com/MrFrosas/flitdrop/security/advisories/new](https://github.com/MrFrosas/flitdrop/security/advisories/new).
-- Or email the maintainer at thomasbidault.tb@gmail.com with the details.
+- Or email the maintainer at contact@flitdrop.com with the details.
 
 Please include what you found, the steps to reproduce it, the affected version, and, if you can, a suggested fix. We will acknowledge your report as quickly as we can and keep you posted while we work on it. Please give us a reasonable window to release a fix before any public disclosure.
 
