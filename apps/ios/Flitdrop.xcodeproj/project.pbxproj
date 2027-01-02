@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		02392E22A1FEB82AD138F134 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 2A7CC4BF0F9568539EFA194B /* PrivacyInfo.xcprivacy */; };
 		0406AACE548C25E118EE1971 /* Share.swift in Sources */ = {isa = PBXBuildFile; fileRef = F4B310AFF877F895686BBA09 /* Share.swift */; };
 		04581D5448D16F5696F7B4CC /* Pair.swift in Sources */ = {isa = PBXBuildFile; fileRef = 36732B9975DBDB02308E97F1 /* Pair.swift */; };
 		0CE005686A62FA76810C052A /* CryptoTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 47696FD350687289EE47E993 /* CryptoTests.swift */; };
@@ -28,6 +29,7 @@
 		704A3CE61790CA430E9F24DC /* FlitdropApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0D801AAB0EC878289812D9C1 /* FlitdropApp.swift */; };
 		778BE96C6E3BF93E7856E3BA /* Bricolage-Bold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = B3854353FB4FB8A4F7326555 /* Bricolage-Bold.ttf */; };
 		81BFBB6FE40B0CC2B88DA9A5 /* Onest-Medium.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 109FB13ECCCA05D330028EC2 /* Onest-Medium.ttf */; };
+		87F19374D88DE3AD7119ACE0 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 2A7CC4BF0F9568539EFA194B /* PrivacyInfo.xcprivacy */; };
 		8E5D4AB15766F198A85C44B7 /* ShareViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 84CA2F56D641590942BB7EF1 /* ShareViewController.swift */; };
 		A76ABD7B8DA80871D2ED3A5C /* Inbox.swift in Sources */ = {isa = PBXBuildFile; fileRef = DB664654B41652A69AD9C81B /* Inbox.swift */; };
 		BEFE73BC585DC914BE7BCFB5 /* Store.swift in Sources */ = {isa = PBXBuildFile; fileRef = DEB1801DFE1F512B6E03657A /* Store.swift */; };
@@ -80,6 +82,7 @@
 		182E20858D423B3A33C766E2 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		198F831FE9E2E15804673234 /* Look.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Look.swift; sourceTree = "<group>"; };
 		1D16CEA6008700BB94A62B51 /* FlitdropShare.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = FlitdropShare.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		2A7CC4BF0F9568539EFA194B /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		2F69B1878A248BA0CEC9A2EB /* Bricolage-SemiBold.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "Bricolage-SemiBold.ttf"; sourceTree = "<group>"; };
 		36732B9975DBDB02308E97F1 /* Pair.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Pair.swift; sourceTree = "<group>"; };
 		47696FD350687289EE47E993 /* CryptoTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CryptoTests.swift; sourceTree = "<group>"; };
@@ -121,6 +124,7 @@
 			isa = PBXGroup;
 			children = (
 				D973EEEE0C9A8328CFCF2DFA /* Assets.xcassets */,
+				2A7CC4BF0F9568539EFA194B /* PrivacyInfo.xcprivacy */,
 				8C9DEFFAB8264A4CDE246EE9 /* Fonts */,
 				C5C039B812858FFFC22DBB81 /* InfoPlist.strings */,
 			);
@@ -310,6 +314,7 @@
 				3067B5FB3FBBD7A5841905F5 /* Onest-Medium.ttf in Resources */,
 				0F6C8B6DCFA938B22B26F6B5 /* Onest-Regular.ttf in Resources */,
 				59CF5EAE018F765753AFEA12 /* Onest-SemiBold.ttf in Resources */,
+				02392E22A1FEB82AD138F134 /* PrivacyInfo.xcprivacy in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -324,6 +329,7 @@
 				81BFBB6FE40B0CC2B88DA9A5 /* Onest-Medium.ttf in Resources */,
 				C31A1CF56670427A0B25F33B /* Onest-Regular.ttf in Resources */,
 				335D7EADB3F90F4D2D427259 /* Onest-SemiBold.ttf in Resources */,
+				87F19374D88DE3AD7119ACE0 /* PrivacyInfo.xcprivacy in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
