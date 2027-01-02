@@ -602,6 +602,12 @@ html.anim .dl-card.in .qr { opacity: 1; transform: scale(1); }
 .consent-btn { flex: 1 1 0; min-height: 44px; padding: 10px 16px; border-radius: 999px; border: 1px solid var(--stroke-2);
   background: var(--bg-2); color: var(--ink); font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; transition: background 0.2s ease; }
 .consent-btn:hover { background: #e3ebff; }
+/* computer: one low bar at the bottom, so it never sits on the page content */
+@media (min-width: 900px) {
+  .consent { left: 50%; width: min(1080px, calc(100% - 32px)); margin-left: calc(min(1080px, 100vw - 32px) / -2); flex-direction: row; align-items: center; gap: 24px; padding: 12px 14px 12px 20px; font-size: 13px; line-height: 1.45; }
+  .consent-text { flex: 1; }
+  .consent-btn { min-width: 112px; }
+}
 @media (max-width: 560px) {
   .consent { left: 12px; right: 12px; width: auto; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); padding: 14px; gap: 10px; font-size: 13.5px; }
   /* moved up when it would hide the main download button */
@@ -690,9 +696,9 @@ html.anim .dl-card.in .qr { opacity: 1; transform: scale(1); }
 .pro-fine a, .pro-faq a { color: var(--blue-ink); text-decoration: underline; text-underline-offset: 2px; }
 .pro-plans { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; max-width: 920px; margin: 0 auto; }
 .pro-plan { background: var(--panel); border: 1px solid var(--stroke); border-radius: var(--radius); padding: 30px 28px 10px; }
-.pro-plan--pro { border: 2px solid var(--blue); }
+.pro-plan--pro { border: 2px solid #ffb224; }
 .pro-plan h3 { display: flex; align-items: center; gap: 10px; font-size: 22px; font-weight: 650; margin-bottom: 18px; }
-.pro-badge { font-size: 12px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: #fff; background: var(--blue); border-radius: 999px; padding: 3px 10px; }
+.pro-badge { font-size: 12px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: #2a1500; background: linear-gradient(100deg, #ffb224, #ff8f4d); border-radius: 999px; padding: 3px 10px; }
 .pro-change { max-width: 780px; margin: 0 auto; padding-left: 22px; display: flex; flex-direction: column; gap: 10px; }
 .pro-change li { color: var(--muted); font-size: 16px; }
 .pro-change a { color: var(--blue-ink); text-decoration: underline; text-underline-offset: 2px; }
@@ -834,7 +840,7 @@ html.anim .dl-card.in .qr { opacity: 1; transform: scale(1); }
 .pro-visual .iphone { width: 25%; }
 .page-pro .pro-buy { grid-column: 2; grid-row: 1 / span 2; position: sticky; top: 84px; max-width: none; margin: 0; padding: 32px; border: 0; border-radius: 28px;
   background: #fff; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.06), 0 2px 4px rgba(16, 24, 40, 0.04), 0 30px 70px -28px rgba(0, 72, 160, 0.32); }
-.page-pro .pro-buy::before { content: "Flitdrop Pro"; display: inline-block; margin-bottom: 14px; padding: 4px 11px; border-radius: 999px; background: var(--blue-soft); color: var(--blue); font-size: 13px; font-weight: 650; }
+.page-pro .pro-buy::before { content: "Flitdrop Pro"; display: inline-block; margin-bottom: 14px; padding: 4px 11px; border-radius: 999px; background: linear-gradient(100deg, #ffb224, #ff8f4d); color: #2a1500; font-size: 13px; font-weight: 650; }
 .page-pro .pro-price-amount { font-size: clamp(48px, 6vw, 64px); letter-spacing: -0.04em; }
 .page-pro .pro-msg { border-radius: 16px; }
 .page-pro .pro-actions .btn { width: 100%; }
@@ -849,7 +855,7 @@ html.anim .dl-card.in .qr { opacity: 1; transform: scale(1); }
 .page-pro #compare .eyebrow { text-transform: none; letter-spacing: 0; font-size: 15px; color: var(--blue); }
 .page-pro .pro-plans { gap: 20px; max-width: 900px; }
 .page-pro .pro-plan { border: 0; border-radius: 28px; padding: 34px 32px 18px; background: #fff; }
-.page-pro .pro-plan--pro { box-shadow: 0 0 0 2px var(--blue), 0 30px 60px -30px rgba(20, 88, 245, 0.4); }
+.page-pro .pro-plan--pro { box-shadow: 0 0 0 2px #ffb224, 0 30px 60px -30px rgba(255, 143, 77, 0.5); }
 .page-pro .pro-plan h3 { font-size: 24px; letter-spacing: -0.02em; }
 .page-pro .pro-checks li { padding-left: 30px; }
 .page-pro .pro-checks li::before { content: ""; left: 0; top: 3px; width: 19px; height: 19px; border-radius: 50%; background: var(--signal-soft); }
