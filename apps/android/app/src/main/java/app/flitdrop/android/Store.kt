@@ -120,6 +120,11 @@ class Prefs(context: Context) {
         get() = p.getStringSet("proGiven", null).orEmpty().toSet()
         set(v) = p.edit().putStringSet("proGiven", v).apply()
 
+    /** Envois entièrement réussis, pour demander un avis au bon moment. */
+    var sentWell: Int
+        get() = p.getInt("sentWell", 0)
+        set(v) = p.edit().putInt("sentWell", v).apply()
+
     /** Dernière fois que l'app a cherché une nouvelle version. */
     var updateChecked: Long
         get() = p.getLong("updateChecked", 0)

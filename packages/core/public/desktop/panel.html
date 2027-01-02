@@ -10,19 +10,38 @@
 <body class="panel">
   <header>
     <h1 data-i18n="ph.tab.recv">Reçus</h1>
+    <div class="looks" id="looks" role="group"></div>
     <button class="hbtn icon" id="menu" data-i18n-aria="panel.menu"><svg viewBox="0 0 24 24" aria-hidden="true"><g fill="currentColor"><circle cx="6" cy="12" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="18" cy="12" r="1.9"/></g></svg></button>
   </header>
+  <div class="chips" id="chips" role="radiogroup"></div>
   <div class="going hidden" id="going" role="status"><span id="goingText"></span><i><b id="goingBar"></b></i></div>
-  <main id="wall"></main>
+  <main id="list" tabindex="-1"></main>
   <section class="none hidden" id="none">
-    <img src="/assets/art/devices-s.webp" alt="">
+    <img id="noneArt" src="/assets/art/devices-s.webp" alt="">
     <b id="noneTitle"></b>
     <p id="noneBody"></p>
   </section>
+  <button class="prorow hidden" id="pro"><img src="/assets/art/gem.webp" alt=""><span id="proText"></span><b id="proGo"></b></button>
   <footer>
     <button class="btn" id="app" data-i18n="tray.open">Ouvrir Flitdrop</button>
     <button class="btn primary" id="folder" data-i18n="feed.openFolder">Ouvrir le dossier</button>
   </footer>
+
+  <!-- aperçu : dans le panneau même, photo entière ou vidéo qui joue -->
+  <section class="peek hidden" id="peek" role="dialog" aria-modal="true" aria-labelledby="peekName">
+    <div class="peek-top">
+      <button class="hbtn icon" id="peekBack" data-i18n-aria="common.close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.500 5.500 8 12l6.500 6.500" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <p><b id="peekName"></b><small id="peekSub"></small></p>
+      <button class="hbtn icon" id="peekBig" data-i18n-aria="panel.big"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4.500h5.500V10M10 19.500H4.500V14M19 5l-6 6M5 19l6-6" fill="none" stroke="currentColor" stroke-width="1.900" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    </div>
+    <div class="peek-stage" id="stage"></div>
+    <button class="peek-go prev" id="prev" data-i18n-aria="look.prev"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.500 5.500 8 12l6.500 6.500" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    <button class="peek-go next" id="next" data-i18n-aria="look.next"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.500 5.500 16 12l-6.500 6.500" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    <div class="peek-acts">
+      <button class="btn" id="peekFolder" data-i18n="file.reveal">Afficher dans le dossier</button>
+      <button class="btn primary" id="peekOpen" data-i18n="file.open">Ouvrir</button>
+    </div>
+  </section>
   <script src="panel.js"></script>
 </body>
 </html>

@@ -283,7 +283,9 @@ function openViewer(page) {
 // Panneau de l'icône de la barre (Mac, Windows) : les derniers fichiers reçus,
 // leur dossier, l'application. Ouvert d'un clic, caché dès qu'on clique
 // ailleurs, et fermé pour de bon après deux minutes (il rend sa mémoire).
-const PANEL = { width: 372, height: 500 }
+const PANEL_SIZE = { width: 420, height: 620 }
+// petit écran : jamais plus haut que la place libre
+let PANEL = PANEL_SIZE
 /** @type {import('electron').BrowserWindow | null} */
 let panel = null
 let panelHiddenAt = 0
@@ -292,7 +294,9 @@ function placePanel() {
   const { screen } = require('electron')
   const icon = tray.getBounds()
   const near = icon.width > 0 ? { x: Math.round(icon.x + icon.width / 2), y: Math.round(icon.y + icon.height / 2) } : screen.getCursorScreenPoint()
-  const at = host.panelSpot(icon.width > 0 ? icon : { ...near, width: 1, height: 1 }, screen.getDisplayNearestPoint(near).workArea, PANEL)
+  const area = screen.getDisplayNearestPoint(near).workArea
+  PANEL = { width: PANEL_SIZE.width, height: Math.min(PANEL_SIZE.height, area.height - 16) }
+  const at = host.panelSpot(icon.width > 0 ? icon : { ...near, width: 1, height: 1 }, area, PANEL)
   panel.setBounds({ ...at, ...PANEL })
 }
 function togglePanel() {
@@ -325,7 +329,7 @@ function togglePanel() {
     title: 'Flitdrop',
     backgroundColor: nativeTheme.shouldUseDarkColors ? '#0a1022' : '#f6f9ff',
     // pas de preload : la page n'a besoin que du serveur local
-    webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true },
+    webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, plugins: true },
   })
   // Mac : s'ouvre sur l'espace affiché, même par-dessus une app en plein écran
   if (isMacOS) panel.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true, skipTransformProcessType: true })
@@ -493,6 +497,7 @@ async function checkMacUpdateByHand() {
 // La page demande une action du système (jamais une adresse de sa part)
 function onHostAction(action) {
   if (action === 'openWindow') showWindow()
+  else if (action === 'openPanel' && (!panel || panel.isDestroyed() || !panel.isVisible())) togglePanel()
   else if (action === 'trayMenu' && panel && !panel.isDestroyed()) buildTrayMenu().popup({ window: panel })
   else if (action === 'openMacUpdate' && macUpdate && macUpdate.url) {
     void shell.openExternal(macUpdate.url).catch(() => {})
@@ -772,7 +777,9 @@ if (!gotLock) {
               previewed = true
             },
           }
-        : { openViewer }),
+        : {}),
+      // Windows, Linux, et « Voir en grand » du panneau sur Mac
+      openViewer,
       // autres ordinateurs Flitdrop du réseau, et menus du clic droit
       discovery: true,
       onDevicesChanged: () => syncContextMenu(),

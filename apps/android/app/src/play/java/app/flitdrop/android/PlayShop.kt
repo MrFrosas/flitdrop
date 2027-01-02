@@ -13,6 +13,7 @@ import com.android.billingclient.api.Purchase
 import com.android.billingclient.api.PurchasesUpdatedListener
 import com.android.billingclient.api.QueryProductDetailsParams
 import com.android.billingclient.api.QueryPurchasesParams
+import com.google.android.play.core.review.ReviewManagerFactory
 import kotlinx.coroutines.flow.MutableStateFlow
 
 /**
@@ -74,6 +75,12 @@ class PlayShop(app: App) : Shop, PurchasesUpdatedListener {
         val d = details ?: return refresh()
         val item = BillingFlowParams.ProductDetailsParams.newBuilder().setProductDetails(d).apply { offer(d)?.offerToken?.let(::setOfferToken) }.build()
         client.launchBillingFlow(activity, BillingFlowParams.newBuilder().setProductDetailsParamsList(listOf(item)).build())
+    }
+
+    // la fiche d'avis de Google, dans l'app ; un refus ou une panne ne se voit pas
+    override fun review(activity: Activity) {
+        val reviews = ReviewManagerFactory.create(activity)
+        reviews.requestReviewFlow().addOnSuccessListener { if (!activity.isFinishing) reviews.launchReviewFlow(activity, it) }
     }
 
     override fun onPurchasesUpdated(result: BillingResult, purchases: MutableList<Purchase>?) {

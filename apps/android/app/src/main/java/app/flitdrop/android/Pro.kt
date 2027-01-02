@@ -23,7 +23,13 @@ interface Shop {
     /** Relit le prix et les achats. Jamais d'erreur. */
     fun refresh()
     fun buy(activity: Activity)
+
+    /** Demande d'avis du magasin. C'est lui qui décide de la montrer ou non. */
+    fun review(activity: Activity) = Unit
 }
+
+/** Envois réussis avant chaque demande d'avis. */
+private val REVIEW_AT = listOf(3, 30)
 
 /** Où en est l'achat, dans la feuille Pro. */
 enum class Step { Offer, Working, Done, Pending, Away, Offline, Later, Refused, Devices }
@@ -46,6 +52,16 @@ class Pro(private val app: App, private val shop: Shop?) {
 
     /** L'app s'ouvre. */
     fun refresh() { shop?.refresh() }
+
+    /** Un envoi vient de réussir sous les yeux de la personne : avis demandé au
+     *  3e, puis une seule autre fois. Rien dans l'app de flitdrop.com. */
+    fun sentWell(activity: Activity) {
+        if (shop == null) return
+        val n = app.prefs.sentWell + 1
+        if (n > REVIEW_AT.last()) return
+        app.prefs.sentWell = n
+        if (n in REVIEW_AT) shop.review(activity)
+    }
 
     /** Demande à l'ordinateur s'il est déjà Pro, et lui confie un achat qui l'attendait. */
     suspend fun look(id: String) {

@@ -113,6 +113,11 @@ export interface Config {
   rateState: '' | 'later' | 'done'
   // valeur de okTransfers au moment du premier « Plus tard »
   rateLaterAt: number
+  // astuces et nouvelles de l'accueil (notes.ts) : réglage, déjà vues, et jour
+  // de la dernière astuce refermée (une par jour au plus)
+  tips: boolean
+  notesSeen: string[]
+  tipDay: string
   // ---------- Flitdrop Pro (license.ts) ----------
   // identifiant d'appareil de la licence : empreinte de l'identifiant de la
   // machine (jamais l'identifiant lui-même). Différent de celui calculé au
@@ -306,6 +311,9 @@ export function loadConfig(home: string): Config {
     okTransfers: clampInt(stored.okTransfers, 0, 1_000_000, 0),
     rateState: stored.rateState === 'later' || stored.rateState === 'done' ? stored.rateState : '',
     rateLaterAt: clampInt(stored.rateLaterAt, 0, 1_000_000, 0),
+    tips: stored.tips !== false,
+    notesSeen: Array.isArray(stored.notesSeen) ? stored.notesSeen.filter((x): x is string => typeof x === 'string' && /^[a-z0-9-]{3,44}$/.test(x)).slice(-80) : [],
+    tipDay: typeof stored.tipDay === 'string' ? stored.tipDay.slice(0, 10) : '',
     licenseDeviceId: typeof stored.licenseDeviceId === 'string' && /^[0-9a-f]{32}$/.test(stored.licenseDeviceId) ? stored.licenseDeviceId : '',
     licenseFallbackId: typeof stored.licenseFallbackId === 'string' && /^[0-9a-f]{32}$/.test(stored.licenseFallbackId) ? stored.licenseFallbackId : '',
     licenseState: licenseStateFrom(stored.licenseState),

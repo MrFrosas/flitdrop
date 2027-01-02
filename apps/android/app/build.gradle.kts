@@ -84,6 +84,7 @@ dependencies {
     implementation(libs.zxing)
     implementation(libs.tink)
     "playImplementation"(libs.billing)
+    "playImplementation"(libs.review)
     // la bibliothèque d'achat amène un Fragment trop ancien pour le choix de photos
     "playImplementation"(libs.fragment)
     testImplementation(libs.junit)

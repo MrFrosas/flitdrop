@@ -1,5 +1,6 @@
 package app.flitdrop.android.ui
 
+import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
@@ -30,6 +31,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -61,6 +65,7 @@ import app.flitdrop.android.copy
 import app.flitdrop.android.left
 import app.flitdrop.android.phrase
 import app.flitdrop.android.viewIntent
+import kotlinx.coroutines.delay
 
 /** Premier lancement : une image, une phrase, un bouton. */
 @Composable
@@ -92,6 +97,13 @@ fun Home(computers: List<Computer>, selected: Computer, allowed: Boolean, onSele
     val clip by context.app.receiver.pcClip.collectAsStateWithLifecycle()
     val newer by context.app.updates.newer.collectAsStateWithLifecycle()
     val works = (sent + got).sortedWith(compareByDescending<Work> { it.live }.thenByDescending { it.at }).take(6)
+    val well = sent.count { it.phase == Phase.Done && !it.incoming }
+    var seen by remember { mutableIntStateOf(well) }
+    LaunchedEffect(well) {
+        // la coche d'abord, la demande d'avis ensuite
+        if (well > seen) { delay(1500); (context as? Activity)?.let(context.app.pro::sentWell) }
+        seen = well
+    }
     val link by context.app.peers[selected.id].link.collectAsStateWithLifecycle()
 
     val sale by context.app.pro.open.collectAsStateWithLifecycle()

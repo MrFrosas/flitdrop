@@ -94,6 +94,7 @@ interface State {
     /** icône dans le Dock ; absent ailleurs que dans l'app du Mac */
     showInDock?: boolean
     sounds: boolean
+    tips?: boolean
     clickSounds: boolean
     notifications: boolean
     motion: 'auto' | 'full' | 'reduced'
@@ -111,6 +112,8 @@ interface State {
   }
   /** Flitdrop Pro (absent d'un coeur plus ancien : comme « off ») */
   pro?: ProStateUI
+  /** petite carte de l'accueil : astuce du jour ou mot de l'équipe */
+  note?: Note | null
   /** entrées du presse-papiers gardées mais pas montrées (version gratuite) */
   clipHidden?: number
   /** destinataire proposé quand plusieurs téléphones sont appairés ('all' ou un identifiant) */
@@ -1292,6 +1295,7 @@ function renderSettings() {
     ;($(id) as unknown as HTMLInputElement).checked = v === true
   }
   ;($('setSounds') as unknown as HTMLInputElement).checked = state.config.sounds
+  ;($('setTips') as unknown as HTMLInputElement).checked = state.config.tips !== false
   ;($('setClicks') as unknown as HTMLInputElement).checked = state.config.clickSounds
   ;($('setNotifs') as unknown as HTMLInputElement).checked = state.config.notifications !== false
   ;($('setMotion') as unknown as HTMLSelectElement).value = state.config.motion ?? 'auto'
@@ -1806,6 +1810,69 @@ async function answerRate(action: 'rate' | 'later') {
   void refresh()
 }
 
+// ---------- astuce du jour, mot de l'équipe ----------
+
+type Note = { type: 'tip'; id: string; tip: 'panel' | 'peek' | 'menu' | 'clip' | 'find' | 'folder' } | { type: 'news'; id: string; title: string; body: string; label?: string; do?: 'feedback' | 'pro' | 'link' }
+const TIP_ART = { panel: 'devices-s', peek: 'f-photo', menu: 'f-doc', clip: 'clipboard-s', find: 'clock-s', folder: 'f-zip' }
+const OTHER_CARDS = ['consentCard', 'rateCard', 'proCard', 'fwCard', 'macUpdateCard', 'clipAskCard']
+/** Une seule carte à la fois, sur l'accueil, et toujours la moins pressée. */
+function renderNote() {
+  const n = state?.note
+  const busy = OTHER_CARDS.some((id) => !$(id).classList.contains('hidden')) || !$('welcomeModal').classList.contains('hidden')
+  $('noteCard').classList.toggle('hidden', !n || busy)
+  if (!n || busy) return
+  const mac = hostOs === 'mac'
+  const tip = n.type === 'tip' ? n.tip : null
+  ;($('noteArt') as HTMLImageElement).src = tip ? `/assets/art/${TIP_ART[tip]}.webp` : '/assets/icon.svg'
+  $('noteTitle').textContent = n.type === 'news' ? n.title : t(`tip.${n.tip}.title`)
+  $('noteBody').textContent = n.type === 'news' ? n.body : t(`tip.${n.tip}.body${(n.tip === 'panel' || n.tip === 'menu') && mac ? 'Mac' : ''}`)
+  const label = n.type === 'news' ? n.label : t(tip === 'folder' ? 'tip.turnOn' : 'tip.show')
+  const go = $('btnNoteGo')
+  go.textContent = label ?? ''
+  go.classList.toggle('hidden', !label)
+  // le clic droit et le copier-coller se montrent en dessin animé
+  if (tip === 'menu' || tip === 'clip') go.dataset.demo = tip
+  else delete go.dataset.demo
+}
+const noteDone = (go: boolean) => {
+  const n = state?.note
+  if (!n) return
+  closeDemo()
+  $('noteCard').classList.add('hidden')
+  state!.note = null
+  void postJSON('/note', { id: n.id, go }).catch(() => {})
+}
+function initNote() {
+  $('btnNoteOk').onclick = () => noteDone(false)
+  $('btnNoteOff').onclick = () => {
+    noteDone(false)
+    void postJSON('/settings', { tips: false }).then(() => toast(t('tip.offDone')))
+  }
+  $('btnNoteGo').onclick = (e) => {
+    const n = state?.note
+    if (!n) return
+    if (n.type === 'news') {
+      noteDone(true)
+      if (n.do === 'feedback') void postJSON('/feedback', {}).catch(() => {})
+      else if (n.do === 'pro') void proCheckout('settings')
+      return
+    }
+    if (n.tip === 'menu' || n.tip === 'clip') {
+      e.stopPropagation()
+      return openDemo($('btnNoteGo'))
+    }
+    noteDone(true)
+    if (n.tip === 'panel') void postJSON('/host/action', { action: 'openPanel' }).catch(() => {})
+    else if (n.tip === 'folder') void postJSON('/settings', { openOnReceive: true }).then(() => (toast(t('tip.onDone')), refresh()))
+    else {
+      switchView('activity')
+      const last = state?.history.find((x) => canLook(x))
+      if (n.tip === 'peek' && last) void openLook(last.id)
+      else if (n.tip === 'find') ($('histSearch') as unknown as HTMLInputElement).focus()
+    }
+  }
+}
+
 // Fenêtre cachée (barre des tâches, démarrage caché) : on ne redessine rien
 // pour une page que personne ne voit. On le note et on rattrape d'un coup à la
 // réapparition. Le tout premier chargement passe toujours (state encore vide).
@@ -1822,6 +1889,7 @@ async function refresh() {
   renderRate()
   // une seule demande à la fois
   $('clipAskCard').classList.toggle('hidden', !state.config.clipAsk || ['consentCard', 'rateCard', 'proCard', 'fwCard', 'macUpdateCard'].some((id) => !$(id).classList.contains('hidden')))
+  renderNote()
 }
 
 // ---------- état du système (app de bureau) ----------
@@ -2650,6 +2718,7 @@ function initUI() {
   }
   $('btnRate').onclick = () => void answerRate('rate')
   $('btnRateLater').onclick = () => void answerRate('later')
+  initNote()
   $('btnDevShortcut').onclick = () => {
     $('devModal').classList.add('hidden')
     switchView('settings')
@@ -2798,6 +2867,7 @@ function initUI() {
   auto('setOpenRecv', 'openOnReceive', on)
   auto('setDock', 'showInDock', on)
   auto('setSounds', 'sounds', on)
+  auto('setTips', 'tips', on)
   auto('setClicks', 'clickSounds', on)
   auto('setMotion', 'motion', text)
   auto('setClipHistory', 'clipHistoryEnabled', on)
@@ -3105,6 +3175,9 @@ function renderProSection() {
   const plan = proPlan()
   $('proSection').classList.toggle('hidden', plan === 'off')
   $('btnProChip').classList.toggle('hidden', plan !== 'trial' && plan !== 'free')
+  // version gratuite : où on en est, sous les boutons d'envoi. Rien en Pro.
+  $('homePro').classList.toggle('hidden', plan !== 'free')
+  if (pro) $('homeProText').textContent = t('panel.free', { used: Math.min(pro.used ?? 0, pro.limit ?? 10), limit: pro.limit ?? 10 })
   if (!pro || plan === 'off') return
   const early = plan !== 'pro' && !!pro.earlyPrice && !!pro.price
   $('proStatus').textContent = early
@@ -3116,7 +3189,7 @@ function renderProSection() {
         : t('pro.status.free', { used: pro.used ?? 0, limit: pro.limit ?? 30 })
   $('proGo').classList.toggle('hidden', plan === 'pro')
   $('btnProBuy').textContent = t('pro.buy', { price: proPrice() })
-  $('proChipText').textContent = plan === 'trial' ? tp(lang, 'pro.chip.trial', pro.trialDaysLeft ?? 0) : t('pro.badge')
+  $('proChipText').textContent = plan === 'trial' ? tp(lang, 'pro.chip.trial', pro.trialDaysLeft ?? 0) : t('panel.pro')
   $('btnProChip').title = t('pro.buy', { price: proPrice() })
   renderRestore()
 }
@@ -3312,7 +3385,7 @@ async function proClose() {
 
 function initProUI() {
   $('btnProBuy').onclick = () => void proCheckout('settings')
-  $('btnProChip').onclick = () => void proCheckout('settings')
+  $('btnProChip').onclick = $('homePro').onclick = () => void proCheckout('settings')
   $('btnProClose').onclick = closePro
   $('btnProRestore').onclick = openRestore
   const send = async () => {

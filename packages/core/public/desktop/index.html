@@ -88,6 +88,16 @@
       </div>
     </div>
 
+    <!-- astuce du jour, ou un mot de l'équipe -->
+    <div class="card note-card hidden" id="noteCard">
+      <img id="noteArt" src="/assets/icon.svg" alt="">
+      <div class="note-text"><b class="consent-title" id="noteTitle"></b><p class="cardhint" id="noteBody"></p><button class="consent-more" id="btnNoteOff" type="button" data-i18n="tip.off">Ne plus m’en montrer</button></div>
+      <div class="consent-actions">
+        <button class="btn" id="btnNoteGo" type="button"></button>
+        <button class="btn ghost" id="btnNoteOk" type="button" data-i18n="tip.ok">Compris</button>
+      </div>
+    </div>
+
     <!-- Flitdrop Pro : limite du jour, fin d'essai, paiement, merci. Posée ici,
          ou dans la fiche Pro quand elle est ouverte (desktop.ts). -->
     <div class="card consent-card pro-card hidden" id="proCard">
@@ -119,6 +129,7 @@
         </div>
         <div class="upbar hidden" id="upBar"><span id="upProgress"></span></div>
         <p class="home-hint" id="homeHint" data-i18n="home.hint">Ou dépose-les sur un appareil.</p>
+        <button class="prorow hidden" id="homePro" type="button"><img src="/assets/art/gem.webp" alt=""><span id="homeProText"></span><b data-i18n="panel.pro">Passer à Pro</b></button>
         <div class="lists">
           <div class="hidden" id="feedBox"><h3 class="listtitle" data-i18n="home.recent">À l’instant</h3><ul class="feed" id="feedList"></ul></div>
           <div class="hidden" id="outboxBox"><h3 class="listtitle" data-i18n="home.waitingTitle">En attente sur le téléphone</h3><ul class="hist" id="outboxList"></ul></div>
@@ -230,6 +241,7 @@
         <h2 data-i18n="help.title">Aide et confidentialité</h2>
         <div class="card lines">
           <div class="line"><span class="line-text"><b data-i18n="help.need">Un problème, une idée ?</b><small data-i18n="help.hint">On lit tout : contact@flitdrop.com</small></span><button class="btn" id="btnFeedback" data-i18n="help.feedback">Donner mon avis</button></div>
+        <label class="line"><span class="line-text"><b data-i18n="set.tips">Astuces et nouvelles</b><small data-i18n="set.tipsHint">Une petite carte sur l’accueil, de temps en temps.</small></span><input type="checkbox" class="switch" id="setTips"></label>
         <label class="line"><span class="line-text"><b data-i18n="set.basicStats">Statistiques anonymes de base</b><small data-i18n="set.basicStatsHint">Sans aucun identifiant.</small></span><input type="checkbox" class="switch" id="setBasicStats"></label>
         <label class="line"><span class="line-text"><b data-i18n="set.detailedStats">Statistiques détaillées et rapports d’erreur</b><small data-i18n="set.detailedStatsHint">Avec un identifiant aléatoire de cette installation.</small></span><input type="checkbox" class="switch" id="setTelemetry"></label>
           <div class="line"><button class="consent-more" type="button" data-privacy-link data-i18n="consent.more">En savoir plus</button></div>

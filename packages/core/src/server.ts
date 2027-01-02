@@ -35,6 +35,7 @@ import { createClipboardText, type ClipboardTextBackend } from './clip.js'
 import { ClipHistory, CLIP_MAX_ITEMS } from './cliphistory.js'
 import { secretKind } from './secrets.js'
 import { TransferActivity } from './activity.js'
+import { NEWS_URL, NewsFeed, TIPS, dayKey, newsLink, pickNews, pickTip } from './notes.js'
 import { HOST_ACTIONS, type HostAction, type HostPatch, type HostState } from './host.js'
 import { repairProfiles, type FirewallStatus, type RepairResult } from './firewall.js'
 import { PeerClient, PeerError, claimCode, cleanHosts, cleanPeerLink, isLanHost, type PeerLink, type SendMemo } from './peer.js'
@@ -346,6 +347,8 @@ export interface StartOptions {
   revealPath?: (file: string) => void
   /** App de bureau : aperçu du système (Coup d'œil sur Mac) d'un fichier reçu. */
   previewPath?: (file: string, name: string) => void
+  /** adresse des nouvelles (essais) ; par défaut celle du site, dans l'app de bureau */
+  newsUrl?: string
   /** App de bureau (Windows, Linux) : ouvre l'aperçu dans sa propre grande
    *  fenêtre. `page` : adresse locale, jeton exclu. */
   openViewer?: (page: string) => void
@@ -2428,6 +2431,48 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
     res.json({ ok: true })
   })
 
+  // ---------- astuces et nouvelles (notes.ts) ----------
+  const newsUrl = opts.newsUrl ?? (opts.onHostAction ? NEWS_URL : '')
+  const news = newsUrl ? new NewsFeed(newsUrl, () => hub.broadcast('milestone', {})) : null
+  /** La petite carte de l'accueil : un mot de l'équipe d'abord, sinon l'astuce
+   *  du jour. Rien avant un premier envoi réussi : l'accueil guide déjà. */
+  const noteNow = () => {
+    if (!cfg.tips || !cfg.firstTransferDone) return null
+    const now = Date.now()
+    // une seule carte par jour, astuce ou nouvelle
+    if (cfg.tipDay === dayKey(now)) return null
+    void news?.poll()
+    if (news && !news.ready) return null
+    const said = pickNews(news?.raw, { lang: resolveLang(cfg.lang, langFrom(systemLocale || Intl.DateTimeFormat().resolvedOptions().locale)), version: VERSION, plan: license.state().plan, installedAt: cfg.installedAt, platform: process.platform, seen: cfg.notesSeen, now })
+    if (said) return { type: 'news', ...said }
+    const files = history.list(300).filter((e) => e.kind === 'file' && e.status === 'ok')
+    const tip = pickTip(
+      cfg.notesSeen,
+      {
+        panel: !!opts.onHostAction && process.platform !== 'linux',
+        peek: files.some((e) => e.dir === 'in'),
+        menu: !!opts.onDevicesChanged && cfg.shellMenu,
+        clip: cfg.clipboardAutoPush && license.fullFeatures(),
+        find: files.length >= 8,
+        folder: !!opts.revealPath && !cfg.openOnReceive,
+      }
+    )
+    return tip ? { type: 'tip', id: 'tip-' + tip, tip } : null
+  }
+  admin.post('/note', jsonSmall, (req, res) => {
+    const { id, go } = (req.body ?? {}) as { id?: unknown; go?: unknown }
+    if (typeof id !== 'string' || !/^[a-z0-9-]{3,44}$/.test(id)) return res.status(400).json({ code: 'internal' })
+    const tip = id.startsWith('tip-')
+    if (tip && !(TIPS as readonly string[]).includes(id.slice(4))) return res.status(400).json({ code: 'internal' })
+    const now = noteNow()
+    telemetry.use(tip ? (go === true ? 'tip_go' : 'tip_ok') : go === true ? 'news_go' : 'news_ok')
+    if (!cfg.notesSeen.includes(id)) cfg.notesSeen = [...cfg.notesSeen, id].slice(-80)
+    cfg.tipDay = dayKey(Date.now())
+    saveConfig(home, cfg)
+    // le bouton d'une nouvelle : l'adresse vient du fichier lu, jamais de la page
+    if (go === true && now?.type === 'news' && now.id === id && 'url' in now && newsLink(now.url)) openExternal(now.url!)
+    res.json({ ok: true })
+  })
   admin.get('/state', (_req, res) => {
     res.json({
       product: PRODUCT_NAME,
@@ -2454,6 +2499,7 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
         autoUpdate: cfg.autoUpdate,
         // absent hors app de bureau : pas de clic droit à régler
         sounds: cfg.sounds,
+        tips: cfg.tips,
         clickSounds: cfg.clickSounds,
         notifications: cfg.notifications,
         motion: cfg.motion,
@@ -2472,6 +2518,8 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
       // Flitdrop Pro : plan, limite du jour, carte à montrer (plan « off » :
       // rien d'autre, aucune interface Pro)
       pro: license.state(),
+      // petite carte de l'accueil : astuce du jour ou mot de l'équipe
+      note: noteNow(),
       // destinataire proposé par défaut quand plusieurs téléphones sont appairés
       sendTo: defaultSendTo(),
       // lancement à l'ouverture de session : null hors app de bureau
@@ -2969,12 +3017,14 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
     return e?.kind === 'image' && e.image && fs.existsSync(e.image.path) ? { ...e, image: e.image } : null
   }
   admin.post('/preview', jsonSmall, (req, res) => {
-    const id = (req.body as { id?: unknown } | undefined)?.id
+    const { id, big } = (req.body ?? {}) as { id?: unknown; big?: unknown }
     const img = clipImage(id)
     const f = img ? { path: img.image.path, name: 'Image.png', st: { size: img.image.bytes ?? 0 } } : receivedFile(id)
     if (!f) return res.status(404).json({ code: 'fileGone' })
     telemetry.use('preview')
-    if (opts.previewPath) {
+    // « Voir en grand » du panneau : toujours notre fenêtre, le panneau qui
+    // l'a demandé se ferme (Coup d'oeil de macOS partirait avec lui)
+    if (opts.previewPath && !(big === true && opts.openViewer)) {
       opts.previewPath(f.path, f.name)
       return res.json({ ok: true, view: 'system' })
     }
@@ -2986,17 +3036,19 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
   })
   // ce que la fenêtre d'aperçu montre : le fichier, et ses voisins aux flèches
   // (photos et vidéos ensemble, les autres fichiers entre eux)
-  // panneau de l'icône de la barre : les six derniers fichiers reçus encore là
+  // panneau de l'icône de la barre : les derniers fichiers reçus encore là
   admin.get('/panel', (_req, res) => {
     const items: object[] = []
     for (const e of history.list(300)) {
       const f = e.dir === 'in' && e.kind === 'file' ? receivedFile(e.id) : null
-      if (f) items.push({ id: e.id, name: f.name, ts: e.ts, device: e.deviceName, media: isMedia(undefined, f.path) })
-      if (items.length === 6) break
+      if (!f) continue
+      const view = viewOf(f.path)
+      const enc = encodeURIComponent(e.id)
+      items.push({ id: e.id, name: f.name, ts: e.ts, size: f.st.size, device: e.deviceName, media: isMedia(undefined, f.path), view, src: view === 'thumb' ? `/api/admin/thumb/${enc}?big=1` : `/api/admin/received/${enc}` })
     }
-    res.json({ lang: cfg.lang, theme: cfg.theme, devices: activeDevices().map((d) => ({ id: d.id, name: d.name })), items })
+    const { plan, used, limit, trialDaysLeft } = license.state()
+    res.json({ lang: cfg.lang, theme: cfg.theme, devices: activeDevices().map((d) => ({ id: d.id, name: d.name })), items, pro: { plan, used, limit, trialDaysLeft } })
   })
-
   admin.get('/viewer/:id', (req, res) => {
     const id = String(req.params.id)
     const base = { lang: cfg.lang, theme: cfg.theme }
@@ -3208,6 +3260,7 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
     if (typeof body.autoUpdate === 'boolean') cfg.autoUpdate = body.autoUpdate
     if (typeof body.shellMenu === 'boolean') cfg.shellMenu = body.shellMenu
     if (typeof body.sounds === 'boolean') cfg.sounds = body.sounds
+    if (typeof body.tips === 'boolean') cfg.tips = body.tips
     if (typeof body.clickSounds === 'boolean') cfg.clickSounds = body.clickSounds
     if (typeof body.notifications === 'boolean') cfg.notifications = body.notifications
     if (typeof body.openOnReceive === 'boolean') cfg.openOnReceive = body.openOnReceive

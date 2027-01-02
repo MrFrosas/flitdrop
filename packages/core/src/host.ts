@@ -26,7 +26,7 @@ export type HostPatch = Partial<HostState> & { revealMacUpdate?: boolean }
 
 /** Actions que la page peut demander à l'app de bureau (jamais d'adresse
  *  fournie par la page : l'app sait elle-même quoi ouvrir). */
-export const HOST_ACTIONS = ['openMacUpdate', 'openLoginItems', 'openReview', 'openWindow', 'trayMenu'] as const
+export const HOST_ACTIONS = ['openMacUpdate', 'openLoginItems', 'openReview', 'openWindow', 'trayMenu', 'openPanel'] as const
 export type HostAction = (typeof HOST_ACTIONS)[number]
 
 // ---------- page où laisser une note ----------

@@ -129,7 +129,7 @@ const USAGE = {
       'clip_send',
       'clip_open',
       'clip_synced',
-      'clip_undo', 'panel_open',
+      'clip_undo', 'panel_open', 'tip_go', 'tip_ok', 'news_go', 'news_ok',
       'folder_open',
       'folder_change',
       'help_seen',

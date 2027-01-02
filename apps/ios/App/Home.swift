@@ -1,6 +1,7 @@
 // L'écran unique : mon ordinateur, envoyer, ce qui est arrivé.
 import PhotosUI
 import QuickLook
+import StoreKit
 import SwiftUI
 
 struct RootView: View {
@@ -50,6 +51,7 @@ struct HomeView: View {
     @State private var sender = Sender.shared
     @State private var inbox = Inbox.shared
     @Environment(\.accessibilityReduceMotion) private var still
+    @Environment(\.requestReview) private var askReview
 
     private var pc: PC { pcs.first { $0.id == current } ?? pcs[0] }
 
@@ -273,7 +275,20 @@ struct HomeView: View {
         let ok = j.files.count - bad.count
         say(bad.isEmpty ? (ok > 1 ? t("sent.many", ok) : t("sent.one")) : j.files.count == 1 ? why(bad[0].error!) : t("sent.some", ok, bad.count))
         if Group.defaults.object(forKey: "haptics") as? Bool ?? true { UINotificationFeedbackGenerator().notificationOccurred(bad.isEmpty ? .success : .warning) }
-        if UIApplication.shared.applicationState == .active { sender.clearDone() }
+        if UIApplication.shared.applicationState == .active {
+            sender.clearDone()
+            if bad.isEmpty { sentWell() }
+        }
+    }
+
+    /// Un envoi réussi sous les yeux de la personne : avis demandé au 3e, puis
+    /// une seule autre fois. C'est iOS qui décide de montrer la demande ou non.
+    private func sentWell() {
+        let n = Group.defaults.integer(forKey: "sentWell") + 1
+        guard n <= 30 else { return }
+        Group.defaults.set(n, forKey: "sentWell")
+        guard n == 3 || n == 30 else { return }
+        Task { try? await Task.sleep(for: .seconds(1.5)); askReview() }
     }
 
     private func say(_ s: String) {

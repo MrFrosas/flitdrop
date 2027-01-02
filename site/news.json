@@ -1,0 +1,16 @@
+{
+  "news": [
+    {
+      "id": "nouveau-look-2027",
+      "from": "2027-01-02",
+      "until": "2027-03-01",
+      "before": "2027-01-02",
+      "do": "feedback",
+      "text": {
+        "fr": { "title": "Flitdrop a fait peau neuve", "body": "Un bug, une idée, quelque chose qui te manque ? Écris-nous, on lit tout.", "label": "Donner mon avis" },
+        "en": { "title": "Flitdrop has a new look", "body": "A bug, an idea, something missing? Write to us, we read everything.", "label": "Give feedback" },
+        "de": { "title": "Flitdrop hat ein neues Gesicht", "body": "Ein Fehler, eine Idee, fehlt dir etwas? Schreib uns, wir lesen alles.", "label": "Feedback geben" }
+      }
+    }
+  ]
+}
