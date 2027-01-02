@@ -107,6 +107,13 @@
       var android = /android/i.test(navigator.userAgent || '') || /android/.test(plat());
       var noteKey = android ? 'download.androidnote' : 'download.mobile';
       if (hero) { hero.setAttribute('href', '#download'); hero.removeAttribute('data-dl'); }
+      if (hero && android) {
+        var hl = hero.querySelector('span');
+        if (hl) { hl.setAttribute('data-i18n', 'download.android'); hl.textContent = t('download.android'); }
+        logo(hero, 'android');
+        var self = document.querySelector('.top-os use[href="#os-android"]');
+        if (self) self.closest('a').hidden = true;
+      }
       var note = document.querySelector('.dl-note');
       if (note) { note.setAttribute('data-i18n', noteKey); note.textContent = t(noteKey); }
       var buttons = document.querySelector('.dl-buttons');
