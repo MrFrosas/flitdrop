@@ -190,3 +190,64 @@ describe('anciens appairages du même modèle (DeviceStore)', () => {
     expect(cleanHw(42)).toBe('')
   })
 })
+
+describe('icône de l’écran d’accueil d’un iPhone', () => {
+  const HW = '402x874@3|18.7'
+  const aadOf = (id: string, p: string) => `wd1|${id}|${p}`
+  /** Un bonjour complet : la clé à garder, et la fiche proposée à l'icône. */
+  async function hi(id: string, key: Uint8Array, icon: boolean, extra: Record<string, unknown> = {}) {
+    const r = await fetch(base + '/api/phone/hello', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-wd-device': id },
+      body: JSON.stringify({ p: sealJSON(key, { deviceLabel: 'iPhone', platform: 'iphone', hw: HW, icon, ...extra, ts: Date.now(), jti: randomToken(9) }, aadOf(id, 'hello')) }),
+    })
+    expect(r.status).toBe(200)
+    const res = openJSON<{ newKey?: string; sameAs?: { id: string; key: string } }>(key, ((await r.json()) as { p: string }).p, aadOf(id, 'hello:res'))
+    return { key: res.newKey ? b64u.dec(res.newKey) : key, sameAs: res.sameAs }
+  }
+  const shown = async (...ids: string[]) => (await devicesNow()).filter((d) => ids.includes(d.id)).map((d) => d.id)
+
+  it('ouverte avec le lien de Safari : le même téléphone, une seule fiche', async () => {
+    const a = await newPairing()
+    const before = (await devicesNow()).length
+    const s = await hi(a.id, a.key, false, { hw: '10x10@1|1.0' })
+    await hi(a.id, s.key, false, { hw: '10x10@1|1.0' })
+    const i = await hi(a.id, s.key, true, { hw: '10x10@1|1.0' })
+    expect(i.sameAs).toBeUndefined()
+    expect(await shown(a.id)).toEqual([a.id])
+    expect((await devicesNow()).length).toBeLessThanOrEqual(before + 1)
+  })
+
+  it('reliée à part avec un code : elle reprend la fiche du téléphone, sans rien perdre', async () => {
+    const a = await newPairing()
+    const s = await hi(a.id, a.key, false)
+    await hi(a.id, s.key, false) // clé de session confirmée
+    await admin(`/device/${a.id}/rename`, { name: 'iPhone de Léa' })
+    const shortcut = (await devicesNow()).find((d) => d.id === a.id)!.shortcutToken
+
+    const b = await newPairing()
+    const i = await hi(b.id, b.key, true)
+    expect(i.sameAs?.id).toBe(a.id)
+    // tant que l'icône n'a pas confirmé, aucune des deux fiches n'est perdue
+    expect((await shown(a.id, b.id)).sort()).toEqual([a.id, b.id].sort())
+    await hi(a.id, b64u.dec(i.sameAs!.key), true)
+    expect(await shown(a.id, b.id)).toEqual([a.id])
+    const kept = (await devicesNow()).find((d) => d.id === a.id)!
+    expect(kept).toMatchObject({ name: 'iPhone de Léa', shortcutToken: shortcut })
+    // Safari continue avec la même clé
+    await hi(a.id, s.key, false)
+    expect(await shown(a.id, b.id)).toEqual([a.id])
+    await admin(`/device/${a.id}/revoke`, {})
+  })
+
+  it('un autre modèle, ou un iPhone ouvert dans Safari, ne reprend jamais la fiche d’un autre', async () => {
+    const a = await newPairing()
+    const s = await hi(a.id, a.key, false)
+    await hi(a.id, s.key, false)
+    const other = await newPairing()
+    expect((await hi(other.id, other.key, true, { hw: '440x956@3|18.7' })).sameAs).toBeUndefined()
+    const safari = await newPairing()
+    const k = (await hi(safari.id, safari.key, false)).key
+    expect((await hi(safari.id, k, true)).sameAs).toBeUndefined()
+  })
+})

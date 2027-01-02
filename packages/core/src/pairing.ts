@@ -66,6 +66,9 @@ export interface Device {
   // ajouté ensuite part sans, jusqu'à ce qu'on l'active sur le PC. Absent :
   // appairage d'avant ce réglage (complété au chargement) ou pas encore actif.
   clipShare?: boolean
+  // d'où ce téléphone s'est déjà connecté : icône de l'écran d'accueil,
+  // navigateur. Une icône a sa propre mémoire sur iPhone (voir iconTwin).
+  from?: { icon?: true; browser?: true }
 }
 
 /** Version gratuite : un appareil de chaque sorte (un iPhone, un Android, un
@@ -275,6 +278,50 @@ export class DeviceStore {
     if (o.hw && o.hw === d.hw) return silent >= TWIN_SILENT_MS
     const screen = (hw: string | undefined) => hw?.split('|')[0]
     return silent >= DAY_MS && (!o.hw || !d.hw || screen(o.hw) === screen(d.hw))
+  }
+
+  /** La page s'est ouverte depuis l'icône ou depuis le navigateur. */
+  noteFrom(id: string, icon: boolean): void {
+    const d = this.devices.get(id)
+    const k = icon ? 'icon' : 'browser'
+    if (!d || d.from?.[k]) return
+    d.from = { ...d.from, [k]: true }
+    this.save()
+  }
+
+  /** Cette icône, reliée à part, est-elle celle d'un téléphone déjà relié dans
+   *  le navigateur ? Même système, même modèle, même nom donné par l'appareil
+   *  et même adresse sur le wifi (`sameIp`) ; celle-ci n'a jamais servi que
+   *  par l'icône, l'autre a servi dans le navigateur. Au moindre doute (deux candidats, clé pas
+   *  encore confirmée) : undefined, rien ne change. */
+  iconTwin(id: string, sameIp: (otherId: string) => boolean): Device | undefined {
+    const d = this.devices.get(id)
+    if (!d || d.status !== 'active' || d.link || !d.hw || !d.platform || !d.from?.icon || d.from.browser) return undefined
+    const found = [...this.devices.values()].filter(
+      (o) =>
+        o.id !== id &&
+        o.status === 'active' &&
+        !o.link &&
+        o.platform === d.platform &&
+        o.hw === d.hw &&
+        (o.label ?? o.name) === (d.label ?? d.name) &&
+        !!o.from?.browser &&
+        sameIp(o.id)
+    )
+    return found.length === 1 && !found[0]!.pendingKeyB64 ? found[0] : undefined
+  }
+
+  /** L'icône a repris la fiche `keepId` de son téléphone : la sienne part, et
+   *  celle qui reste garde son nom et l'adresse de son Raccourci. */
+  absorb(goneId: string, keepId: string): boolean {
+    const o = this.devices.get(goneId)
+    const d = this.devices.get(keepId)
+    if (!o || !d || goneId === keepId) return false
+    if (o.name !== (o.label ?? o.name) && d.name === (d.label ?? d.name)) d.name = o.name
+    if (o.clipShare === true) d.clipShare = true
+    this.devices.delete(goneId)
+    this.save()
+    return true
   }
 
   /** Anciens appairages du même appareil, plus anciens que celui-ci : mis de

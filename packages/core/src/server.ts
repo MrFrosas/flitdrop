@@ -169,7 +169,7 @@ function httpStatus(code: unknown): number {
  *  l'origine ne disent qu'elle vient d'un autre site. */
 export function looksLikeFlitdropSecret(text: string): boolean {
   const t = text.trim()
-  return /\/s\/#[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{40,}/.test(t) || /\/api\/shortcut\/[a-z]+\?(?:[^ ]*&)?t=[A-Za-z0-9_-]{16,}/.test(t) || /[?&]t=[A-Za-z0-9_-]{20,}/.test(t) && /:\d{2,5}\//.test(t)
+  return /\/s\/#(?:i\.)?[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{40,}/.test(t) || /\/api\/shortcut\/[a-z]+\?(?:[^ ]*&)?t=[A-Za-z0-9_-]{16,}/.test(t) || /[?&]t=[A-Za-z0-9_-]{20,}/.test(t) && /:\d{2,5}\//.test(t)
 }
 
 export function sameSiteOk(h: import('node:http').IncomingHttpHeaders): boolean {
@@ -1511,6 +1511,11 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
     return ''
   }
 
+  // Dernière adresse de chaque téléphone sur le wifi (en mémoire seulement), et
+  // fiches proposées à une icône reliée à part (icône -> fiche du téléphone)
+  const phoneIps = new Map<string, { ip: string; at: number }>()
+  const iconOffers = new Map<string, string>()
+
   app.post('/api/phone/hello', jsonSmall, phoneAuth('hello'), (req, res) => {
     const { dev, key, payload } = wd(req)
     // appairage mis de côté qui revient : c'était un autre téléphone
@@ -1543,6 +1548,31 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
       if (prevId && devices.replace(prevId, dev.id)) sameDeviceReplaced([prevId], dev.id)
     }
     sameDeviceReplaced(devices.retireTwins(dev.id), dev.id)
+    // L'icône de l'écran d'accueil d'un iPhone ne voit pas ce que Safari a
+    // gardé. Reliée à part, elle reprend la fiche que ce téléphone a déjà ;
+    // l'ancienne fiche ne part qu'une fois l'échange confirmé par l'icône.
+    const ip = String(req.socket.remoteAddress ?? '').replace(/^::ffff:/, '')
+    let sameAs: { id: string; key: string } | undefined
+    if (!isComputer && !dev.link && typeof payload.icon === 'boolean') {
+      devices.noteFrom(dev.id, payload.icon)
+      phoneIps.set(dev.id, { ip, at: Date.now() })
+      if (payload.icon) {
+        const gone = [...iconOffers].filter(([, to]) => to === dev.id).map(([from]) => from)
+        for (const from of gone) {
+          iconOffers.delete(from)
+          if (devices.absorb(from, dev.id)) sameDeviceReplaced([from], dev.id)
+        }
+        if (gone.length > 0) devicesChanged()
+        const twin = devices.iconTwin(dev.id, (id) => {
+          const seen = phoneIps.get(id)
+          return !!seen && seen.ip === ip && Date.now() - seen.at < 24 * 60 * 60 * 1000
+        })
+        if (twin) {
+          iconOffers.set(dev.id, twin.id)
+          sameAs = { id: twin.id, key: twin.keyB64 }
+        }
+      }
+    }
     // Au TOUT PREMIER hello on démarre une rotation « make-before-break » : une
     // clé de session est générée EN ATTENTE (l'ancienne reste valide) et renvoyée
     // chiffrée sous l'ancienne (`key`, que le téléphone possède). On la re-renvoie
@@ -1594,6 +1624,8 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
           // clé de session (présente seulement au 1er hello) : le téléphone
           // remplace la clé du QR par celle-ci pour la suite.
           newKey: rotatedKey,
+          // icône reliée à part : la fiche que ce téléphone a déjà ici
+          sameAs,
           // adresses de secours : si l'IP du PC change, la page sait où le
           // retrouver sans re-scanner le QR code.
           hosts: [

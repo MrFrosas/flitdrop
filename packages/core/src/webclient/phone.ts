@@ -4,7 +4,7 @@ import { sha256 } from '@noble/hashes/sha2'
 import { t as tr, tp, rtf, fmtBytes, resolveLang, langFrom, type Lang } from '../i18n.js'
 import { applyI18n } from '../i18n-dom.js'
 import { KeyedNodes, VersionedList, reconcile } from './lists.js'
-import { afterExpiredCode, connectError, shouldSuggestInstall } from './onboarding.js'
+import { afterExpiredCode, connectError, iconHash, iconLink, shouldSuggestInstall } from './onboarding.js'
 import { CryptoPool, CryptoAuthError, CryptoPoolError, type WorkerLike } from './cryptopool.js'
 import { SpeedMeter, progressText } from './speed.js'
 import { speedVerdict } from './speedverdict.js'
@@ -36,6 +36,8 @@ interface HelloRes {
   instanceId?: string
   // clé de session renvoyée au 1er hello : remplace la clé (éphémère) du QR.
   newKey?: string
+  // la fiche que ce téléphone a déjà sur ce PC (icône reliée à part)
+  sameAs?: { id: string; key: string }
   hosts?: string[]
   // fonctions de ce PC (absent d'un PC plus ancien) : 'speedtest'
   features?: string[]
@@ -51,6 +53,8 @@ interface OutboxItem {
 }
 
 const PAIR_KEY = 'wd_pair'
+const ICON_OFF_KEY = 'wd_icon_off'
+const SEEN_KEY = 'wd_seen'
 const HOSTS_KEY = 'wd_hosts'
 const PLATFORM_KEY = 'wd_platform'
 const THEME_KEY = 'wd_theme'
@@ -229,29 +233,23 @@ function isStandalone(): boolean {
   )
 }
 
-/** Une fois appairé, on réécrit le manifeste PWA pour que l'icône « écran
- *  d'accueil » se relance déjà appairée : le token part dans le fragment (#),
- *  jamais envoyé au réseau. Sans ça, la PWA rouvrait sur l'écran de scan. */
-function updateManifestForPairing() {
-  if (!pair) return
-  const frag = `${pair.id}.${pair.keyB64}${pair.instanceId ? '.' + pair.instanceId : ''}`
-  const manifest = {
-    name: 'Flitdrop',
-    short_name: 'Flitdrop',
-    id: '/s/',
-    start_url: `${location.origin}/s/#${frag}`,
-    scope: `${location.origin}/s/`,
-    display: 'standalone',
-    background_color: '#dce9ff',
-    theme_color: '#dce9ff',
-    icons: [
-      { src: `${location.origin}/assets/icon-192.png`, sizes: '192x192', type: 'image/png', purpose: 'any maskable' },
-      { src: `${location.origin}/assets/icon-512.png`, sizes: '512x512', type: 'image/png', purpose: 'any maskable' },
-    ],
-  }
-  const blob = new Blob([JSON.stringify(manifest)], { type: 'application/manifest+json' })
-  const link = document.querySelector('link[rel="manifest"]') as HTMLLinkElement | null
-  if (link) link.href = URL.createObjectURL(blob)
+function addManifest() {
+  if (isIOS()) return
+  const l = document.createElement('link')
+  l.rel = 'manifest'
+  l.href = 'manifest.webmanifest'
+  document.head.appendChild(l)
+}
+
+/** iPhone : l'icône de l'écran d'accueil a sa propre mémoire, séparée de
+ *  Safari, et ne reçoit que l'adresse de la page. L'adresse porte donc le lien
+ *  de ce téléphone (dans le fragment, jamais envoyé au réseau) : l'icône
+ *  s'ouvre déjà reliée, comme le même téléphone. Pas de manifeste ici (voir
+ *  addManifest) : son adresse de départ remplacerait celle-ci. Ailleurs,
+ *  l'icône partage la mémoire du navigateur : rien à faire. */
+function keepIconLink() {
+  if (!pair || !isIOS() || isStandalone()) return
+  history.replaceState(null, '', location.pathname + iconHash(pair))
 }
 
 // ---------- appairage ----------
@@ -268,6 +266,16 @@ function parseToken(raw: string): Pairing | null {
 }
 
 function loadPairing(): Pairing | null {
+  // lien gardé dans l'adresse pour l'icône (keepIconLink) : l'icône le prend à
+  // sa première ouverture, puis sa propre mémoire fait foi (elle a pu être
+  // reliée autrement depuis). Dans un navigateur, il ne relie jamais un autre
+  // téléphone à qui on aurait envoyé l'adresse de la page.
+  const icon = iconLink<Pairing>({ hash: location.hash, standalone: isStandalone(), stored: storedPairing(), forgotten: localStorage.getItem(ICON_OFF_KEY), parse: parseToken })
+  if (icon.isLink) {
+    history.replaceState(null, '', location.pathname)
+    if (icon.pairing) localStorage.setItem(PAIR_KEY, JSON.stringify(icon.pairing))
+    return icon.pairing
+  }
   // le token peut arriver dans le fragment (#, après un scan QR) ou en query
   // (?k=, quand le raccourci PWA relance l'app depuis l'écran d'accueil).
   const incoming = parseToken(location.hash.slice(1)) || parseToken(new URLSearchParams(location.search).get('k') || '')
@@ -326,7 +334,10 @@ function markTransferOk() {
 }
 
 function forget() {
+  // l'icône garde son adresse de départ : sans ça, elle se relierait de nouveau
+  if (pair) localStorage.setItem(ICON_OFF_KEY, pair.id)
   localStorage.removeItem(PAIR_KEY)
+  history.replaceState(null, '', location.pathname)
   location.reload()
 }
 
@@ -425,7 +436,21 @@ function paintPc() {
 async function connect() {
   const { platform, label } = platformLabel()
   try {
-    hello = await post<HelloRes>('/api/phone/hello', 'hello', { deviceLabel: label, platform, hw: hwPrint(), prev: previousProof() })
+    hello = await post<HelloRes>('/api/phone/hello', 'hello', { deviceLabel: label, platform, hw: hwPrint(), prev: previousProof(), icon: isStandalone() })
+    // icône reliée à part (code tapé) alors que ce téléphone l'est déjà dans le
+    // navigateur : elle reprend la même fiche, l'ordinateur n'en montre qu'une
+    const same = hello.sameAs
+    if (same && isStandalone() && typeof same.id === 'string' && typeof same.key === 'string' && same.id !== pair!.id) {
+      const mine = parseToken(`${same.id}.${same.key}${hello.instanceId ? '.' + hello.instanceId : ''}`)
+      if (mine) {
+        pair = mine
+        key = b64uToBytes(mine.keyB64)
+        localStorage.setItem(PAIR_KEY, JSON.stringify(mine))
+        freshPairing = false
+        previousPairing = null
+        hello = await post<HelloRes>('/api/phone/hello', 'hello', { deviceLabel: label, platform, hw: hwPrint(), icon: true })
+      }
+    }
     // épinglage du PC : si on connaît déjà l'identité appairée, elle doit
     // correspondre ; sinon un AUTRE PC répond à cette adresse (wifi partagé,
     // IP recyclée) et on refuse plutôt que de mélanger les données.
@@ -461,7 +486,7 @@ async function connect() {
       const merged = [location.host, ...hello.hosts].filter((v, i, arr) => arr.indexOf(v) === i)
       localStorage.setItem(HOSTS_KEY, JSON.stringify(merged.slice(0, 6)))
     }
-    updateManifestForPairing()
+    keepIconLink()
     stopAutoRetry()
     show('main')
     // test de vitesse : seulement si ce PC sait y répondre
@@ -1014,6 +1039,7 @@ function renderFeed() {
   const nodes = feedNodes.sync(shown, `${lang}|${maskSecrets}`, feedRow, downloading)
   for (const i of shown) paintRow(i.id)
   reconcile($('feedList'), nodes)
+  paintNew()
   $('btnMore').classList.toggle('hidden', wanted.length <= shown.length)
   const clip = clipList.data
   $('feedEmpty').classList.toggle('hidden', all.length > 0 || !outboxList.data)
@@ -1503,7 +1529,6 @@ async function runSpeedTest() {
 }
 
 function openSpeedSheet() {
-  $('menuSheet').classList.add('hidden')
   $('speedIntro').textContent = t('st.intro', { name: hello?.desktopName ?? '' })
   openSheet('speedSheet')
 }
@@ -1603,6 +1628,46 @@ function closeSheets() {
   }
 }
 
+/** Écrire un texte : la feuille occupe exactement ce que le clavier laisse. */
+function fitWrite() {
+  const s = $('textSheet')
+  const v = window.visualViewport
+  if (!v || s.classList.contains('hidden')) return
+  s.style.top = `${Math.max(0, v.pageTop)}px`
+  s.style.setProperty('--room', `${Math.round(v.height)}px`)
+}
+
+// ---------- onglets ----------
+
+type Tab = 'send' | 'recv' | 'set'
+let tab: Tab = 'send'
+/** Dernier élément vu dans « Reçus » : au-delà, une pastille sur l'onglet. */
+let seenTs = localStorage.getItem(SEEN_KEY) ?? ''
+
+function openTab(next: Tab) {
+  closeSheets()
+  tab = next
+  for (const p of document.querySelectorAll<HTMLElement>('[data-pane]')) p.classList.toggle('hidden', p.dataset.pane !== tab)
+  for (const b of document.querySelectorAll<HTMLElement>('[data-tab]')) {
+    if (b.dataset.tab === tab) b.setAttribute('aria-current', 'page')
+    else b.removeAttribute('aria-current')
+  }
+  window.scrollTo(0, 0)
+  paintNew()
+}
+
+/** La pastille ne signale que ce qui vient de l'ordinateur depuis la dernière
+ *  visite, pas ce qui attendait à la première ouverture. */
+function paintNew() {
+  const last = [...feed.values()].reduce((a, i) => (i.ts > a ? i.ts : a), '')
+  if (!seenTs && !(outboxList.data && clipList.data)) return
+  if (last && (tab === 'recv' || !seenTs) && last > seenTs) {
+    seenTs = last
+    localStorage.setItem(SEEN_KEY, last)
+  }
+  $('tabNew').classList.toggle('hidden', !last || last <= seenTs)
+}
+
 // ---------- appairage par code ----------
 
 let codeBusy = false
@@ -1626,7 +1691,7 @@ async function submitPairInput(raw: string) {
   }
   const digits = raw.replace(/[\s.-]/g, '')
   if (!/^\d{6}$/.test(digits)) {
-    const p = parseToken(raw.includes('#') ? raw.slice(raw.indexOf('#') + 1) : raw)
+    const p = parseToken((raw.includes('#') ? raw.slice(raw.indexOf('#') + 1) : raw).replace(/^i\./, ''))
     if (p) adoptPairing(p)
     else fail(t('ph.code.invalid'))
     return
@@ -1687,6 +1752,8 @@ function initUI() {
       shown.forEach((f, i) => fly(fileArt(f.name), $('btnPick'), i * 110))
       void sendFiles(list)
     }
+  const queue = $('sendQueue')
+  new MutationObserver(() => $('pane-send').classList.toggle('busy', queue.childElementCount > 0)).observe(queue, { childList: true })
   const android = platformLabel().platform === 'android'
   $('btnPick').onclick = () => (android ? openSheet('pickSheet') : files.click())
   $('btnPhotos').onclick = () => {
@@ -1704,8 +1771,11 @@ function initUI() {
   txt.oninput = () => (btnSend.disabled = !txt.value.trim())
   $('btnText').onclick = () => {
     openSheet('textSheet')
+    fitWrite()
     txt.focus()
   }
+  window.visualViewport?.addEventListener('resize', fitWrite)
+  window.visualViewport?.addEventListener('scroll', fitWrite)
   btnSend.onclick = async () => {
     const value = txt.value.trim()
     if (!value) return
@@ -1741,7 +1811,7 @@ function initUI() {
   // --- feuilles : toucher à côté, ou Échap, referme
   for (const s of document.querySelectorAll<HTMLElement>('.sheet'))
     s.onclick = (e) => {
-      if (e.target === s || (e.target as HTMLElement).dataset.close) closeSheets()
+      if (e.target === s || (e.target as Element).closest('[data-close]')) closeSheets()
     }
   $('btnCloseImg').onclick = closeSheets
   document.addEventListener('keydown', (e) => {
@@ -1766,10 +1836,8 @@ function initUI() {
       bye.textContent = t('ph.err.forget')
     }, 4000)
   }
-  $('btnMenu').onclick = () => {
-    $('btnInstall').classList.toggle('hidden', isStandalone() || inAppBrowser() || platformLabel().platform === 'web')
-    openSheet('menuSheet')
-  }
+  $('btnInstall').classList.toggle('hidden', isStandalone() || inAppBrowser() || platformLabel().platform === 'web')
+  for (const b of document.querySelectorAll<HTMLElement>('[data-tab]')) b.onclick = () => openTab(b.dataset.tab as Tab)
   $('btnInstall').onclick = openInstall
   $('btnSpeed').onclick = openSpeedSheet
   $('btnSpeedStart').onclick = () => void runSpeedTest()
@@ -1828,6 +1896,7 @@ function initUI() {
 
 applyI18n(lang)
 applyPhoneTheme()
+addManifest()
 paintPc()
 initUI()
 pair = loadPairing()
@@ -1838,5 +1907,7 @@ if (!pair) {
   show('scan')
 } else {
   key = b64uToBytes(pair.keyB64)
+  // ordinateur éteint au moment de l'ajout : l'icône part quand même reliée
+  if (!freshPairing) keepIconLink()
   void connect()
 }
