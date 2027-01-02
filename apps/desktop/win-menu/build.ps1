@@ -125,6 +125,9 @@ $source.Dispose()
 $makepri = Join-Path $env:WindowsSdkVerBinPath 'x64\makepri.exe'
 Executer $makepri @('createconfig', '/o', '/cf', "$tmp\pri.xml", '/dq', 'en-US')
 Executer $makepri @('new', '/o', '/pr', "$tmp\msix", '/cf', "$tmp\pri.xml", '/mn', "$tmp\msix\AppxManifest.xml", '/of', "$tmp\msix\resources.pri")
+# pour un paquet posé à côté de l'app, Windows cherche les icônes dans le
+# dossier d'installation, pas dans le paquet
+Copy-Item -Recurse "$tmp\msix\images", "$tmp\msix\resources.pri" $out
 $msix = Join-Path $out 'flitdrop-menu.msix'
 # /nv : la DLL et le programme ne sont pas dans le paquet, makeappx les
 # chercherait ; Windows vérifie le manifeste à l'inscription

@@ -45,7 +45,7 @@ if ($Partie -eq 'faux') {
   $menu = Join-Path $racine 'win-menu'
   $recu = Join-Path $racine 'recu'
   New-Item -ItemType Directory -Force $menu, (Split-Path $liste) | Out-Null
-  Copy-Item (Join-Path $ici 'out\*') $menu
+  Copy-Item -Recurse (Join-Path $ici 'out\*') $menu
   Copy-Item (Join-Path $ici 'obj\Flitdrop.exe') $racine
   function Recu([string]$quoi) {
     Attendre { @(Get-ChildItem $recu -Filter *.txt -ErrorAction SilentlyContinue).Count -gt 0 } 20 $quoi

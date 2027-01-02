@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Petit paquet qui donne à Flitdrop sa place dans le clic droit de Windows 11
-     et dans « Partager ». Il ne contient que ce fichier et des images : la DLL et
-     le programme de partage restent à côté, dans le dossier d'installation
-     (win-menu). @...@ : remplis par build.ps1. Windows 10 garde l'ancien menu. -->
+     et dans « Partager ». Il ne contient que ce fichier et des images : la DLL,
+     le programme de partage et une copie des images sont dans le dossier
+     d'installation (win-menu). @...@ : remplis par build.ps1. Windows 10 garde l'ancien menu. -->
 <Package
   xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
   xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
