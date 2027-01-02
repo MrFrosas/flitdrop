@@ -73,7 +73,7 @@ if ($Partie -eq 'faux') {
     $r = Essai (@('menu', $source, '1') + $fichiers)
     Exiger ($r -contains 'titre=Flitdrop' -and $r -contains 'drapeaux=1') 'plusieurs appareils : sous-menu'
     Exiger ((@($r | Where-Object { $_ -like 'sous=*' }) -join '|') -eq 'sous=iPhone de Léa|sous=PC « Tom & Jerry »') 'une ligne par appareil, identifiant douteux refusé'
-    $a = Recu 'Flitdrop.exe lancé'
+    $a = @(Recu 'Flitdrop.exe lancé')
     Exiger ($a[0] -eq 'aucune') 'Flitdrop tourne sans identité de paquet'
     Exiger ((($a | Select-Object -Skip 1) -join '|') -ceq ((@('--to=pc_5678') + $fichiers) -join '|')) 'bon appareil et bons chemins'
 
@@ -90,7 +90,7 @@ if ($Partie -eq 'faux') {
   $arobase = Join-Path $env:RUNNER_TEMP 'six.txt'
   [IO.File]::WriteAllText($arobase, (($six -join "`n") + "`n"))
   $null = Essai @('menu', 'paquet', 'direct', "@$arobase")
-  $a = Recu 'Flitdrop.exe lancé'
+  $a = @(Recu 'Flitdrop.exe lancé')
   Exiger ($a.Count -eq 3 -and $a[2] -match '^--envoi=[0-9A-F-]{36}$') 'chemins déposés dans un fichier'
   $env:ARGS_JSON = ConvertTo-Json @($a | Select-Object -Skip 1)
   $lu = node -e "const c=require(process.argv[1]);const r=c.parseShareArgs(['exe',...JSON.parse(process.env.ARGS_JSON)]);console.log(r.to+' '+r.paths.length+' '+r.paths.every(p=>require('fs').existsSync(p)))" (Resolve-Path "$ici\..\..\..\packages\core\dist\flitdrop.cjs")
@@ -101,11 +101,15 @@ if ($Partie -eq 'faux') {
   $null = Essai (@('partage', "$racine\Flitdrop.exe") + $fichiers)
   Exiger ((((Recu 'Flitdrop.exe lancé') | Select-Object -Skip 1) -join '|') -ceq ($fichiers -join '|')) 'les fichiers partagés arrivent'
   $null = Essai @('activer', "$famille!Flitdrop")
-  $a = Recu 'le programme de partage, lancé par Windows, lance Flitdrop'
+  $a = @(Recu 'le programme de partage, lancé par Windows, lance Flitdrop')
   Exiger ($a[0] -eq 'aucune' -and $a.Count -eq 1) 'Flitdrop tourne sans identité de paquet'
 
   Write-Host "== Afficher plus d'options (pour information) =="
   & $essai classique $fichiers[0]
+
+  Write-Host '== vrai Explorateur (pour information : dépend du bureau du serveur) =='
+  Liste $deux
+  try { & "$PSScriptRoot\explorateur.ps1" -Fichier $fichiers[1] -Images (Join-Path $ici 'obj\captures') -Recu $recu } catch { Write-Host "    explorateur : $_" }
 
   Write-Host '== retrait =='
   PS5 "Get-AppxPackage -Name $nom | Remove-AppxPackage"

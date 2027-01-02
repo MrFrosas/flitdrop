@@ -55,6 +55,13 @@ jobs:
         shell: pwsh
         run: ./apps/desktop/win-menu/essai/essai.ps1 faux
 
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: captures
+          path: apps/desktop/win-menu/obj/captures
+          if-no-files-found: ignore
+
       - name: Installeur complet
         run: npm run dist:win:ci -w @flitdrop/desktop
         env:
