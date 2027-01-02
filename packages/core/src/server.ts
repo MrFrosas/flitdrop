@@ -1521,7 +1521,7 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
   // Dernière adresse de chaque téléphone sur le wifi (en mémoire seulement), et
   // fiches proposées à une icône reliée à part (icône -> fiche du téléphone)
   const phoneIps = new Map<string, { ip: string; at: number }>()
-  const iconOffers = new Map<string, string>()
+  const iconOffers = new Map<string, { to: string; icon: boolean }>()
 
   app.post('/api/phone/hello', jsonSmall, phoneAuth('hello'), (req, res) => {
     const { dev, key, payload } = wd(req)
@@ -1550,32 +1550,40 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
       if (next.length > 0 && next.join() !== dev.link.hosts.join()) devices.saveLink(dev.id, { ...dev.link, hosts: next })
       markOnline(dev.id, true)
     }
-    if (wasPending && !isComputer) {
+    // code « Ouvrir sur iPhone » : la page reprend la fiche de ce téléphone
+    // (son icône, s'il en a une, continue donc de marcher aussi)
+    const back = !isComputer && typeof payload.icon === 'boolean' ? devices.reopened(dev.id) : undefined
+    if (wasPending && !isComputer && !back) {
       const prevId = provenPrevious(payload.prev, dev.id)
       if (prevId && devices.replace(prevId, dev.id)) sameDeviceReplaced([prevId], dev.id)
     }
-    sameDeviceReplaced(devices.retireTwins(dev.id), dev.id)
+    if (!back) sameDeviceReplaced(devices.retireTwins(dev.id), dev.id)
     // L'icône de l'écran d'accueil d'un iPhone ne voit pas ce que Safari a
     // gardé. Reliée à part, elle reprend la fiche que ce téléphone a déjà ;
     // l'ancienne fiche ne part qu'une fois l'échange confirmé par l'icône.
     const ip = String(req.socket.remoteAddress ?? '').replace(/^::ffff:/, '')
     let sameAs: { id: string; key: string } | undefined
+    if (!isComputer && !dev.link && typeof payload.icon !== 'boolean') devices.noteFrom(dev.id)
     if (!isComputer && !dev.link && typeof payload.icon === 'boolean') {
       devices.noteFrom(dev.id, payload.icon)
       phoneIps.set(dev.id, { ip, at: Date.now() })
-      if (payload.icon) {
-        const gone = [...iconOffers].filter(([, to]) => to === dev.id).map(([from]) => from)
-        for (const from of gone) {
-          iconOffers.delete(from)
-          if (devices.absorb(from, dev.id)) sameDeviceReplaced([from], dev.id)
-        }
-        if (gone.length > 0) devicesChanged()
+      const gone = [...iconOffers].filter(([, o]) => o.to === dev.id && o.icon === payload.icon).map(([from]) => from)
+      for (const from of gone) {
+        iconOffers.delete(from)
+        if (devices.absorb(from, dev.id)) sameDeviceReplaced([from], dev.id)
+      }
+      if (gone.length > 0) devicesChanged()
+      if (back) {
+        if (back.status === 'retired') devices.unretire(back.id)
+        iconOffers.set(dev.id, { to: back.id, icon: payload.icon })
+        sameAs = { id: back.id, key: back.keyB64 }
+      } else if (payload.icon) {
         const twin = devices.iconTwin(dev.id, (id) => {
           const seen = phoneIps.get(id)
           return !!seen && seen.ip === ip && Date.now() - seen.at < 24 * 60 * 60 * 1000
         })
         if (twin) {
-          iconOffers.set(dev.id, twin.id)
+          iconOffers.set(dev.id, { to: twin.id, icon: true })
           sameAs = { id: twin.id, key: twin.keyB64 }
         }
       }
@@ -1607,7 +1615,7 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
     if (wasPending) devicesChanged()
     else hub.broadcast('device-online', { id: dev.id, name: fresh?.name })
     // compté côté serveur : une seule fois par appairage, même avec plusieurs onglets
-    if (wasPending) telemetry.pairingSuccess(fresh?.platform)
+    if (wasPending && !back) telemetry.pairingSuccess(fresh?.platform)
     else telemetry.phoneConnect(dev.id, fresh?.platform)
     // scanné depuis la fenêtre d'appairage ouverte (premier code ou renouvelé)
     if (wasPending && pairView?.ids.has(dev.id)) {
@@ -2679,13 +2687,15 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
   // valable jusqu'au bout de ses 3 minutes). `ttlMs` : durée de validité.
   admin.post('/pair/new', jsonSmall, (req, res) => {
     const renew = (req.body as { renew?: unknown } | undefined)?.renew === true
+    // rouvrir la page d'un téléphone déjà relié, pas en ajouter un
+    const again = devices.get(String((req.body as { again?: unknown } | undefined)?.again ?? ''))
     prunePending()
     // un téléphone de plus va peut-être arriver : dès maintenant, ce qui
     // attend « tous » est réservé aux téléphones déjà appairés (le hello le
     // refait pour ce qui arrivera d'ici là)
     const already = activePhones().map((p) => p.id)
     if (already.length > 0) outbox.restrictUntargeted(already)
-    const d = devices.create(cfg.instanceId)
+    const d = devices.create(cfg.instanceId, again && again.status === 'active' && !again.link ? again.id : undefined)
     if (renew) {
       // renouvellement arrivé après la fermeture : un code de plus, sans
       // rouvrir de fenêtre dans les statistiques

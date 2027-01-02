@@ -246,10 +246,11 @@ function addManifest() {
  *  de ce téléphone (dans le fragment, jamais envoyé au réseau) : l'icône
  *  s'ouvre déjà reliée, comme le même téléphone. Pas de manifeste ici (voir
  *  addManifest) : son adresse de départ remplacerait celle-ci. Ailleurs,
- *  l'icône partage la mémoire du navigateur : rien à faire. */
+ *  l'icône partage la mémoire du navigateur : rien à faire. Le même lien
+ *  sauve la page elle-même quand Safari a effacé sa mémoire (iconLink). */
 function keepIconLink() {
   if (!pair || !isIOS() || isStandalone()) return
-  history.replaceState(null, '', location.pathname + iconHash(pair))
+  history.replaceState(null, '', location.pathname + iconHash(pair, screenPrint()))
 }
 
 // ---------- appairage ----------
@@ -257,7 +258,7 @@ function keepIconLink() {
 /** Décode un token d'appairage « id.cléB64[.instanceId] » (clé et instanceId
  *  restent dans le fragment/local, jamais envoyés en clair au réseau). */
 function parseToken(raw: string): Pairing | null {
-  const parts = (raw || '').trim().replace(/^#/, '').split('.')
+  const parts = (raw || '').trim().replace(/^#/, '').replace(/~.*$/, '').split('.')
   const [id, keyB64, instanceId] = parts
   if (id && keyB64 && id.length >= 8 && keyB64.length >= 40) {
     return instanceId ? { id, keyB64, instanceId } : { id, keyB64 }
@@ -268,9 +269,9 @@ function parseToken(raw: string): Pairing | null {
 function loadPairing(): Pairing | null {
   // lien gardé dans l'adresse pour l'icône (keepIconLink) : l'icône le prend à
   // sa première ouverture, puis sa propre mémoire fait foi (elle a pu être
-  // reliée autrement depuis). Dans un navigateur, il ne relie jamais un autre
-  // téléphone à qui on aurait envoyé l'adresse de la page.
-  const icon = iconLink<Pairing>({ hash: location.hash, standalone: isStandalone(), stored: storedPairing(), forgotten: localStorage.getItem(ICON_OFF_KEY), parse: parseToken })
+  // reliée autrement depuis). Dans un navigateur, il ne sert qu'à ce téléphone
+  // dont la mémoire a été effacée, pas à un autre à qui on l'aurait envoyé.
+  const icon = iconLink<Pairing>({ hash: location.hash, standalone: isStandalone(), stored: storedPairing(), forgotten: localStorage.getItem(ICON_OFF_KEY), screen: screenPrint(), parse: parseToken })
   if (icon.isLink) {
     history.replaceState(null, '', location.pathname)
     if (icon.pairing) localStorage.setItem(PAIR_KEY, JSON.stringify(icon.pairing))
@@ -402,12 +403,15 @@ window.addEventListener('pageshow', retryNow)
 
 /** Empreinte du modèle (taille d'écran, densité, version du système) : le PC
  *  reconnaît le même téléphone quand il revient avec un appairage neuf. */
-function hwPrint(): string {
+function screenPrint(): string {
   const w = Math.round(Math.min(screen.width, screen.height))
   const h = Math.round(Math.max(screen.width, screen.height))
+  return `${w}x${h}@${Math.round(devicePixelRatio * 100) / 100}`
+}
+function hwPrint(): string {
   const ua = navigator.userAgent
   const os = ua.match(/OS (\d+)[_.](\d+)/) ?? ua.match(/Android (\d+)(?:\.(\d+))?/)
-  return `${w}x${h}@${Math.round(devicePixelRatio * 100) / 100}|${os ? `${os[1]}.${os[2] ?? 0}` : ''}`
+  return `${screenPrint()}|${os ? `${os[1]}.${os[2] ?? 0}` : ''}`
 }
 
 /** Appairage neuf alors que ce téléphone en avait un autre (rescanné, code
@@ -437,10 +441,10 @@ async function connect() {
   const { platform, label } = platformLabel()
   try {
     hello = await post<HelloRes>('/api/phone/hello', 'hello', { deviceLabel: label, platform, hw: hwPrint(), prev: previousProof(), icon: isStandalone() })
-    // icône reliée à part (code tapé) alors que ce téléphone l'est déjà dans le
-    // navigateur : elle reprend la même fiche, l'ordinateur n'en montre qu'une
+    // ce téléphone a déjà une fiche (icône reliée à part, page rouverte avec le
+    // code de l'ordinateur) : il la reprend, l'ordinateur n'en montre qu'une
     const same = hello.sameAs
-    if (same && isStandalone() && typeof same.id === 'string' && typeof same.key === 'string' && same.id !== pair!.id) {
+    if (same && typeof same.id === 'string' && typeof same.key === 'string' && same.id !== pair!.id) {
       const mine = parseToken(`${same.id}.${same.key}${hello.instanceId ? '.' + hello.instanceId : ''}`)
       if (mine) {
         pair = mine
@@ -448,7 +452,7 @@ async function connect() {
         localStorage.setItem(PAIR_KEY, JSON.stringify(mine))
         freshPairing = false
         previousPairing = null
-        hello = await post<HelloRes>('/api/phone/hello', 'hello', { deviceLabel: label, platform, hw: hwPrint(), icon: true })
+        hello = await post<HelloRes>('/api/phone/hello', 'hello', { deviceLabel: label, platform, hw: hwPrint(), icon: isStandalone() })
       }
     }
     // épinglage du PC : si on connaît déjà l'identité appairée, elle doit

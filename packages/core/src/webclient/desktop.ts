@@ -26,6 +26,8 @@ interface DevicePub {
   clipShare?: boolean
   /** un autre ordinateur Flitdrop */
   computer?: boolean
+  /** relié par l'application du téléphone, pas par la page web */
+  app?: boolean
   /** gratuit : un appareil de chaque sorte, celui-ci attend */
   paused?: boolean
 }
@@ -182,6 +184,8 @@ let currentDeviceId: string | null = null
 // compris), heure d'expiration du code affiché (horloge de cette page),
 // téléphone appairé, guide montré
 let pairIds = new Set<string>()
+/** Téléphone déjà relié dont on rouvre la page ; vide : ajout d'un appareil. */
+let pairAgain = ''
 let pairExpiresAt = 0
 let pairPaired = false
 let pairRenewing = false
@@ -401,6 +405,9 @@ function deviceArt(look: Look, tablet = false): string {
 
 const isOnline = (d: DevicePub): boolean => !!d.lastSeenAt && Date.now() - Date.parse(d.lastSeenAt) < (d.computer ? 90_000 : 30_000)
 
+/** Téléphone relié dont la page n'est pas ouverte en ce moment. */
+const canReopen = (d: DevicePub): boolean => !d.computer && !d.app && !d.paused && !isOnline(d)
+
 // envois en cours vers un appareil : une barre sous son nom (une réception a
 // déjà la sienne, dans sa ligne)
 const tileBusy = new Map<string, { pct: number; until: ReturnType<typeof setTimeout> }>()
@@ -553,6 +560,16 @@ function renderDevices() {
     if (d) showBusy(id)
   }
   // rien encore reçu de ce téléphone : la ligne d'aide dit le premier geste
+  // page fermée sur le téléphone choisi : un code pour la rouvrir, à la place
+  // de la ligne d'aide
+  const lost = active.find((d) => d.id === to && canReopen(d))
+  const re = $('homeReopen')
+  re.classList.toggle('hidden', !lost)
+  $('homeHint').classList.toggle('hidden', !!lost)
+  if (lost) {
+    re.lastElementChild!.textContent = t('home.reopen', { name: lost.name })
+    re.onclick = () => void openPairModal(lost)
+  }
   $('homeHint').textContent = t(state.config.firstTransferDone === false && activePhones().length > 0 ? 'guide.title' : 'home.hint')
 }
 
@@ -2427,7 +2444,7 @@ function isPairOpen(): boolean {
 /** Demande un code au PC et l'affiche. `renew` : remplace le code d'une
  *  fenêtre restée ouverte, avant qu'il expire. */
 async function showPairCode(renew: boolean) {
-  const res = (await postJSON('/pair/new', { renew })) as unknown as { deviceId: string; url: string; ttlMs?: number; code?: string }
+  const res = (await postJSON('/pair/new', { renew, again: pairAgain })) as unknown as { deviceId: string; url: string; ttlMs?: number; code?: string }
   pairIds.add(res.deviceId)
   currentPairingId = res.deviceId
   currentPairUrl = res.url
@@ -2565,8 +2582,9 @@ function tickPair() {
   pairTimer = setTimeout(tickPair, 1000)
 }
 
-async function openPairModal() {
-  use('device_add')
+async function openPairModal(again?: DevicePub) {
+  if (!again) use('device_add')
+  pairAgain = again?.id ?? ''
   pairIds = new Set()
   pairPaired = false
   pairVisibleMs = 0
@@ -2577,6 +2595,9 @@ async function openPairModal() {
   st.classList.remove('ok')
   st.innerHTML = '<span class="spin"></span>' + t('pair.waiting')
   for (const id of ['addKind', 'pairScan', 'pairCopy']) $(id).classList.remove('hidden')
+  $('addKind').classList.toggle('hidden', !!again)
+  $('pairTitle').textContent = again ? t('home.reopen', { name: again.name }) : t('header.add')
+  $('pairHint').textContent = t(again ? 'pair.again' : 'pair.lead')
   ;($('pairCopy') as unknown as HTMLDetailsElement).open = false
   $('pairRenewSr').textContent = ''
   $('pairModal').classList.remove('hidden')

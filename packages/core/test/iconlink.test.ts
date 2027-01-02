@@ -27,4 +27,12 @@ describe('lien porté par l’icône', () => {
   it('un QR code normal n’est pas concerné', () => {
     expect(iconLink<P>({ ...base, hash: `#${p.id}.${p.keyB64}` }).isLink).toBe(false)
   })
+  it('mémoire effacée par Safari : la page retrouvée se relie seule, sur ce téléphone seulement', () => {
+    const hash = iconHash(p, '393x852@3')
+    const wiped = { ...base, hash, standalone: false }
+    expect(iconLink<P>({ ...wiped, screen: '393x852@3' }).pairing).toEqual(p)
+    expect(iconLink<P>({ ...wiped, screen: '430x932@3' }).pairing).toBeNull()
+    expect(iconLink<P>({ ...wiped, screen: '393x852@3', forgotten: p.id }).pairing).toBeNull()
+    expect(iconLink<P>({ ...wiped, standalone: true, screen: '' }).pairing).toEqual(p)
+  })
 })
