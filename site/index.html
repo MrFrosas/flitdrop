@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Flitdrop, send files between phone and computer like AirDrop everywhere</title>
   <meta name="description" content="Flitdrop moves photos, files and clipboard between iPhone, Android, Windows, Mac and Linux in one gesture. End to end encrypted, free on your own Wi-Fi, nothing to install on the phone.">
-  <meta name="theme-color" content="#cfe0ff">
+  <meta name="theme-color" content="#0a2fb8">
   <meta name="author" content="Flitdrop">
   <meta name="robots" content="index, follow, max-image-preview:large">
   <link rel="preload" as="font" type="font/woff2" href="/assets/fonts/bricolage-700.woff2" crossorigin>
@@ -212,103 +212,91 @@
   </header>
 
   <main id="main">
-    <!-- HERO -->
-    <section class="h-hero" id="top">
-      <div class="h-hero-copy">
-        <p class="h-pill rise" style="--d:0"><span class="h-dot" aria-hidden="true"></span><span data-i18n="hero.platforms">Available for macOS, Windows and Linux</span></p>
-        <h1 class="h-title rise" style="--d:1" data-i18n="hero.headline">The AirDrop that works across every device</h1>
-        <p class="h-lead rise" style="--d:2" data-i18n="hero.subhead">Send photos, files and the clipboard between your phone and your computer, both ways, in one gesture.</p>
-        <div class="h-cta rise" style="--d:3">
-          <a class="btn btn-primary btn-lg" id="ctaDownload" href="https://github.com/MrFrosas/flitdrop/releases/latest" data-dl="auto">
+    <!-- HERO : le ciel, les dunes, le fil, et la vraie application filmée -->
+    <section class="top" id="top">
+      <div class="top-copy">
+        <h1 class="top-title rise" style="--d:0" data-i18n-html="home.h1">The AirDrop <em>that works across every device</em></h1>
+        <p class="top-lead rise" style="--d:1" data-i18n="home.lead">Photos, files, copied text. From phone to computer, and back.</p>
+        <div class="top-cta rise" style="--d:2">
+          <a class="btn btn-light btn-lg" id="ctaDownload" href="https://github.com/MrFrosas/flitdrop/releases/latest" data-dl="auto">
             <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5v9.5"></path><path d="M8.5 9.5 12 13l3.5-3.5"></path><path d="M5 15.5v2.5a1.5 1.5 0 0 0 1.5 1.5h11a1.5 1.5 0 0 0 1.5-1.5v-2.5"></path></svg>
             <span data-i18n="hero.ctaPrimary">Download Flitdrop</span>
           </a>
-          <a class="btn btn-ghost btn-lg" href="#steps" data-i18n="hero.ctaSecondary">See how it works</a>
+          <a class="btn btn-glass btn-lg" href="#steps" data-i18n="hero.ctaSecondary">See how it works</a>
         </div>
-        <p class="h-trust rise" style="--d:4" data-i18n="hero.trust">Free on your network. End to end encrypted. No account required.</p>
+        <p class="top-trust rise" style="--d:3" data-i18n="hero.trust">Free on your network. End to end encrypted. No account required.</p>
       </div>
-
-      <div class="scene" role="img" data-i18n-aria="hero.alt" aria-label="Flitdrop on a Mac receiving photos sent from an iPhone">
-        <svg class="scene-svg" id="scene" viewBox="0 0 1200 420" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">
-          <defs>
-            <linearGradient id="thread" x1="0" x2="1"><stop offset="0" stop-color="#1458f5"></stop><stop offset="1" stop-color="#17c3f2"></stop></linearGradient>
-            <clipPath id="ph"><rect x="-27" y="-27" width="54" height="54" rx="14"></rect></clipPath>
-          </defs>
-          <ellipse class="sh" cx="130" cy="372" rx="62" ry="9"></ellipse><ellipse class="sh" cx="430" cy="386" rx="84" ry="11"></ellipse><ellipse class="sh" cx="744" cy="368" rx="150" ry="12"></ellipse><ellipse class="sh" cx="1062" cy="364" rx="104" ry="9"></ellipse>
-          <path class="wire wire-soft" d="M130 250 C 210 330, 330 330, 430 210"></path>
-          <path class="wire wire-soft" d="M744 220 C 850 330, 960 330, 1062 260"></path>
-          <image href="/assets/art/android.webp" x="20" y="158" width="220" height="220"></image>
-          <image href="/assets/art/windows.webp" x="946" y="160" width="232" height="232"></image>
-          <image href="/assets/art/ios.webp" x="262" y="48" width="336" height="336"></image>
-          <image href="/assets/art/mac.webp" x="570" y="46" width="348" height="348"></image>
-          <path class="wire glow" d="M430 190 C 500 20, 660 10, 744 200"></path>
-          <path class="wire" id="way" d="M430 190 C 500 20, 660 10, 744 200"></path>
-          <g class="trip" opacity="0"><g clip-path="url(#ph)"><image href="/assets/grid/p2.jpg" x="-27" y="-27" width="54" height="54" preserveAspectRatio="xMidYMid slice"></image></g><rect class="trip-edge" x="-27" y="-27" width="54" height="54" rx="14"></rect>
-            <animateMotion dur="4.2s" begin="0.36s" repeatCount="indefinite" calcMode="spline" keyTimes="0;0.12;0.62;1" keyPoints="0;0;1;1" keySplines="0 0 1 1;0.5 0 0.2 1;0 0 1 1"><mpath href="#way"></mpath></animateMotion>
-            <animate attributeName="opacity" dur="4.2s" begin="0.36s" repeatCount="indefinite" keyTimes="0;0.08;0.62;0.72;1" values="0;1;1;0;0"></animate>
-          </g>
-          <g class="trip" opacity="0"><g clip-path="url(#ph)"><image href="/assets/grid/p5.jpg" x="-27" y="-27" width="54" height="54" preserveAspectRatio="xMidYMid slice"></image></g><rect class="trip-edge" x="-27" y="-27" width="54" height="54" rx="14"></rect>
-            <animateMotion dur="4.2s" begin="0.18s" repeatCount="indefinite" calcMode="spline" keyTimes="0;0.12;0.62;1" keyPoints="0;0;1;1" keySplines="0 0 1 1;0.5 0 0.2 1;0 0 1 1"><mpath href="#way"></mpath></animateMotion>
-            <animate attributeName="opacity" dur="4.2s" begin="0.18s" repeatCount="indefinite" keyTimes="0;0.08;0.62;0.72;1" values="0;1;1;0;0"></animate>
-          </g>
-          <g class="trip" opacity="0"><g clip-path="url(#ph)"><image href="/assets/grid/p9.jpg" x="-27" y="-27" width="54" height="54" preserveAspectRatio="xMidYMid slice"></image></g><rect class="trip-edge" x="-27" y="-27" width="54" height="54" rx="14"></rect>
-            <animateMotion dur="4.2s" begin="0s" repeatCount="indefinite" calcMode="spline" keyTimes="0;0.12;0.62;1" keyPoints="0;0;1;1" keySplines="0 0 1 1;0.5 0 0.2 1;0 0 1 1"><mpath href="#way"></mpath></animateMotion>
-            <animate attributeName="opacity" dur="4.2s" begin="0s" repeatCount="indefinite" keyTimes="0;0.08;0.62;0.72;1" values="0;1;1;0;0"></animate>
-          </g>
-          <circle class="land" cx="744" cy="200" r="30"><animate attributeName="r" dur="4.2s" repeatCount="indefinite" keyTimes="0;0.6;0.82;1" values="20;20;86;86"></animate><animate attributeName="opacity" dur="4.2s" repeatCount="indefinite" keyTimes="0;0.6;0.63;0.82;1" values="0;0;0.55;0;0"></animate></circle>
-        </svg>
+      <div class="land" aria-hidden="true">
+        <picture><source media="(max-width: 760px)" srcset="/assets/world/land-m.webp"><img class="land-img" src="/assets/world/land.webp" srcset="/assets/world/land-s.webp 1200w, /assets/world/land.webp 2400w" sizes="130vw" alt="" width="2400" height="1350" fetchpriority="high"></picture>
+        <svg class="land-fil" id="scene" viewBox="0 0 2400 1350" focusable="false"><path id="fil" d="M-18 919 C14 909 114 878 175 858 C236 838 295 829 349 798 C403 767 451 714 497 673 C543 632 585 579 626 555 C667 531 705 527 742 530 C779 533 815 558 849 571 C883 584 914 600 945 607 C976 614 1007 610 1036 611 C1065 612 1094 606 1121 612 C1148 618 1175 634 1200 647 C1225 660 1250 687 1273 692 C1296 697 1318 692 1340 678 C1362 664 1383 628 1403 607 C1423 586 1442 563 1462 553 C1482 543 1501 545 1521 545 C1541 545 1561 552 1582 554 C1603 556 1625 558 1649 558 C1673 558 1698 555 1725 551 C1752 547 1781 540 1812 533 C1843 526 1878 515 1913 511 C1948 507 1986 504 2024 508 C2062 512 2103 522 2144 535 C2185 548 2226 568 2268 583 C2310 598 2351 616 2394 628 C2437 640 2502 649 2524 653" fill="none"></path><g opacity="0"><image href="/assets/world/f-photo.webp" x="-59" y="-101" width="118" height="118"></image><animateMotion dur="15s" begin="-3s" repeatCount="indefinite"><mpath href="#fil"></mpath></animateMotion><animate attributeName="opacity" dur="15s" begin="-3s" repeatCount="indefinite" keyTimes="0;0.03;0.97;1" values="0;1;1;0"></animate></g><g opacity="0"><image href="/assets/world/f-pdf.webp" x="-59" y="-101" width="118" height="118"></image><animateMotion dur="15s" begin="-6s" repeatCount="indefinite"><mpath href="#fil"></mpath></animateMotion><animate attributeName="opacity" dur="15s" begin="-6s" repeatCount="indefinite" keyTimes="0;0.03;0.97;1" values="0;1;1;0"></animate></g><g opacity="0"><image href="/assets/world/f-video.webp" x="-59" y="-101" width="118" height="118"></image><animateMotion dur="15s" begin="-9s" repeatCount="indefinite"><mpath href="#fil"></mpath></animateMotion><animate attributeName="opacity" dur="15s" begin="-9s" repeatCount="indefinite" keyTimes="0;0.03;0.97;1" values="0;1;1;0"></animate></g><g opacity="0"><image href="/assets/world/f-zip.webp" x="-59" y="-101" width="118" height="118"></image><animateMotion dur="15s" begin="-12s" repeatCount="indefinite"><mpath href="#fil"></mpath></animateMotion><animate attributeName="opacity" dur="15s" begin="-12s" repeatCount="indefinite" keyTimes="0;0.03;0.97;1" values="0;1;1;0"></animate></g><g opacity="0"><image href="/assets/world/f-audio.webp" x="-59" y="-101" width="118" height="118"></image><animateMotion dur="15s" begin="0s" repeatCount="indefinite"><mpath href="#fil"></mpath></animateMotion><animate attributeName="opacity" dur="15s" begin="0s" repeatCount="indefinite" keyTimes="0;0.03;0.97;1" values="0;1;1;0"></animate></g></svg>
       </div>
-
-      <div class="hero-app rise" style="--d:4"><div class="win-app win-hero"><div class="mac-bar" aria-hidden="true"><i></i><i></i><i></i></div><img src="/assets/app/en/app-devices.webp" srcset="/assets/app/en/app-devices-880.webp 880w, /assets/app/en/app-devices.webp 1760w" sizes="(max-width: 1100px) 94vw, 1040px" alt="" width="1760" height="1120"></div></div>
+      <div class="top-app rise" style="--d:4">
+        <div class="appwin" role="img" data-i18n-aria="hero.alt" aria-label="Flitdrop on a Mac receiving photos sent from an iPhone">
+          <div class="mac-bar" aria-hidden="true"><i></i><i></i><i></i></div>
+          <div class="reel"><picture><source media="(max-width: 760px)" srcset="/assets/app/en/film-m.webp"><img src="/assets/app/en/film.webp" alt="" width="1440" height="994"></picture><video id="film" muted loop playsinline preload="none" tabindex="-1" aria-hidden="true"></video></div>
+        </div>
+      </div>
     </section>
 
-    <!-- STEPS -->
-    <section class="h-section" id="steps">
-      <div class="h-head reveal">
-        <p class="h-eyebrow" data-i18n="steps.eyebrow">Getting started</p>
-        <h2 data-i18n="steps.title">Three moves, nothing more</h2>
-        <p class="h-sub" data-i18n="steps.blurb">Scan the QR code once to pair the phone. After that, drop a file and it goes.</p>
-      </div>
-      <ol class="h-steps">
-        <li class="h-step reveal">
-          <div class="h-step-vis" aria-hidden="true"><div class="qr-card"><img src="/assets/qr.svg" alt="" width="150" height="150" loading="lazy"></div><img class="o3 o-scan" src="/assets/art/ios.webp" alt="" width="640" height="640" loading="lazy"></div>
-          <div class="h-step-copy"><span class="h-step-n">1</span><h3 data-i18n="steps.one.title">Scan once</h3><p data-i18n="steps.one.body">Open the camera, point at the QR code, the phone is paired.</p></div>
+    <!-- LES TROIS GESTES -->
+    <section class="sec" id="steps">
+      <h2 class="big reveal" data-i18n-html="home.steps">Three moves. <em>Nothing more.</em></h2>
+      <ol class="moves">
+        <li class="move m-blue reveal">
+          <h3 data-i18n="steps.one.title">Scan once</h3><p data-i18n="steps.one.body">Open the camera, point at the QR code, the phone is paired.</p>
+          <div class="vis v-scan" aria-hidden="true"><div class="qr-card"><img src="/assets/qr.svg" alt="" width="150" height="150" loading="lazy"><i class="beam"></i></div><img class="v-phone" src="/assets/art/ios.webp" alt="" width="640" height="640" loading="lazy"></div>
         </li>
-        <li class="h-step reveal">
-          <div class="h-step-vis" aria-hidden="true"><div class="pile"><img src="/assets/art/f-pdf.webp" alt="" width="176" height="176" loading="lazy"><img src="/assets/art/f-photo.webp" alt="" width="176" height="176" loading="lazy"><img src="/assets/art/f-video.webp" alt="" width="176" height="176" loading="lazy"><img src="/assets/art/f-zip.webp" alt="" width="176" height="176" loading="lazy"></div></div>
-          <div class="h-step-copy"><span class="h-step-n">2</span><h3 data-i18n="steps.two.title">Drop</h3><p data-i18n="steps.two.body">Pick a photo, a video or a few files, or copy some text. One gesture is enough.</p></div>
+        <li class="move m-violet reveal">
+          <h3 data-i18n="steps.two.title">Drop</h3><p data-i18n="steps.two.body">Pick a photo, a video or a few files, or copy some text. One gesture is enough.</p>
+          <div class="vis v-drop" aria-hidden="true"><img src="/assets/world/f-pdf.webp" alt="" width="240" height="240" loading="lazy"><img src="/assets/world/f-video.webp" alt="" width="240" height="240" loading="lazy"><img src="/assets/world/f-photo.webp" alt="" width="240" height="240" loading="lazy"></div>
         </li>
-        <li class="h-step reveal">
-          <div class="h-step-vis" aria-hidden="true"><img class="o3 o-mac" src="/assets/art/mac.webp" alt="" width="640" height="640" loading="lazy"><div class="toast"><img src="/assets/grid/p9.jpg" alt="" width="80" height="80" loading="lazy"><span><b translate="no">IMG_4158.jpg</b><small data-i18n="ui.received">Received</small></span><i class="toast-ok"></i></div></div>
-          <div class="h-step-copy"><span class="h-step-n">3</span><h3 data-i18n="steps.three.title">It arrived</h3><p data-i18n="steps.three.body">The transfer shows up on the other device in about a second.</p></div>
+        <li class="move m-mint reveal">
+          <h3 data-i18n="steps.three.title">It arrived</h3><p data-i18n="steps.three.body">The transfer shows up on the other device in about a second.</p>
+          <div class="vis v-done" aria-hidden="true"><img class="v-mac" src="/assets/art/mac.webp" alt="" width="640" height="640" loading="lazy"><div class="toast"><img src="/assets/grid/p9.jpg" alt="" width="80" height="80" loading="lazy"><span><b translate="no">IMG_4158.jpg</b><small data-i18n="ui.received">Received</small></span><i class="toast-ok"></i></div></div>
         </li>
       </ol>
     </section>
 
-    <!-- FEATURES -->
-    <section class="h-section h-grey" id="features">
-      <div class="h-head reveal">
-        <p class="h-eyebrow" data-i18n="features.eyebrow">Everything it moves</p>
-        <h2 data-i18n="features.title">More than photos, across more than two devices</h2>
-        <p class="h-sub" data-i18n="features.blurb">Files, full quality photos and videos, and the clipboard, in one gesture, in both directions.</p>
+    <!-- LES PIÈCES DE L'APPLICATION : une couleur chacune, elles glissent l'une sur l'autre -->
+    <section class="rooms" id="features" aria-label="Features" data-i18n-aria="footer.features">
+      <article class="room r-mint">
+        <img class="room-land" src="/assets/world/land-mint.webp" srcset="/assets/world/land-mint-s.webp 900w, /assets/world/land-mint.webp 1800w" sizes="(max-width: 760px) 180vw, 110vw" alt="" width="1800" height="1100" loading="lazy">
+        <div class="room-in">
+          <div class="room-copy reveal"><img class="glass" src="/assets/world/clock.webp" alt="" width="560" height="560" loading="lazy"><h2 data-i18n-html="home.history">Everything you received, <em>in order</em></h2><p data-i18n="features.history.body">Photos, files and texts line up by day. Press the space bar to look, click to open the folder.</p></div>
+          <div class="appwin room-win reveal"><div class="mac-bar" aria-hidden="true"><i></i><i></i><i></i></div><img src="/assets/app/en/night-history.webp" srcset="/assets/app/en/night-history-880.webp 880w, /assets/app/en/night-history.webp 1540w" sizes="(max-width: 760px) 150vw, 820px" alt="" width="1540" height="980" loading="lazy"></div>
+        </div>
+      </article>
+      <article class="room r-rose">
+        <img class="room-land" src="/assets/world/land-rose.webp" srcset="/assets/world/land-rose-s.webp 900w, /assets/world/land-rose.webp 1800w" sizes="(max-width: 760px) 180vw, 110vw" alt="" width="1800" height="1100" loading="lazy">
+        <div class="room-in">
+          <div class="room-copy reveal"><img class="glass" src="/assets/world/clipboard.webp" alt="" width="560" height="560" loading="lazy"><h2 data-i18n-html="home.clip">Copy here, <em>paste there</em></h2><p data-i18n="features.clip.body">Copy on one device, tap once, paste on the other. Text and links cross instantly, both ways.</p></div>
+          <div class="appwin room-win reveal"><div class="mac-bar" aria-hidden="true"><i></i><i></i><i></i></div><img src="/assets/app/en/night-clip.webp" srcset="/assets/app/en/night-clip-880.webp 880w, /assets/app/en/night-clip.webp 1540w" sizes="(max-width: 760px) 150vw, 820px" alt="" width="1540" height="980" loading="lazy"></div>
+        </div>
+      </article>
+      <article class="room r-violet">
+        <img class="room-land" src="/assets/world/land-violet.webp" srcset="/assets/world/land-violet-s.webp 900w, /assets/world/land-violet.webp 1800w" sizes="(max-width: 760px) 180vw, 110vw" alt="" width="1800" height="1100" loading="lazy">
+        <div class="room-in">
+          <div class="room-copy reveal"><h2 data-i18n-html="home.pc">From one computer <em>to the other</em></h2><p data-i18n="features.pc.body">Windows, Mac and Linux send files to each other too. On Windows and Mac, right click a file, then Send with Flitdrop.</p></div>
+          <div class="trio reveal" aria-hidden="true"><img src="/assets/art/windows.webp" alt="" width="640" height="640" loading="lazy"><img class="trio-main" src="/assets/art/mac.webp" alt="" width="640" height="640" loading="lazy"><img src="/assets/art/linux.webp" alt="" width="640" height="640" loading="lazy"></div>
+        </div>
+      </article>
+    </section>
+
+    <!-- TOUT PASSE -->
+    <section class="sec sec-send">
+      <div class="belt" aria-hidden="true"><div class="belt-row"><img src="/assets/world/f-photo.webp" alt="" width="240" height="240" loading="lazy"><img src="/assets/world/f-pdf.webp" alt="" width="240" height="240" loading="lazy"><img src="/assets/world/f-video.webp" alt="" width="240" height="240" loading="lazy"><img src="/assets/world/f-sheet.webp" alt="" width="240" height="240" loading="lazy"><img src="/assets/world/f-zip.webp" alt="" width="240" height="240" loading="lazy"><img src="/assets/world/f-audio.webp" alt="" width="240" height="240" loading="lazy"><img src="/assets/world/f-doc.webp" alt="" width="240" height="240" loading="lazy"><img src="/assets/world/f-link.webp" alt="" width="240" height="240" loading="lazy"><img src="/assets/world/f-app.webp" alt="" width="240" height="240" loading="lazy"><img src="/assets/world/f-text.webp" alt="" width="240" height="240" loading="lazy"><img src="/assets/world/f-photo.webp" alt="" width="240" height="240" loading="lazy"><img src="/assets/world/f-pdf.webp" alt="" width="240" height="240" loading="lazy"><img src="/assets/world/f-video.webp" alt="" width="240" height="240" loading="lazy"><img src="/assets/world/f-sheet.webp" alt="" width="240" height="240" loading="lazy"><img src="/assets/world/f-zip.webp" alt="" width="240" height="240" loading="lazy"><img src="/assets/world/f-audio.webp" alt="" width="240" height="240" loading="lazy"><img src="/assets/world/f-doc.webp" alt="" width="240" height="240" loading="lazy"><img src="/assets/world/f-link.webp" alt="" width="240" height="240" loading="lazy"><img src="/assets/world/f-app.webp" alt="" width="240" height="240" loading="lazy"><img src="/assets/world/f-text.webp" alt="" width="240" height="240" loading="lazy"></div><img class="belt-mark" src="/assets/world/mark.webp" alt="" width="560" height="560" loading="lazy"></div>
+      <h2 class="big reveal" data-i18n-html="home.send">Send anything, <em>not just photos</em></h2>
+      <p class="sub reveal" data-i18n="home.send.body">Any kind of file, several at once, up to 16 GB each. If the transfer is cut, it picks up where it stopped.</p>
+      <div class="pair">
+        <article class="move m-sky reveal"><h3 data-i18n-html="home.quality">Photos <em>never shrink</em></h3><p data-i18n="features.quality.body">Originals arrive at full resolution, exactly as they were shot.</p><div class="vis v-photos" aria-hidden="true"><img src="/assets/grid/p2.jpg" alt="" loading="lazy"><img src="/assets/grid/p9.jpg" alt="" loading="lazy"><img src="/assets/grid/p5.jpg" alt="" loading="lazy"></div></article>
+        <article class="move m-night reveal"><h3 data-i18n-html="home.wait">Phone asleep? <em>It waits</em></h3><p data-i18n="features.wait.body">The file stays ready on the computer and arrives when the phone comes back.</p><div class="vis v-wait" aria-hidden="true"><img src="/assets/world/clock.webp" alt="" width="560" height="560" loading="lazy"></div></article>
       </div>
-      <div class="worlds2">
-        <article class="world w-mint reveal"><div class="world-copy"><h3 data-i18n="features.history.title">Everything you received, in order</h3><p data-i18n="features.history.body">Photos, files and texts line up by day. Press the space bar to look, click to open the folder.</p></div><div class="win-app "><div class="mac-bar" aria-hidden="true"><i></i><i></i><i></i></div><img src="/assets/app/en/app-history.webp" srcset="/assets/app/en/app-history-880.webp 880w, /assets/app/en/app-history.webp 1760w" sizes="(max-width: 1100px) 94vw, 620px" alt="" width="1760" height="1120" loading="lazy"></div></article>
-        <article class="world w-rose reveal"><div class="world-copy"><h3 data-i18n="features.clip.title">Two way clipboard</h3><p data-i18n="features.clip.body">Copy on one device, tap once, paste on the other.</p></div><div class="win-app "><div class="mac-bar" aria-hidden="true"><i></i><i></i><i></i></div><img src="/assets/app/en/app-clip.webp" srcset="/assets/app/en/app-clip-880.webp 880w, /assets/app/en/app-clip.webp 1760w" sizes="(max-width: 1100px) 94vw, 620px" alt="" width="1760" height="1120" loading="lazy"></div></article>
-        <article class="world w-blue w-row reveal"><div class="world-copy"><h3 data-i18n="features.pc.title">From one computer to the other</h3><p data-i18n="features.pc.body">Windows, Mac and Linux send files to each other too. On Windows and Mac, right click a file, then Send with Flitdrop.</p></div><div class="trio" aria-hidden="true"><img src="/assets/art/mac.webp" alt="" width="640" height="640" loading="lazy"><span class="trio-wire"></span><img src="/assets/art/windows.webp" alt="" width="640" height="640" loading="lazy"><span class="trio-wire"></span><img src="/assets/art/linux.webp" alt="" width="640" height="640" loading="lazy"></div></article>
-      </div>
-      <ul class="facts">
-        <li class="reveal"><img src="/assets/art/f-photo.webp" alt="" width="176" height="176" loading="lazy"><h3 data-i18n="features.quality.title">Photos never shrink</h3><p data-i18n="features.quality.body">Originals arrive at full resolution, exactly as they were shot.</p></li>
-        <li class="reveal"><img src="/assets/art/f-zip.webp" alt="" width="176" height="176" loading="lazy"><h3 data-i18n="features.send.title">Send anything, not just photos</h3><p data-i18n="features.send.body">Files of any kind, several at once, full quality photos and videos.</p></li>
-        <li class="reveal"><img src="/assets/art/clock.webp" alt="" width="520" height="520" loading="lazy"><h3 data-i18n="features.wait.title">Phone asleep? It waits</h3><p data-i18n="features.wait.body">The file stays ready on the computer and arrives when the phone comes back.</p></li>
-      </ul>
     </section>
 
     <!-- COMPARE -->
     <section class="section ground" id="compare">
       <div class="section-head reveal">
-        <p class="eyebrow" data-i18n="compare.eyebrow">How it compares</p>
-        <h2 data-i18n="compare.title">What AirDrop will not do, Flitdrop does</h2>
+        <h2 class="big" data-i18n-html="home.compare">What AirDrop will not do, <em>Flitdrop does</em></h2>
         <p class="section-sub" data-i18n="compare.subhead">AirDrop stops at Apple, Nearby Share stops at Android, email shrinks your photos.</p>
       </div>
       <div class="cmp2 reveal" data-rival="airdrop">
@@ -373,48 +361,25 @@
       <p class="cmp-note reveal" data-i18n="cmp.note">Flitdrop is the only one that needs nothing on your phone, keeps every file on your own network, and still crosses every operating system.</p>
     </section>
 
-    <!-- SECURITY -->
-    <section class="h-dark" id="security">
-      <div class="h-dark-in">
-        <div class="h-head h-head-dark reveal">
-          <p class="h-eyebrow" data-i18n="security.eyebrow">Private by design</p>
-          <h2 data-i18n="security.title">Your files stay yours</h2>
-          <p class="h-sub" data-i18n="security.blurb">Everything is end to end encrypted and travels over your local network.</p>
-        </div>
-
-        <div class="flow reveal" aria-hidden="true">
-          <div class="flow-node"><img src="/assets/art/ios.webp" alt="" width="640" height="640" loading="lazy"></div>
-          <div class="flow-wire">
-            <span class="flow-packet"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9.5" rx="2.2"></rect><path d="M8.5 11V8a3.5 3.5 0 0 1 7 0v3"></path></svg></span>
-            <span class="flow-label" data-i18n="security.flow.wifi">Your Wi-Fi</span>
-          </div>
-          <div class="flow-node"><img src="/assets/art/windows.webp" alt="" width="640" height="640" loading="lazy"></div>
-          <div class="flow-cloud"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M7 18.5h10a4 4 0 0 0 .6-7.96A6 6 0 0 0 6.2 9.6 4.5 4.5 0 0 0 7 18.5z"></path><path d="M4 4l16 16"></path></svg><span data-i18n="security.flow.noserver">No server in between</span></div>
-        </div>
-
-        <ul class="h-points">
-          <li class="reveal">
-            <span class="h-ic" aria-hidden="true"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4.5" y="10.5" width="15" height="10" rx="2.4"></rect><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"></path><path d="M12 14.6v2.4"></path></svg></span>
-            <h3 data-i18n="security.point.e2e.title">End to end encryption</h3><p data-i18n="security.point.e2e.body">Only you and the receiving device can read what goes across.</p>
-          </li>
-          <li class="reveal">
-            <span class="h-ic" aria-hidden="true"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 9.5a11 11 0 0 1 15 0"></path><path d="M7.5 13a7 7 0 0 1 9 0"></path><path d="M10.3 16.3a3 3 0 0 1 3.4 0"></path><path d="M12 19.4h.01"></path></svg></span>
-            <h3 data-i18n="security.point.local.title">On your Wi-Fi</h3><p data-i18n="security.point.local.body">Files go straight from one device to the other, on your network.</p>
-          </li>
-          <li class="reveal">
-            <span class="h-ic" aria-hidden="true"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="8.2" r="3.4"></circle><path d="M4 19.5a6 6 0 0 1 10.6-3.8"></path><path d="M16.5 15.5l4 4M20.5 15.5l-4 4"></path></svg></span>
-            <h3 data-i18n="security.point.noaccount.title">No account</h3><p data-i18n="security.point.noaccount.body">No email to verify, no password to create. You scan, you share.</p>
-          </li>
+    <!-- SÉCURITÉ : la nuit -->
+    <section class="safe" id="security">
+      <img class="room-land" src="/assets/world/land-night.webp" srcset="/assets/world/land-night-s.webp 900w, /assets/world/land-night.webp 1800w" sizes="(max-width: 760px) 180vw, 110vw" alt="" width="1800" height="1100" loading="lazy">
+      <div class="safe-in">
+        <h2 class="big reveal" data-i18n-html="home.security">Your files <em>stay yours</em></h2>
+        <p class="sub reveal" data-i18n="security.blurb">Everything is end to end encrypted and travels over your local network.</p>
+        <ul class="safe-list">
+          <li class="reveal"><img class="glass" src="/assets/world/lock.webp" alt="" width="560" height="560" loading="lazy"><h3 data-i18n="security.point.e2e.title">End to end encryption</h3><p data-i18n="security.point.e2e.body">Only you and the receiving device can read what goes across.</p></li>
+          <li class="reveal"><img class="glass" src="/assets/world/wifi.webp" alt="" width="560" height="560" loading="lazy"><h3 data-i18n="security.point.local.title">On your Wi-Fi</h3><p data-i18n="security.point.local.body">Files go straight from one device to the other, on your network.</p></li>
+          <li class="reveal"><img class="glass" src="/assets/world/key.webp" alt="" width="560" height="560" loading="lazy"><h3 data-i18n="security.point.noaccount.title">No account</h3><p data-i18n="security.point.noaccount.body">No email to verify, no password to create. You scan, you share.</p></li>
         </ul>
       </div>
     </section>
 
     <!-- PRICING -->
-    <section class="h-section" id="pricing">
-      <div class="h-head reveal">
-        <p class="h-eyebrow" data-i18n="price.eyebrow">Pricing</p>
-        <h2 data-i18n="price.title">Free every day. Pro for life.</h2>
-        <p class="h-sub" data-i18n="price.sub">No subscription and no account.</p>
+    <section class="sec" id="pricing">
+      <div class="head reveal">
+        <h2 class="big" data-i18n-html="home.price">Free every day. <em>Pro for life.</em></h2>
+        <p class="sub" data-i18n="price.sub">No subscription and no account.</p>
       </div>
       <div class="plans">
         <article class="plan reveal">
@@ -430,7 +395,7 @@
           <a class="btn btn-ghost btn-lg plan-cta" href="#download" data-i18n="hero.ctaPrimary">Download Flitdrop</a>
         </article>
         <article class="plan plan-pro reveal">
-          <img class="plan-gem" src="/assets/art/gem.webp" alt="" width="520" height="520" loading="lazy">
+          <img class="plan-gem" src="/assets/world/gem-pro.webp" alt="" width="560" height="560" loading="lazy">
           <h3><span translate="no">Flitdrop Pro</span></h3>
           <p class="plan-price"><b data-i18n="pro.price">€5.99</b> <span data-i18n="price.pro.per">one payment, for life</span></p>
           <ul class="plan-list">
@@ -442,34 +407,6 @@
           </ul>
           <a class="btn btn-primary btn-lg plan-cta" href="/pro" data-i18n="price.pro.cta">Discover Pro</a>
         </article>
-      </div>
-    </section>
-
-    <!-- DOWNLOAD -->
-    <section class="section download" id="download">
-      <div class="dl-card reveal">
-        <div class="dl-copy">
-          <h2 data-i18n="download.title">Ready to send your first file?</h2>
-          <p class="section-sub" data-i18n="download.blurb">Install Flitdrop on your computer, keep the phone as it is.</p>
-          <div class="dl-buttons">
-            <a class="btn btn-primary btn-lg" href="https://github.com/MrFrosas/flitdrop/releases/latest" target="_blank" rel="noopener" data-dl="mac"><span data-i18n="download.mac">Download for Mac</span></a>
-            <a class="btn btn-ghost btn-lg" href="https://github.com/MrFrosas/flitdrop/releases/latest" target="_blank" rel="noopener" data-dl="windows"><span data-i18n="download.windows">Download for Windows</span></a>
-          </div>
-          <p class="dl-note" data-i18n="download.note"></p>
-          <p class="dl-more">
-            <span data-i18n="download.more">Also available:</span>
-            <a href="https://apps.microsoft.com/detail/XPDCK4DDN3LK69" target="_blank" rel="noopener" data-i18n="download.store">Microsoft Store</a>
-            <button type="button" class="dl-cmd" data-copy="winget install CCsGlobal.Flitdrop" data-i18n-aria="download.wingetcopy" aria-label="Copy the winget command"><code data-i18n="download.wingetcmd">winget install CCsGlobal.Flitdrop</code></button>
-            <a href="https://github.com/MrFrosas/flitdrop/releases/latest" target="_blank" rel="noopener" data-dl="mac" data-dl-file="mac-x64" data-i18n="download.macintel">Mac with Intel</a>
-            <a href="https://github.com/MrFrosas/flitdrop/releases/latest" target="_blank" rel="noopener" data-dl="linux" data-dl-file="linux-deb" data-i18n="download.linuxdeb">Linux .deb (Ubuntu, Debian, Mint)</a>
-            <a href="https://github.com/MrFrosas/flitdrop/releases/latest" target="_blank" rel="noopener" data-dl="linux" data-dl-file="linux-appimage" data-i18n="download.appimage">Linux AppImage</a>
-          </p>
-          <a class="dl-other" href="https://github.com/MrFrosas/flitdrop/releases/latest" target="_blank" rel="noopener" data-i18n="download.other">All downloads</a>
-        </div>
-        <div class="dl-qr" aria-hidden="true">
-          <div class="qr-tile"><img class="qr-img" src="/assets/qr.svg" alt="" width="132" height="132"></div>
-          <p data-i18n="download.qr">Scan to download on your phone</p>
-        </div>
       </div>
     </section>
 
@@ -518,12 +455,40 @@
       </div>
     </section>
 
+    <!-- DOWNLOAD -->
+    <section class="last" id="download">
+      <img class="room-land" src="/assets/world/land.webp" srcset="/assets/world/land-s.webp 1200w, /assets/world/land.webp 2400w" sizes="(max-width: 760px) 180vw, 110vw" alt="" width="2400" height="1350" loading="lazy">
+      <div class="last-in">
+        <div class="dl-copy">
+          <img class="glass" src="/assets/world/mark.webp" alt="" width="560" height="560" loading="lazy"><h2 class="big" data-i18n-html="home.download">Ready to send <em>your first file?</em></h2>
+          <p class="sub" data-i18n="download.blurb">Install Flitdrop on your computer, keep the phone as it is.</p>
+          <div class="dl-buttons">
+            <a class="btn btn-light btn-lg" href="https://github.com/MrFrosas/flitdrop/releases/latest" target="_blank" rel="noopener" data-dl="mac"><span data-i18n="download.mac">Download for Mac</span></a>
+            <a class="btn btn-glass btn-lg" href="https://github.com/MrFrosas/flitdrop/releases/latest" target="_blank" rel="noopener" data-dl="windows"><span data-i18n="download.windows">Download for Windows</span></a>
+          </div>
+          <p class="dl-note" data-i18n="download.note"></p>
+          <p class="dl-more">
+            <span data-i18n="download.more">Also available:</span>
+            <a href="https://apps.microsoft.com/detail/XPDCK4DDN3LK69" target="_blank" rel="noopener" data-i18n="download.store">Microsoft Store</a>
+            <button type="button" class="dl-cmd" data-copy="winget install CCsGlobal.Flitdrop" data-i18n-aria="download.wingetcopy" aria-label="Copy the winget command"><code data-i18n="download.wingetcmd">winget install CCsGlobal.Flitdrop</code></button>
+            <a href="https://github.com/MrFrosas/flitdrop/releases/latest" target="_blank" rel="noopener" data-dl="mac" data-dl-file="mac-x64" data-i18n="download.macintel">Mac with Intel</a>
+            <a href="https://github.com/MrFrosas/flitdrop/releases/latest" target="_blank" rel="noopener" data-dl="linux" data-dl-file="linux-deb" data-i18n="download.linuxdeb">Linux .deb (Ubuntu, Debian, Mint)</a>
+            <a href="https://github.com/MrFrosas/flitdrop/releases/latest" target="_blank" rel="noopener" data-dl="linux" data-dl-file="linux-appimage" data-i18n="download.appimage">Linux AppImage</a>
+          </p>
+          <a class="dl-other" href="https://github.com/MrFrosas/flitdrop/releases/latest" target="_blank" rel="noopener" data-i18n="download.other">All downloads</a>
+        </div>
+        <div class="dl-qr" aria-hidden="true">
+          <div class="qr-tile"><img class="qr-img" src="/assets/qr.svg" alt="" width="132" height="132"></div>
+          <p data-i18n="download.qr">Scan to download on your phone</p>
+        </div>
+      </div>
+    </section>
+
     <!-- SUPPORT / CONTACT -->
     <section class="section support" id="support">
       <div class="support-grid reveal">
         <div class="support-intro">
-          <p class="eyebrow eyebrow-blue" data-i18n="support.eyebrow">Support</p>
-          <h2 data-i18n="support.title">Need a hand?</h2>
+                    <h2 data-i18n="support.title">Need a hand?</h2>
           <p class="section-sub" data-i18n="support.blurb">The FAQ covers the most common questions. For anything else, write to us and we answer fast.</p>
           <ul class="support-links">
             <li><a href="#faq" data-i18n="support.faq">Read the FAQ</a></li>
