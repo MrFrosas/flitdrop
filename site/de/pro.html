@@ -35,7 +35,7 @@
   <meta name="twitter:image" content="https://flitdrop.com/assets/og-de.jpg">
 
   <link rel="stylesheet" href="/style.css?v=47452798f5">
-  <link rel="stylesheet" href="/home.css?v=b2c3b63a73">
+  <link rel="stylesheet" href="/home.css?v=3c33337982">
 
   <script>
     // Page anglaise ouverte par un francophone ou un germanophone (lien de l'app
@@ -57,7 +57,7 @@
     })();
   </script>
   <!-- avant js/analytics.js : lit ?claim= puis le retire de l'adresse, avant toute mesure -->
-  <script src="/js/pro.js?v=5da34b537d"></script>
+  <script src="/js/pro.js?v=1b52abc751"></script>
   <script async src="/js/analytics.js?v=78ffe4ce06"></script>
   <script defer src="/js/doc.js?v=cb56b2bdef"></script>
   <script defer src="/js/i18n-data.js?v=5945aba093"></script>
@@ -72,22 +72,6 @@
         "mainEntity": [
           {
             "@type": "Question",
-            "name": "Ist Flitdrop weiterhin kostenlos?",
-            "acceptedAnswer": {
-              "@type": "Answer",
-              "text": "Ja. Flitdrop bleibt kostenlos, mit allen Updates: 10 Dateien pro Tag, standardmäßig bis 8 GB pro Datei (16 GB in den Einstellungen), mit voller Geschwindigkeit, Ende-zu-Ende-verschlüsselt, mit einem Gerät jeder Art (ein iPhone, ein Android-Handy, ein PC, ein Mac). Texte und die Zwischenablage zählen nicht zu den 10 Dateien. Pro ist für alle, die mehr senden oder die Extras möchten."
-            }
-          },
-          {
-            "@type": "Question",
-            "name": "Was passiert nach 10 Dateien an einem Tag?",
-            "acceptedAnswer": {
-              "@type": "Answer",
-              "text": "Dateien, die schon unterwegs sind, kommen immer an. Die nächsten bleiben auf dem Handy aufgelistet: Sie gehen nach Mitternacht von selbst los, oder sobald du Pro freischaltest, solange die Flitdrop-Seite auf dem Handy offen bleibt; wenn du sie schließt, wähle sie später noch einmal aus. Der Zähler beginnt um Mitternacht neu, nach der Uhrzeit deines Computers."
-            }
-          },
-          {
-            "@type": "Question",
             "name": "Ist das ein Abo?",
             "acceptedAnswer": {
               "@type": "Answer",
@@ -99,7 +83,7 @@
             "name": "Kann ich Pro vor dem Kauf ausprobieren?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "Ja. Jeder Computer bekommt 14 Tage Pro zum Ausprobieren, kostenlos, ohne Karte und ohne Kündigung. Danach wechselt Flitdrop einfach zurück zur kostenlosen Version."
+              "text": "Ja. Jeder Computer bekommt 14 Tage Pro zum Testen, kostenlos und ohne Karte. Danach kehrt Flitdrop zur kostenlosen Version zurück: 10 Dateien am Tag, und sie bleibt kostenlos."
             }
           },
           {
@@ -107,7 +91,7 @@
             "name": "Auf wie vielen Computern?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "Auf bis zu 5 deiner eigenen Computer mit einem Kauf. Öffne auf einem anderen Computer Flitdrop, wähle „Ich habe schon gekauft“ und gib die E-Mail-Adresse ein, mit der du bezahlt hast. Kommt ein sechster dazu, wechselt der Computer, der seine Lizenz am längsten nicht geprüft hat, zurück zur kostenlosen Version."
+              "text": "Auf bis zu 5 deiner Computer mit einem Kauf. Auf einem weiteren Computer Flitdrop öffnen, „Ich habe schon gekauft“ wählen und die E-Mail eingeben, mit der du bezahlt hast."
             }
           },
           {
@@ -115,7 +99,7 @@
             "name": "Bekomme ich mein Geld zurück?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "Ja. Innerhalb von 14 Tagen nach dem Kauf bekommst du dein Geld zurück, ohne Begründung, auch wenn Pro schon freigeschaltet ist."
+              "text": "Ja. Innerhalb von 14 Tagen nach dem Kauf bekommst du dein Geld ohne Angabe von Gründen zurück, auch wenn Pro schon freigeschaltet ist. Alles steht auf der Seite zur Erstattung."
             }
           },
           {
@@ -128,10 +112,18 @@
           },
           {
             "@type": "Question",
+            "name": "Ich habe Flitdrop schon vor Pro genutzt. Was ändert sich?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Nichts wird gelöscht, und alle deine Geräte bleiben verbunden, auch mehrere der gleichen Art. Wenn du Flitdrop vor Version 0.7 genutzt hast, bleiben das automatische Senden der Zwischenablage und der ganze Verlauf für dich kostenlos."
+            }
+          },
+          {
+            "@type": "Question",
             "name": "Braucht Pro Internet?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "Die Übertragungen nie. Pro braucht Internet beim Freischalten, danach prüft Flitdrop die Lizenz ab und zu von selbst. Offline funktioniert Pro mindestens zwei Wochen nach der letzten Verbindung von Flitdrop weiter; danach gelten wieder die kostenlosen Grenzen, bis der Computer wieder online ist, und nichts geht verloren."
+              "text": "Übertragungen nie. Pro braucht Internet beim Freischalten, danach prüft Flitdrop die Lizenz ab und zu von selbst. Offline läuft Pro mindestens zwei Wochen weiter."
             }
           }
         ]
@@ -183,18 +175,31 @@
   </header>
 
   <main id="main">
-    <!-- OFFRE ET PAIEMENT : trois images, le prix, le formulaire. Venu de l'app
+    <!-- OFFRE ET PAIEMENT : l'application qui s'anime, le prix, le formulaire. Venu de l'app
          (html.pay, posé par js/pro.js), le reste de la page est caché et le
          formulaire de Paddle s'ouvre tout seul. -->
     <section class="section pay-room" id="top">
       <div class="pay-top">
       <div class="pay-see">
-        <h1 class="display">Alles, ohne Limit</h1>
-        <ul class="pay-perks">
-          <li><span class="pay-pic pay-files" aria-hidden="true"><img src="/assets/world/f-doc.webp" alt="" loading="eager"><img src="/assets/world/f-video.webp" alt="" loading="eager"><img src="/assets/world/f-photo.webp" alt="" loading="eager"><img src="/assets/world/f-zip.webp" alt="" loading="eager"><img src="/assets/world/f-pdf.webp" alt="" loading="eager"></span><span class="pay-say"><b>Unbegrenzte Dateien</b><small>statt 10 am Tag</small></span></li>
-          <li><span class="pay-pic pay-devices" aria-hidden="true"><img src="/assets/art/windows.webp" alt="" loading="eager"><img src="/assets/art/ios.webp" alt="" loading="eager"><img src="/assets/art/mac.webp" alt="" loading="eager"><img src="/assets/art/android.webp" alt="" loading="eager"></span><span class="pay-say"><b>Alle deine Geräte</b><small>statt eins von jeder Art</small></span></li>
-          <li><span class="pay-pic pay-copy" aria-hidden="true"><img src="/assets/art/mac.webp" alt="" loading="eager"><img src="/assets/world/f-text.webp" alt="" class="fly" loading="eager"><img src="/assets/art/windows.webp" alt="" loading="eager"></span><span class="pay-say"><b>Hier kopieren, dort einfügen</b><small>ganz von selbst</small></span></li>
-        </ul>
+        <h1>Alles, ohne Limit</h1>
+        <!-- l'application en direct : trois scènes, une par avantage (js/pro.js les enchaîne) -->
+        <div class="show" id="payShow" aria-hidden="true">
+          <div class="scene s-files on">
+            <div class="win"><p><b>Empfangen</b><span class="count" id="payCount"><b translate="no">7</b><s translate="no">/ 10</s></span></p><div class="shots"><i style="--n:0;--c:0;--r:0"></i><i style="--n:1;--c:1;--r:0"></i><i style="--n:2;--c:2;--r:0"></i><i style="--n:3;--c:3;--r:0"></i><i style="--n:4;--c:0;--r:1"></i><i style="--n:5;--c:1;--r:1"></i><i style="--n:6;--c:2;--r:1"></i><i style="--n:7;--c:3;--r:1"></i><i style="--n:8;--c:0;--r:2"></i><i style="--n:9;--c:1;--r:2"></i><i style="--n:10;--c:2;--r:2"></i><i style="--n:11;--c:3;--r:2"></i></div></div>
+            <img class="from" src="/assets/art/ios.webp" alt="" loading="eager">
+          </div>
+          <div class="scene s-devices"><span style="--n:0"><img src="/assets/art/ios.webp" alt="" loading="eager"></span><span style="--n:1"><img src="/assets/art/mac.webp" alt="" loading="eager"></span><span style="--n:2"><img src="/assets/art/android.webp" alt="" loading="eager"></span><span style="--n:3"><img src="/assets/art/ios.webp" alt="" loading="eager"></span><span style="--n:4"><img src="/assets/art/windows.webp" alt="" loading="eager"></span><span style="--n:5"><img src="/assets/art/linux.webp" alt="" loading="eager"></span></div>
+          <div class="scene s-copy">
+            <img class="pc" src="/assets/art/mac.webp" alt="" loading="eager">
+            <span class="said">Bis heute Abend um 8!</span>
+            <img class="tel" src="/assets/art/ios.webp" alt="" loading="eager">
+          </div>
+        </div>
+        <div class="pay-perks">
+          <button type="button" class="on"><b>Unbegrenzte Dateien</b><small>statt 10 am Tag</small></button>
+          <button type="button"><b>Alle deine Geräte</b><small>statt eins von jeder Art</small></button>
+          <button type="button"><b>Hier kopieren, dort einfügen</b><small>ganz von selbst</small></button>
+        </div>
       </div>
 
       <div class="pay-card" id="buy">
@@ -214,6 +219,7 @@
             <p class="pro-after" id="proAfterWeb">Danach in Flitdrop „Ich habe schon gekauft“ wählen und dieselbe E-Mail eingeben.</p>
           </div>
           <div class="pro-msg pro-msg--ok" id="proDone" hidden tabindex="-1">
+            <img class="pro-done-gem" src="/assets/art/gem.webp" alt="" width="120" height="120" loading="lazy">
             <p class="pro-done-title">Geschafft!</p>
             <p id="proDoneApp">Geh zurück zu Flitdrop, es schaltet sich von selbst frei.</p>
             <p id="proDoneWeb" hidden>Wähle in Flitdrop „Ich habe schon gekauft“ und gib die E-Mail-Adresse ein, mit der du bezahlt hast. Paddle hat dir die Quittung an diese Adresse geschickt.</p>
@@ -227,82 +233,39 @@
     </section>
 
     <!-- GRATUIT OU PRO -->
-    <section class="section ground" id="compare">
-      <div class="section-head">
-        <p class="eyebrow">Kostenlos oder Pro</p>
-        <h2>Was kostenlos bleibt, was Pro dazugibt</h2>
-        <p class="section-sub">Wenn du Flitdrop schon nutzt: Auf deinem Computer wird nichts gelöscht, deine Handys bleiben gekoppelt, und das automatische Senden der Zwischenablage sowie der ganze Verlauf bleiben für dich kostenlos. Was sich ändert: Nach 14 Tagen Pro zum Testen sendet die kostenlose Version 10 Dateien pro Tag. Die kostenlose Version ist keine Testversion: Sie bleibt kostenlos, mit allen Updates.</p>
+    <section class="section" id="compare">
+      <div class="section-head"><h2>Kostenlos oder Pro</h2></div>
+      <div class="versus">
+        <table>
+          <thead><tr><td></td><th scope="col">Kostenlos</th><th scope="col"><img src="/assets/art/gem.webp" alt="" width="28" height="28" loading="lazy">Pro</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">Dateien pro Tag</th><td>10</td><td>Unbegrenzt</td></tr>
+            <tr><th scope="row">Geräte</th><td>Eins pro Art</td><td>Alle</td></tr>
+            <tr><th scope="row">Hier kopieren, dort einfügen</th><td>Von Hand</td><td>Ganz von selbst</td></tr>
+            <tr><th scope="row">Verlauf der Zwischenablage</th><td>20 Texte</td><td>Alles, auch Bilder</td></tr>
+            <tr><th scope="row">Fotos nach Monat sortiert</th><td class="no"><span class="vh">Nein</span></td><td class="yes"><span class="vh">Ja</span></td></tr>
+            <tr><th scope="row">Volles Tempo, große Dateien, Verschlüsselung, Updates</th><td class="yes"><span class="vh">Ja</span></td><td class="yes"><span class="vh">Ja</span></td></tr>
+          </tbody>
+        </table>
       </div>
-      <div class="pro-plans">
-        <article class="pro-plan">
-          <h3>Kostenlos</h3>
-          <ul class="pro-checks">
-            <li>10 Dateien pro Tag, vom Handy zum Computer und zurück zusammen</li>
-            <li>Auch große Dateien (standardmäßig bis 8 GB pro Datei, 16 GB in den Einstellungen), mit voller Geschwindigkeit</li>
-            <li>Ende-zu-Ende-Verschlüsselung</li>
-            <li>Ein Gerät jeder Art: ein iPhone, ein Android-Handy, ein PC, ein Mac</li>
-            <li>Zwischenablage oder Text von Hand senden, in beide Richtungen</li>
-            <li>Der Verlauf der Zwischenablage: die letzten 20 Texte</li>
-            <li>Der iPhone-Kurzbefehl</li>
-            <li>Der Geschwindigkeitstest und die Reparatur der Windows-Firewall</li>
-            <li>Alle Updates</li>
-          </ul>
-        </article>
-        <article class="pro-plan pro-plan--pro">
-          <h3>Pro, für immer <span class="pro-badge">Pro</span></h3>
-          <ul class="pro-checks">
-            <li>Unbegrenzt viele Dateien und Geräte, jeden Tag</li>
-            <li>Fotos und Videos vom Handy landen von selbst in Monatsordnern, etwa 2026-10</li>
-            <li>Was du am Computer kopierst, kommt von selbst aufs Handy (vom Handy aus mit einem Tippen)</li>
-            <li>Der komplette Verlauf der Zwischenablage, Bilder inklusive</li>
-            <li>Die erweiterten Funktionen, die wir als Nächstes bringen</li>
-            <li>Bis zu 5 deiner Computer</li>
-          </ul>
-        </article>
-      </div>
-      <p class="cmp-note">Texte und die Zwischenablage zählen nie zu den 10 Dateien, und der Zähler beginnt jeden Tag um Mitternacht neu, nach der Uhrzeit deines Computers. Jeder Computer bekommt zuerst 14 Tage Pro zum Ausprobieren, kostenlos, ohne Karte.</p>
-    </section>
-
-    <!-- DÉJÀ UTILISATEUR (installations d'avant Flitdrop Pro, état signé « legacy » de license.ts) -->
-    <section class="section" id="already">
-      <div class="section-head">
-        <h2>Was sich ändert, wenn du Flitdrop schon nutzt</h2>
-      </div>
-      <ul class="pro-change">
-        <li>Auf deinem Computer wird nichts gelöscht, alle deine Geräte bleiben gekoppelt, auch mehrere derselben Art, und deine Einstellungen bleiben, wie sie sind.</li>
-        <li>Du bekommst zuerst 14 Tage Pro zum Ausprobieren, kostenlos, ohne Karte und ohne Kündigung.</li>
-        <li>Danach sendet Flitdrop 10 Dateien pro Tag, vom Handy zum Computer und zurück zusammen. Texte und die Zwischenablage zählen nicht, und Dateien, die schon unterwegs sind, kommen immer an. Unbegrenzt viele Dateien brauchen Pro.</li>
-        <li>Auf einem Computer, auf dem du Flitdrop schon vor Pro genutzt hast (Version 0.6.7 oder älter), bleiben das automatische Senden der Zwischenablage und der ganze Verlauf der Zwischenablage, samt Bildern, kostenlos.</li>
-        <li>Fotos und Videos in Monatsordnern sind neu und gehören zu Pro.</li>
-        <li>Du bleibst lieber bei Version 0.6.7? Sie bleibt auf <a href="https://github.com/MrFrosas/flitdrop/releases/tag/v0.6.7" target="_blank" rel="noopener">GitHub</a> verfügbar, und du kannst „Updates automatisch installieren“ in den Einstellungen von Flitdrop ausschalten.</li>
-      </ul>
+      <p class="versus-try"><a class="btn btn-light btn-lg" href="/#download">Pro 14 Tage gratis testen</a><span>Ohne Karte. Texte zählen nie zu den 10 Dateien.</span></p>
     </section>
 
     <!-- QUESTIONS -->
     <section class="section" id="faq">
-      <div class="section-head">
-        <h2>Fragen</h2>
-      </div>
+      <div class="section-head"><h2>Fragen</h2></div>
       <div class="pro-faq">
-        <details>
-          <summary>Ist Flitdrop weiterhin kostenlos?</summary>
-          <p>Ja. Flitdrop bleibt kostenlos, mit allen Updates: 10 Dateien pro Tag, standardmäßig bis 8 GB pro Datei (16 GB in den Einstellungen), mit voller Geschwindigkeit, Ende-zu-Ende-verschlüsselt, mit einem Gerät jeder Art (ein iPhone, ein Android-Handy, ein PC, ein Mac). Texte und die Zwischenablage zählen nicht zu den 10 Dateien. Pro ist für alle, die mehr senden oder die Extras möchten.</p>
-        </details>
-        <details>
-          <summary>Was passiert nach 10 Dateien an einem Tag?</summary>
-          <p>Dateien, die schon unterwegs sind, kommen immer an. Die nächsten bleiben auf dem Handy aufgelistet: Sie gehen nach Mitternacht von selbst los, oder sobald du Pro freischaltest, solange die Flitdrop-Seite auf dem Handy offen bleibt; wenn du sie schließt, wähle sie später noch einmal aus. Der Zähler beginnt um Mitternacht neu, nach der Uhrzeit deines Computers.</p>
-        </details>
         <details>
           <summary>Ist das ein Abo?</summary>
           <p>Nein. Du zahlst einmal und Pro bleibt für immer freigeschaltet, mit allen künftigen Updates. Nichts verlängert sich und es gibt nichts zu kündigen.</p>
         </details>
         <details>
           <summary>Kann ich Pro vor dem Kauf ausprobieren?</summary>
-          <p>Ja. Jeder Computer bekommt 14 Tage Pro zum Ausprobieren, kostenlos, ohne Karte und ohne Kündigung. Danach wechselt Flitdrop einfach zurück zur kostenlosen Version.</p>
+          <p>Ja. Jeder Computer bekommt 14 Tage Pro zum Testen, kostenlos und ohne Karte. Danach kehrt Flitdrop zur kostenlosen Version zurück: 10 Dateien am Tag, und sie bleibt kostenlos.</p>
         </details>
         <details>
           <summary>Auf wie vielen Computern?</summary>
-          <p>Auf bis zu 5 deiner eigenen Computer mit einem Kauf. Öffne auf einem anderen Computer Flitdrop, wähle „Ich habe schon gekauft“ und gib die E-Mail-Adresse ein, mit der du bezahlt hast. Kommt ein sechster dazu, wechselt der Computer, der seine Lizenz am längsten nicht geprüft hat, zurück zur kostenlosen Version.</p>
+          <p>Auf bis zu 5 deiner Computer mit einem Kauf. Auf einem weiteren Computer Flitdrop öffnen, „Ich habe schon gekauft“ wählen und die E-Mail eingeben, mit der du bezahlt hast.</p>
         </details>
         <details>
           <summary>Bekomme ich mein Geld zurück?</summary>
@@ -313,8 +276,12 @@
           <p>Paddle, unser Wiederverkäufer, der in eigenem Namen verkauft (Merchant of Record): Paddle kassiert die Zahlung, kümmert sich um die Steuern und schickt dir die Quittung. Deine Kartendaten sehen wir nie.</p>
         </details>
         <details>
+          <summary>Ich habe Flitdrop schon vor Pro genutzt. Was ändert sich?</summary>
+          <p>Nichts wird gelöscht, und alle deine Geräte bleiben verbunden, auch mehrere der gleichen Art. Wenn du Flitdrop vor Version 0.7 genutzt hast, bleiben das automatische Senden der Zwischenablage und der ganze Verlauf für dich kostenlos.</p>
+        </details>
+        <details>
           <summary>Braucht Pro Internet?</summary>
-          <p>Die Übertragungen nie. Pro braucht Internet beim Freischalten, danach prüft Flitdrop die Lizenz ab und zu von selbst. Offline funktioniert Pro mindestens zwei Wochen nach der letzten Verbindung von Flitdrop weiter; danach gelten wieder die kostenlosen Grenzen, bis der Computer wieder online ist, und nichts geht verloren.</p>
+          <p>Übertragungen nie. Pro braucht Internet beim Freischalten, danach prüft Flitdrop die Lizenz ab und zu von selbst. Offline läuft Pro mindestens zwei Wochen weiter.</p>
         </details>
       </div>
     </section>

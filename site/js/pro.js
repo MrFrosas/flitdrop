@@ -288,7 +288,52 @@
     });
   }
 
+  /* ---------- l'application en direct ---------- */
+
+  // Trois scènes, une par avantage, qui s'enchaînent tant qu'on les voit. Un clic
+  // sur un avantage montre le sien. Mouvement réduit : les images, sans bouger.
+  function startShow() {
+    var box = $('payShow'), count = $('payCount');
+    if (!box) return;
+    var scenes = box.querySelectorAll('.scene'), perks = box.nextElementSibling.querySelectorAll('button');
+    var calm = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    var at = 0, next = 0, tick = 0, seen = true;
+    function setCount(n) {
+      count.firstElementChild.textContent = n;
+      count.classList.toggle('free', n > 10);
+    }
+    function go(i) {
+      clearTimeout(next); clearInterval(tick);
+      at = i;
+      for (var k = 0; k < scenes.length; k++) {
+        scenes[k].classList.toggle('on', k === i);
+        // enlevé puis remis : la barre repart de zéro même sur la même scène
+        perks[k].classList.remove('on');
+      }
+      void box.offsetWidth;
+      perks[i].classList.add('on');
+      if (calm) return setCount(19);
+      if (i === 0) {
+        var n = 7;
+        setCount(n);
+        // une photo arrive, le compteur avance ; passé 10, plus rien ne l'arrête
+        setTimeout(function () { tick = setInterval(function () { if (at || n >= 19) return clearInterval(tick); setCount(++n); }, 240); }, 600);
+      }
+      next = setTimeout(function () { go((i + 1) % scenes.length); }, 4600);
+    }
+    function run() {
+      var on = seen && !document.hidden;
+      box.classList.toggle('play', on && !calm);
+      if (on) go(at); else { clearTimeout(next); clearInterval(tick); }
+    }
+    for (var k = 0; k < perks.length; k++) (function (k) { perks[k].addEventListener('click', function () { go(k); }); })(k);
+    document.addEventListener('visibilitychange', run);
+    if (window.IntersectionObserver) new IntersectionObserver(function (e) { var v = e[0].isIntersecting; if (v !== seen) { seen = v; run(); } }).observe(box);
+    run();
+  }
+
   function start() {
+    startShow();
     var btn = $('proBuy');
     if (btn) btn.addEventListener('click', buy);
 
