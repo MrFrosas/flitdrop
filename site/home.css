@@ -189,7 +189,15 @@
 .last .room-land { bottom: auto; top: 24%; }
 .last::after { content: ""; position: absolute; z-index: -1; inset: 0; background: radial-gradient(60% 56% at 50% 56%, rgba(6, 24, 130, 0.86), rgba(6, 24, 130, 0)); }
 .last-in { max-width: 1000px; margin: 0 auto; padding: clamp(72px, 10vh, 110px) 20px clamp(80px, 12vh, 120px); }
-.last .glass { width: clamp(132px, 14vw, 190px); margin: 0 auto 26px; display: block; }
+.dl-os { list-style: none; display: flex; justify-content: center; gap: clamp(4px, 2vw, 28px); margin: 0 0 34px; padding: 0; }
+.dl-os a, .dl-os div { display: flex; flex-direction: column; align-items: center; width: clamp(108px, 14vw, 156px); padding: 14px 6px 16px; border-radius: 28px; color: #fff; text-decoration: none; }
+.dl-os img { width: 100%; height: auto; max-width: 124px; filter: drop-shadow(0 16px 18px rgba(2, 10, 70, 0.45)); transition: transform 0.5s cubic-bezier(0.2, 1.4, 0.4, 1); }
+.dl-os b { margin-top: 10px; font: 600 19px/24px 'Bricolage Grotesque', sans-serif; }
+.dl-os span { font-size: 14px; line-height: 20px; color: #dbe6ff; }
+.dl-os a[href] { transition: background 0.2s; }
+.dl-os a[href] span { color: #fff; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: rgba(255, 255, 255, 0.5); }
+.dl-os a[href]:hover { background: rgba(255, 255, 255, 0.12); }
+.dl-os a[href]:hover img { transform: translateY(-5px); }
 .last .big em { color: #a9e9ff; }
 .last .sub { color: #fff; }
 .last .dl-copy { max-width: none; }
@@ -250,6 +258,10 @@ html.anim .home .room-win.reveal.in { transform: none; }
   .belt { height: 420px; margin: -130px 0 -100px; } .belt-row { gap: 34px; padding-right: 34px; } .belt-row img { width: 82px; height: 82px; } .belt-mark { width: 146px; }
   .home #compare { padding-top: 0; }
   .home .cmp2-feat { font-size: 14px; } .home .cmp2-brand b { font-size: 13px; }
+  .dl-os { flex-wrap: wrap; gap: 6px 0; }
+  .dl-os li { width: 33%; display: flex; justify-content: center; }
+  .dl-os a, .dl-os div { width: 108px; padding: 8px 2px 10px; }
+  .dl-os img { max-width: 84px; }
   .safe, .last { border-radius: 36px; }
   .safe-list { gap: 52px; } .safe-list .glass { width: 168px; }
   .plan { padding: 32px 26px; border-radius: 32px; } .plan-gem { width: 176px; right: -38px; top: -34px; }
