@@ -101,6 +101,53 @@ const BASIC_EVENTS = {
   worker_deploy_test: {},
 }
 
+// Même liste que packages/core/src/usage.ts (un test les compare)
+const USAGE = {
+  ...Object.fromEntries(
+    [
+      'view_home',
+      'view_activity',
+      'view_clip',
+      'view_settings',
+      'send_button',
+      'send_drop',
+      'send_paste',
+      'send_clipboard',
+      'send_menu',
+      'device_add',
+      'device_open',
+      'preview',
+      'open_file',
+      'reveal_file',
+      'show_grid',
+      'show_list',
+      'filter',
+      'search',
+      'search_closest',
+      'search_empty',
+      'clip_copy',
+      'clip_send',
+      'clip_open',
+      'clip_synced',
+      'clip_undo', 'panel_open', 'tip_go', 'tip_ok', 'news_go', 'news_ok',
+      'folder_open',
+      'folder_change',
+      'help_seen',
+      'notif_click',
+      'start_ms',
+      'page_ms',
+      'search_ms',
+      'memory_mb',
+      'clip_items',
+      'ram_gb',
+      'cores',
+      'disk_free_gb',
+    ].map((k) => [k, COUNT])
+  ),
+  os_major: str(8),
+  screen: str(12),
+}
+
 // Évènements réservés au niveau "full" (ignorés si tier != "full").
 const FULL_ONLY_EVENTS = {
   welcome_shown: {},
@@ -112,6 +159,8 @@ const FULL_ONLY_EVENTS = {
   phone_connect: { platform: PLATFORM },
   settings_changed: { key: str() },
   history_opened: {},
+  // une journée d'usage : comptes, durées et matériel en tranches (usage.ts)
+  usage_day: USAGE,
   telemetry_choice: { choice: oneOf('full', 'basic_only', 'none'), where: oneOf('welcome', 'prompt', 'settings') },
   // format attendu par le suivi d'erreurs de PostHog
   $exception: {

@@ -33,11 +33,11 @@ describe('i18n', () => {
   })
 
   it('pluriels (0 est singulier en français)', () => {
-    expect(tp('en', 'ph.text.count', 1)).toBe('1 character')
-    expect(tp('en', 'ph.text.count', 5)).toBe('5 characters')
-    expect(tp('en', 'ph.text.count', 0)).toBe('0 characters')
-    expect(tp('fr', 'ph.text.count', 0)).toBe('0 caractère')
-    expect(tp('fr', 'ph.text.count', 2)).toBe('2 caractères')
+    expect(tp('en', 'pro.chip.trial', 1)).toBe('Trial: 1 day')
+    expect(tp('en', 'pro.chip.trial', 5)).toBe('Trial: 5 days')
+    expect(tp('en', 'pro.chip.trial', 0)).toBe('Trial: 0 days')
+    expect(tp('fr', 'pro.chip.trial', 0)).toBe('Essai : 0 jour')
+    expect(tp('fr', 'pro.chip.trial', 2)).toBe('Essai : 2 jours')
     expect(tp('fr', 'up.filesReady', 3)).toContain('3')
   })
 
@@ -52,6 +52,6 @@ describe('i18n', () => {
     expect(t('de', 'nav.settings')).toBe('Einstellungen')
     expect(t('de', 'set.langDe')).toBe('Deutsch')
     expect(fmtBytes('de', 2048)).toBe('2 KB')
-    expect(tp('de', 'ph.text.count', 2)).toContain('2')
+    expect(tp('de', 'pro.chip.trial', 2)).toContain('2')
   })
 })

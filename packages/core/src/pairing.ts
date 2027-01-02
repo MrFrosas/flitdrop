@@ -5,6 +5,10 @@ import { readJsonSafe, writeFileSafe } from './safefile.js'
 import { newKey, randomToken } from './crypto.js'
 
 const TWIN_SILENT_MS = 10 * 60 * 1000
+const DAY_MS = 86_400_000
+/** Silence après lequel un appareil remplacé par un autre du même nom n'est
+ *  plus montré. */
+const STALE_SILENT_MS = 14 * DAY_MS
 // ancien appairage du même téléphone, mis de côté : gardé 30 jours au cas où
 // ce serait en fait un autre téléphone (il revient alors tout seul)
 const RETIRED_KEEP_MS = 30 * 24 * 60 * 60 * 1000
@@ -62,6 +66,9 @@ export interface Device {
   // ajouté ensuite part sans, jusqu'à ce qu'on l'active sur le PC. Absent :
   // appairage d'avant ce réglage (complété au chargement) ou pas encore actif.
   clipShare?: boolean
+  // d'où ce téléphone s'est déjà connecté : icône de l'écran d'accueil,
+  // navigateur. Une icône a sa propre mémoire sur iPhone (voir iconTwin).
+  from?: { icon?: true; browser?: true }
 }
 
 /** Version gratuite : un appareil de chaque sorte (un iPhone, un Android, un
@@ -252,23 +259,80 @@ export class DeviceStore {
     return true
   }
 
-  /** Anciens appairages du même téléphone (même système, même nom donné par
-   *  le téléphone, même empreinte de modèle), plus anciens que celui-ci et
-   *  silencieux depuis 10 minutes au moins : mis de côté (pas effacés), ils
-   *  n'encombrent plus la liste. Rend leurs identifiants. */
-  retireTwins(id: string): string[] {
+  /** Cet appairage est-il un ancien passage du même appareil que `d` ? Même
+   *  système et même nom donné par l'appareil, puis, du plus sûr au moins sûr :
+   *  même modèle exactement et 10 minutes de silence ; même écran (une mise à
+   *  jour d'iOS change le reste de l'empreinte) ou empreinte inconnue, et un
+   *  jour de silence ; rien d'autre en commun, mais deux semaines de silence
+   *  (téléphone changé, pas un deuxième). Il revient toujours s'il dit bonjour. */
+  private isOldTrace(o: Device, d: Device, now: number): boolean {
+    if (o.id === d.id || o.status !== 'active' || !d.platform || o.platform !== d.platform || !!o.link !== !!d.link) return false
+    if ((o.label ?? o.name) !== (d.label ?? d.name) || !(Date.parse(o.createdAt) < Date.parse(d.createdAt))) return false
+    const at = (x: Device) => Date.parse(x.lastSeenAt ?? x.createdAt) || 0
+    const silent = now - at(o)
+    if (at(d) <= at(o)) return false
+    if (silent >= STALE_SILENT_MS) return true
+    // deux appareils identiques déjà reconnus : seul un long silence compte
+    if (o.noAutoMerge || d.noAutoMerge) return false
+    if (o.link) return silent >= 3 * DAY_MS
+    if (o.hw && o.hw === d.hw) return silent >= TWIN_SILENT_MS
+    const screen = (hw: string | undefined) => hw?.split('|')[0]
+    return silent >= DAY_MS && (!o.hw || !d.hw || screen(o.hw) === screen(d.hw))
+  }
+
+  /** La page s'est ouverte depuis l'icône ou depuis le navigateur. */
+  noteFrom(id: string, icon: boolean): void {
     const d = this.devices.get(id)
-    if (!d || d.status !== 'active' || !d.hw || !d.platform || d.noAutoMerge) return []
-    const label = d.label ?? d.name
-    const created = Date.parse(d.createdAt)
-    const now = Date.now()
+    const k = icon ? 'icon' : 'browser'
+    if (!d || d.from?.[k]) return
+    d.from = { ...d.from, [k]: true }
+    this.save()
+  }
+
+  /** Cette icône, reliée à part, est-elle celle d'un téléphone déjà relié dans
+   *  le navigateur ? Même système, même modèle, même nom donné par l'appareil
+   *  et même adresse sur le wifi (`sameIp`) ; celle-ci n'a jamais servi que
+   *  par l'icône, l'autre a servi dans le navigateur. Au moindre doute (deux candidats, clé pas
+   *  encore confirmée) : undefined, rien ne change. */
+  iconTwin(id: string, sameIp: (otherId: string) => boolean): Device | undefined {
+    const d = this.devices.get(id)
+    if (!d || d.status !== 'active' || d.link || !d.hw || !d.platform || !d.from?.icon || d.from.browser) return undefined
+    const found = [...this.devices.values()].filter(
+      (o) =>
+        o.id !== id &&
+        o.status === 'active' &&
+        !o.link &&
+        o.platform === d.platform &&
+        o.hw === d.hw &&
+        (o.label ?? o.name) === (d.label ?? d.name) &&
+        !!o.from?.browser &&
+        sameIp(o.id)
+    )
+    return found.length === 1 && !found[0]!.pendingKeyB64 ? found[0] : undefined
+  }
+
+  /** L'icône a repris la fiche `keepId` de son téléphone : la sienne part, et
+   *  celle qui reste garde son nom et l'adresse de son Raccourci. */
+  absorb(goneId: string, keepId: string): boolean {
+    const o = this.devices.get(goneId)
+    const d = this.devices.get(keepId)
+    if (!o || !d || goneId === keepId) return false
+    if (o.name !== (o.label ?? o.name) && d.name === (d.label ?? d.name)) d.name = o.name
+    if (o.clipShare === true) d.clipShare = true
+    this.devices.delete(goneId)
+    this.save()
+    return true
+  }
+
+  /** Anciens appairages du même appareil, plus anciens que celui-ci : mis de
+   *  côté (pas effacés), ils n'encombrent plus la liste. Rend leurs
+   *  identifiants. */
+  retireTwins(id: string, now = Date.now()): string[] {
+    const d = this.devices.get(id)
+    if (!d || d.status !== 'active') return []
     const out: string[] = []
     for (const o of this.devices.values()) {
-      if (o.id === id || o.status !== 'active' || o.noAutoMerge) continue
-      if (o.platform !== d.platform || o.hw !== d.hw || (o.label ?? o.name) !== label) continue
-      if (!(Date.parse(o.createdAt) < created)) continue
-      const seen = o.lastSeenAt ? Date.parse(o.lastSeenAt) : 0
-      if (now - seen < TWIN_SILENT_MS) continue
+      if (!this.isOldTrace(o, d, now)) continue
       this.inherit(d, o)
       o.status = 'retired'
       o.retiredAt = new Date(now).toISOString()
@@ -276,6 +340,19 @@ export class DeviceStore {
       out.push(o.id)
     }
     if (out.length > 0) this.save()
+    return out
+  }
+
+  /** Ménage sans attendre un bonjour (lancement, puis de temps en temps) :
+   *  chaque appareil ne reste affiché qu'une fois. Du plus récent au plus
+   *  ancien ; rend les remplacements faits. */
+  sweepTwins(now = Date.now()): { kept: string; gone: string[] }[] {
+    const list = [...this.devices.values()].filter((d) => d.status === 'active').sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))
+    const out: { kept: string; gone: string[] }[] = []
+    for (const d of list) {
+      const gone = this.retireTwins(d.id, now)
+      if (gone.length > 0) out.push({ kept: d.id, gone })
+    }
     return out
   }
 
@@ -292,6 +369,7 @@ export class DeviceStore {
       if (d.shortcutToken === o.shortcutToken) d.shortcutToken = randomToken(18)
     }
     o.status = 'active'
+    o.lastSeenAt = new Date().toISOString()
     o.noAutoMerge = true
     delete o.retiredAt
     delete o.retiredFor
@@ -330,8 +408,9 @@ export class DeviceStore {
     }
     d.label = cleanDeviceName(info.name ?? '') || d.label
     if (info.platform) d.platform = info.platform.slice(0, 24)
-    // jamais d'office : l'ordinateur d'un collègue ne reçoit pas nos copies
-    if (fresh && gone.length === 0) d.clipShare = false
+    // relié à la main, avec un code, des deux côtés : ce qui est copié ici s'y
+    // colle. Se coupe d'un clic sur l'appareil (l'ordinateur d'un collègue).
+    if (fresh && gone.length === 0) d.clipShare = true
     d.link = link
     this.save(gone.length > 0)
     return gone

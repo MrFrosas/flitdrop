@@ -135,7 +135,14 @@ export type CheckoutWhere = 'limit' | 'trial' | 'settings'
 // ---------- configuration du serveur ----------
 
 /** Configuration publique de /api/license/config, nettoyée. */
+export interface PhoneApps {
+  ios: string | null
+  android: string | null
+}
+
 export interface RemoteConfig {
+  /** apps pour téléphone en vente, sinon null */
+  apps: PhoneApps
   enabled: boolean
   launchedAt: string | null
   /** le serveur a une remise de lancement (earlyDiscountId) */
@@ -149,6 +156,8 @@ export interface RemoteConfig {
   price: { currency: string; display: string; displayEarly: string | null } | null
   /** mode payant aussi pour les installations du Microsoft Store */
   storeEnabled: boolean
+  /** Pro peut aussi s'acheter dans l'app Android (Google Play) */
+  playEnabled: boolean
 }
 
 const isoOrNull = (v: unknown): string | null => {
@@ -205,7 +214,16 @@ export function sanitizeRemoteConfig(raw: unknown): RemoteConfig | null {
     displayPriceEarly: priceMap(r.displayPriceEarly),
     price: localPrice(r.price),
     storeEnabled: r.storeEnabled === true,
+    playEnabled: r.playEnabled === true,
+    apps: phoneApps(r.apps),
   }
+}
+
+/** Pages des apps pour téléphone : seulement celles des deux magasins. */
+function phoneApps(raw: unknown): PhoneApps {
+  const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>
+  const url = (v: unknown, host: string) => (typeof v === 'string' && v.length <= 200 && v.startsWith(`https://${host}/`) ? v : null)
+  return { ios: url(r.ios, 'apps.apple.com'), android: url(r.android, 'play.google.com') }
 }
 
 /** Version « a.b.c » d'avant Flitdrop Pro ? « unknown » : config plus
@@ -573,6 +591,10 @@ export interface LicenseDeps {
   unlocked?: (how: 'purchase' | 'restore') => void
 }
 
+/** Achat Google Play confié par le téléphone. 'refused' : annulé, remboursé ou
+ *  inconnu de Google ; 'offline' : cet ordinateur n'a pas internet. */
+export type PlayResult = 'unlocked' | 'pending' | 'refused' | 'devices' | 'offline' | 'busy'
+
 export interface ProState {
   plan: Plan
   trialDaysLeft?: number
@@ -658,6 +680,7 @@ export class License {
   private lastConfigAttempt = 0
   private waiting: { since: number; where: CheckoutWhere; early: boolean } | null = null
   private claimInFlight: Promise<ClaimResult> | null = null
+  private playInFlight: Promise<PlayResult> | null = null
   private lastClaimAt = 0
   private justUnlocked = false
   /** l'achat sert déjà sur 5 ordinateurs (403 claim_used) : on le dit, et
@@ -1287,6 +1310,11 @@ export class License {
     return currencyFor(this.o.systemLocale ?? Intl.DateTimeFormat().resolvedOptions().locale)
   }
 
+  /** Apps pour téléphone en vente (proposées par la page du téléphone). */
+  phoneApps(): PhoneApps {
+    return this.remote()?.apps ?? { ios: null, android: null }
+  }
+
   /** Prix affichés : ceux du serveur, sinon ceux de l'app. */
   private priceMapShown(): Record<string, string> {
     const remote = this.remote()
@@ -1526,6 +1554,36 @@ export class License {
       return 'devices'
     }
     return null
+  }
+
+  /** Pro peut-il s'acheter depuis l'app Android reliée à CET ordinateur ? */
+  playSale(): boolean {
+    const plan = this.plan()
+    return (plan === 'trial' || plan === 'free') && !this.degraded && !!this.deviceIdValue && this.remote()?.playEnabled === true
+  }
+
+  /** Achat fait dans l'app Android, confié par le téléphone relié : vérifié
+   *  par flitdrop.com chez Google, puis même jeton que pour un achat ici.
+   *  `purchase` n'est ni gardé, ni noté nulle part. */
+  async redeemPlay(purchase: unknown): Promise<PlayResult> {
+    await this.ready
+    const plan = this.plan()
+    if (plan === 'pro') return 'unlocked'
+    if (plan === 'off' || this.degraded || !this.deviceIdValue) return 'refused'
+    if (typeof purchase !== 'string' || purchase.length < 20 || purchase.length > 1500 || !/^[A-Za-z0-9._-]+$/.test(purchase)) return 'refused'
+    if (this.playInFlight) return this.playInFlight
+    this.playInFlight = (async (): Promise<PlayResult> => {
+      const r = await this.post('play', { purchase, device: this.deviceIdValue })
+      if (!r) return 'offline'
+      if (r.status === 200) return this.acceptToken(r.body.token, 'purchase') ? 'unlocked' : 'busy'
+      if (r.status === 202) return 'pending'
+      if (r.status === 403) return r.body.error === 'too_many_devices' ? 'devices' : 'refused'
+      // 429, 503 : rien de définitif, le téléphone redemandera
+      return 'busy'
+    })().finally(() => {
+      this.playInFlight = null
+    })
+    return this.playInFlight
   }
 
   private endWaiting(): void {

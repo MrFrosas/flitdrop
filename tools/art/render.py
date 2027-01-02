@@ -582,6 +582,30 @@ def i_text():
     icon('f-text', center=(0, 0, 0.0))
 
 
+def i_key():
+    """Cadenas : mot de passe, clé d'accès."""
+    reset()
+    steel = mat('steel', '#e8edff', metal=0.85, rough=0.18, coat=0.6)
+    cu = bpy.data.curves.new('anse', 'CURVE')
+    cu.dimensions = '3D'
+    cu.bevel_depth, cu.bevel_resolution, cu.use_fill_caps = 0.115, 10, True
+    sp = cu.splines.new('POLY')
+    pts = [(-0.44, 0.0)] + [(0.44 * math.cos(math.radians(a)), 0.5 + 0.44 * math.sin(math.radians(a))) for a in range(180, -1, -6)] + [(0.44, 0.0)]
+    sp.points.add(len(pts) - 1)
+    for q, (x, y) in zip(sp.points, pts):
+        q.co = (x, y, 0, 1)
+    o = bpy.data.objects.new('anse', cu)
+    bpy.context.collection.objects.link(o)
+    o.rotation_euler = (math.radians(90), 0, 0)
+    o.location = (0, 0.02, 0.1)
+    cu.materials.append(steel)
+    slab('corps', 1.62, 1.28, 0.44, 0.34, grad('corps', '#8fa0ff', '#3f3fe0', holo=0.35), bevel=0.09, loc=(0, 0, -0.36))
+    white = mat('trou', '#ffffff', rough=0.3, coat=0.5)
+    cyl(0.155, 0.1, white, (0, -0.24, -0.25), bevel=0.02)
+    slab('fente', 0.15, 0.48, 0.1, 0.07, white, bevel=0.02, loc=(0, -0.232, -0.46))
+    icon('f-key', span=2.45)
+
+
 def i_file():
     reset()
     page('#7f9ccb')
@@ -634,6 +658,7 @@ ALL = {
     'f-text': i_text,
     'f-file': i_file,
     'f-alert': i_alert,
+    'f-key': i_key,
 }
 for k, f in ALL.items():
     if not only or k in only:

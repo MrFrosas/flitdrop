@@ -1,0 +1,191 @@
+<!doctype html>
+<meta charset="utf-8" />
+<!-- Affiches des fiches (App Store, Microsoft Store). Ouvrir avec
+     #<langue>-<format>-<numéro> ; photos.cjs les enregistre toutes. Les captures
+     (CAP) sont de vrais écrans de l'app. Règles : objets droits, une phrase, un
+     écran, la couleur de la section. -->
+<style>
+  @font-face { font-family: Bric; src: url(../../site/assets/fonts/bricolage-700.woff2); font-weight: 700; }
+  @font-face { font-family: Onest; src: url(../../site/assets/fonts/onest-latin.woff2); font-weight: 100 900; }
+  @font-face { font-family: Onest; src: url(../../site/assets/fonts/onest-latin-ext.woff2); font-weight: 100 900; unicode-range: U+0100-024F, U+20AC; }
+  * { box-sizing: border-box; margin: 0; }
+  html, body { overflow: hidden; }
+  body { width: var(--W); height: var(--H); position: relative; color: #fff; background: var(--bg); font-family: Onest; }
+  h1 { position: absolute; z-index: 5; font: 700 var(--t)/0.98 Bric; letter-spacing: -0.045em; white-space: pre-line; text-wrap: balance; }
+  h1 small { display: block; margin-top: 0.32em; font: 500 0.385em/1.28 Onest; letter-spacing: -0.02em; opacity: 0.92; }
+  .lueur { position: absolute; border-radius: 50%; filter: blur(calc(var(--W) * 0.06)); opacity: 0.75; }
+  /* iPhone : titane, verre, bord noir */
+  .tel { position: absolute; z-index: 3; width: var(--l); aspect-ratio: 1408 / 2956; border-radius: calc(var(--l) * 0.163); padding: calc(var(--l) * 0.031); background: linear-gradient(90deg, #7d8aa6, #d9e2f3 2.2%, #56627d 4.5%, #1b2337 6%, #1b2337 94%, #56627d 95.5%, #d9e2f3 97.8%, #7d8aa6); box-shadow: 0 calc(var(--l) * 0.09) calc(var(--l) * 0.16) calc(var(--l) * -0.04) var(--ombre), 0 calc(var(--l) * 0.02) calc(var(--l) * 0.05) var(--ombre); }
+  .tel::before { content: ''; position: absolute; inset: calc(var(--l) * 0.0105); border-radius: calc(var(--l) * 0.153); background: #05070d; }
+  .tel img { position: relative; display: block; width: 100%; height: 100%; object-fit: cover; object-position: top; border-radius: calc(var(--l) * 0.133); }
+  .tel i { position: absolute; z-index: 2; left: 50%; top: calc(var(--l) * 0.058); width: calc(var(--l) * 0.27); height: calc(var(--l) * 0.079); margin-left: calc(var(--l) * -0.135); border-radius: 99px; background: #05070d; }
+  .tel b { position: absolute; width: calc(var(--l) * 0.009); background: linear-gradient(90deg, #8b97b1, #4b566f); }
+  .tel b:nth-of-type(1) { left: calc(var(--l) * -0.007); top: 19%; height: 4%; border-radius: 4px 0 0 4px; }
+  .tel b:nth-of-type(2) { left: calc(var(--l) * -0.007); top: 26%; height: 7%; border-radius: 4px 0 0 4px; }
+  .tel b:nth-of-type(3) { left: calc(var(--l) * -0.007); top: 35%; height: 7%; border-radius: 4px 0 0 4px; }
+  .tel b:nth-of-type(4) { right: calc(var(--l) * -0.007); top: 29%; height: 11%; border-radius: 0 4px 4px 0; }
+  .tab { position: absolute; z-index: 3; width: var(--l); aspect-ratio: 2176 / 2864; border-radius: calc(var(--l) * 0.056); padding: calc(var(--l) * 0.026); background: #05070d; box-shadow: inset 0 0 0 calc(var(--l) * 0.0045) #97a4bf, 0 calc(var(--l) * 0.06) calc(var(--l) * 0.11) calc(var(--l) * -0.03) var(--ombre); }
+  .tab img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: top; border-radius: calc(var(--l) * 0.032); }
+  /* portable : écran plein, charnière, base */
+  .pc { position: absolute; z-index: 2; width: var(--l); }
+  .pc .ecran { position: relative; margin: 0 7.5%; padding: 1.15% 1.15% 1.5%; border-radius: calc(var(--l) * 0.019) calc(var(--l) * 0.019) 0 0; background: #070a14; box-shadow: inset 0 0 0 calc(var(--l) * 0.0018) #8c9ab8; }
+  .pc .ecran > img { display: block; width: 100%; aspect-ratio: 1160 / 760; border-radius: calc(var(--l) * 0.008); }
+  .pc .base { position: relative; height: calc(var(--l) * 0.021); border-radius: 0 0 calc(var(--l) * 0.02) calc(var(--l) * 0.02) / 0 0 calc(var(--l) * 0.017) calc(var(--l) * 0.017); background: linear-gradient(#e6edfb, #a9b6d1 32%, #77849f 72%, #4c5872); box-shadow: 0 calc(var(--l) * 0.045) calc(var(--l) * 0.07) calc(var(--l) * -0.012) var(--ombre); }
+  .pc .base::after { content: ''; position: absolute; left: 43.5%; width: 13%; top: 0; height: 42%; border-radius: 0 0 calc(var(--l) * 0.008) calc(var(--l) * 0.008); background: linear-gradient(#8a97b2, #b9c5dc); }
+  .fen { position: absolute; z-index: 2; width: var(--l); border-radius: calc(var(--l) * 0.018); overflow: hidden; box-shadow: 0 calc(var(--l) * 0.05) calc(var(--l) * 0.09) calc(var(--l) * -0.02) var(--ombre), 0 0 0 1px rgba(13, 27, 62, 0.08); }
+  .fen img { display: block; width: 100%; }
+  /* extrait agrandi d'un vrai écran */
+  .loupe { position: absolute; z-index: 4; overflow: hidden; border-radius: var(--r); box-shadow: 0 calc(var(--r) * 1) calc(var(--r) * 1.9) calc(var(--r) * -0.35) var(--ombre); background: #fff; }
+  .loupe img { position: absolute; }
+  .obj { position: absolute; z-index: 4; filter: drop-shadow(0 30px 34px var(--ombre)); }
+  .puce { position: absolute; z-index: 5; display: flex; align-items: center; gap: 0.7em; font: 600 var(--p) Onest; letter-spacing: -0.02em; white-space: nowrap; }
+  .puce svg { width: 1.25em; height: 1.25em; flex: none; }
+  /* clic droit de Windows 11 */
+  .menu { position: absolute; z-index: 5; width: var(--mw); padding: calc(var(--mw) * 0.022); border-radius: calc(var(--mw) * 0.03); background: rgba(249, 251, 255, 0.97); color: #10182b; box-shadow: 0 calc(var(--mw) * 0.08) calc(var(--mw) * 0.14) var(--ombre), 0 0 0 1px rgba(13, 27, 62, 0.12); font: 500 calc(var(--mw) * 0.053) Onest; }
+  .menu div { display: flex; align-items: center; gap: calc(var(--mw) * 0.04); height: calc(var(--mw) * 0.122); padding: 0 calc(var(--mw) * 0.04); border-radius: calc(var(--mw) * 0.016); white-space: nowrap; }
+  .menu .on { background: #e3ebfc; }
+  .menu hr { border: 0; height: 1px; margin: calc(var(--mw) * 0.016) 0; background: #dfe5f0; }
+  .menu img { width: calc(var(--mw) * 0.072); height: calc(var(--mw) * 0.072); object-fit: contain; }
+  .menu svg { width: calc(var(--mw) * 0.062); height: calc(var(--mw) * 0.062); margin: 0 calc(var(--mw) * 0.005); color: #4b5a7c; }
+  .menu u { margin-left: auto; text-decoration: none; opacity: 0.55; }
+</style>
+<body>
+<script>
+  const [L, F, Nn] = location.hash.slice(1).split('-'); const n = +Nn
+  const CAP = new URLSearchParams(location.search).get('cap')
+  const k = ['en', 'fr', 'de'].indexOf(L)
+  const A = '../../site/assets/'
+  const TR = {
+    ios: [
+      ['iPhone to PC.\nOne tap.', 'Photos, videos and files, over your own Wi-Fi.'],
+      ['Full quality.\nEvery time.', 'Nothing is shrunk on the way.'],
+      ['Share from\nany app.', 'Flitdrop is right in the Share menu.'],
+      ['PC to iPhone,\njust as easy.', 'Photos land in Photos, documents in Files.'],
+      ['Copy here,\npaste there.', 'Everything you copied stays at hand on your PC.'],
+      ['No cloud.\nNo account.', 'Your files go straight from your iPhone to your PC.'],
+    ],
+    ios_fr: [
+      ['De l’iPhone\nau PC.', 'Photos, vidéos et fichiers, en un geste, par ton Wi-Fi.'],
+      ['Pleine qualité.\nToujours.', 'Rien n’est réduit en route.'],
+      ['Depuis toutes\ntes apps.', 'Flitdrop est dans le menu Partager.'],
+      ['Du PC à l’iPhone,\naussi facile.', 'Les photos vont dans Photos, les documents dans Fichiers.'],
+      ['Copie ici,\ncolle là.', 'Tout ce que tu as copié reste sous la main sur ton PC.'],
+      ['Ni cloud,\nni compte.', 'Tes fichiers vont droit de ton iPhone à ton PC.'],
+    ],
+    ios_de: [
+      ['Vom iPhone\nauf den PC.', 'Fotos, Videos und Dateien, mit einem Tippen, über dein WLAN.'],
+      ['Volle Qualität.\nImmer.', 'Unterwegs wird nichts verkleinert.'],
+      ['Aus jeder App\nteilen.', 'Flitdrop steht direkt im Teilen-Menü.'],
+      ['Und zurück\naufs iPhone.', 'Fotos landen in Fotos, Dokumente in Dateien.'],
+      ['Hier kopieren,\ndort einfügen.', 'Alles Kopierte bleibt auf deinem PC griffbereit.'],
+      ['Keine Cloud.\nKein Konto.', 'Deine Dateien gehen direkt vom iPhone auf den PC.'],
+    ],
+    ms: [
+      ['Your phone and your PC,\nfinally together.', 'Photos, videos and files, over your own Wi-Fi.'],
+      ['Every photo,\nfull quality.', 'Straight from your phone to your PC. No cable.'],
+      ['Right-click.\nSent.', 'To your iPhone, your Android or another computer.'],
+      ['Copy here,\npaste there.', 'And find everything you copied.'],
+      ['Search the way\nyou speak.', '“The photos from this morning.” Found.'],
+      ['No cloud.\nNo account.', 'Straight from one device to the other.'],
+    ],
+    ms_fr: [
+      ['Votre téléphone et votre PC,\nenfin ensemble.', 'Photos, vidéos et fichiers, par votre propre Wi-Fi.'],
+      ['Vos photos,\npleine qualité.', 'Du téléphone au PC, sans câble.'],
+      ['Clic droit.\nEnvoyé.', 'Vers l’iPhone, l’Android ou un autre ordinateur.'],
+      ['Copiez ici,\ncollez là.', 'Et retrouvez tout ce que vous avez copié.'],
+      ['Cherchez avec\nvos mots.', '« Les photos de ce matin. » Trouvées.'],
+      ['Ni cloud,\nni compte.', 'Directement d’un appareil à l’autre.'],
+    ],
+    ms_de: [
+      ['Dein Handy und dein PC,\nendlich vereint.', 'Fotos, Videos und Dateien, über dein eigenes WLAN.'],
+      ['Jedes Foto in\nvoller Qualität.', 'Vom Handy auf den PC, ganz ohne Kabel.'],
+      ['Rechtsklick.\nGesendet.', 'Ans iPhone, an Android oder einen anderen Computer.'],
+      ['Hier kopieren,\ndort einfügen.', 'Und alles Kopierte wiederfinden.'],
+      ['Suchen, wie\ndu sprichst.', '„Fotos von heute.“ Gefunden.'],
+      ['Keine Cloud.\nKein Konto.', 'Direkt von Gerät zu Gerät.'],
+    ],
+  }
+  const SUR = [['End-to-end encrypted', 'Only on your own Wi-Fi', 'No ads'], ['Chiffré de bout en bout', F === 'ms' ? 'Seulement sur votre Wi-Fi' : 'Seulement sur ton Wi-Fi', 'Sans publicité'], ['Ende-zu-Ende-verschlüsselt', 'Nur in deinem WLAN', 'Keine Werbung']][k]
+  const T = TR[(F === 'ms' ? 'ms' : 'ios') + (L === 'en' ? '' : '_' + L)][n - 1].map((x) => (F === 'ipad' ? x.replaceAll('iPhone', 'iPad') : x))
+  // fond et ombre de chaque section, comme dans l'app
+  const C = {
+    bleu: ['linear-gradient(165deg,#0b3fe0 0%,#1f6bff 42%,#25b4fb 100%)', 'rgba(3,18,84,.5)'],
+    bleu2: ['linear-gradient(195deg,#0b3fe0 0%,#1f6bff 42%,#25b4fb 100%)', 'rgba(3,18,84,.5)'],
+    rose: ['linear-gradient(170deg,#d81e79 0%,#f5559b 48%,#ffa3c4 100%)', 'rgba(96,4,50,.42)'],
+    menthe: ['linear-gradient(170deg,#04775f 0%,#0fae8a 48%,#6fe0bd 100%)', 'rgba(0,52,42,.45)'],
+    violet: ['linear-gradient(170deg,#4a2fd6 0%,#7a62f2 48%,#b9a8ff 100%)', 'rgba(24,10,92,.45)'],
+    nuit: ['radial-gradient(70% 46% at 50% 62%,#1b4bd1 0%,rgba(14,32,92,0) 100%),linear-gradient(#070d24,#0a1436)', 'rgba(0,0,0,.6)'],
+  }
+  const B = document.body, add = (h) => B.insertAdjacentHTML('beforeend', h)
+  const set = (c, W, H, t) => { const [bg, o] = C[c]; for (const [a, b] of [['W', W + 'px'], ['H', H + 'px'], ['t', t + 'px'], ['bg', bg], ['ombre', o]]) B.style.setProperty('--' + a, b) }
+  const titre = (css) => add(`<h1 style="${css}">${T[0]}<small>${T[1]}</small></h1>`)
+  const tel = (img, l, css) => add(`<div class="tel" style="--l:${l}px;${css}"><img src="${CAP}/ios/max-${L}-${img}.png"><i></i><b></b><b></b><b></b><b></b></div>`)
+  const tab = (img, l, css) => add(`<div class="tab" style="--l:${l}px;${css}"><img src="${CAP}/ios/pad-${L}-${img}.png"></div>`)
+  const pc = (img, l, css) => add(`<div class="pc" style="--l:${l}px;${css}"><div class="ecran"><img src="${CAP}/pc/ms-${L}-${img}.png"></div><div class="base"></div></div>`)
+  const fen = (img, l, css) => add(`<div class="fen" style="--l:${l}px;${css}"><img src="${CAP}/pc/ms-${L}-${img}.png"></div>`)
+  const obj = (img, l, css) => add(`<img class="obj" src="${A}${img}.webp" style="width:${l}px;${css}">`)
+  // x y w h : en points de l'écran 1160 × 760 ; z : agrandissement ; r : arrondi
+  const loupe = (img, x, y, w, h, z, css, r = 20) => add(`<div class="loupe" style="--r:${r * z}px;width:${w * z}px;height:${h * z}px;${css}"><img src="${CAP}/pc/ms-${L}-${img}.png" style="width:${1160 * z}px;left:${-x * z}px;top:${-y * z}px"></div>`)
+  const P = (d) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`
+  const OK = P('<circle cx="12" cy="12" r="10" fill="#2bd49c" stroke="none"/><path d="m7.5 12.4 3 3 6-6.6" stroke="#04231b" stroke-width="2.4"/>')
+
+  if (F === 'iphone' || F === 'ipad') {
+    const pad = F === 'ipad', W = pad ? 2064 : 1320, H = pad ? 2752 : 2868
+    const t = pad ? 196 : 158, top = pad ? 150 : 170
+    set(['bleu', 'bleu2', 'violet', 'menthe', 'rose', 'nuit'][n - 1], W, H, t)
+    const app = pad ? tab : tel
+    const centre = `left:0;right:0;top:${top}px;padding:0 ${pad ? 160 : 70}px;text-align:center`
+    titre(centre)
+    const l = pad ? 1500 : 1010, x = (W - l) / 2, y = pad ? 860 : 860
+    // le portable commence derrière l'appareil et finit sur l'affiche 2
+    const lp = pad ? 2180 : 1790, px = pad ? 1810 : 815, py = pad ? 1010 : 1130
+    if (n === 1) { pc('tout', lp, `left:${px}px;top:${py}px`); if (pad) app('envoi1', 1500, 'left:140px;top:860px'); else app('envoi1', 900, 'left:70px;top:870px') }
+    if (n === 2) {
+      pc('tout', lp, `left:${px - W}px;top:${py}px`)
+      const o = pad ? 264 : 236, g = pad ? 80 : 66, x0 = (W - 3 * o - 2 * g) / 2
+      ;['f-photo', 'f-video', 'f-pdf'].forEach((f, i) => obj('world/' + f, o, `left:${x0 + i * (o + g)}px;top:${pad ? 2400 : 2330}px`))
+    }
+    if (n === 3) app('partager', l, `left:${x}px;top:${y - (pad ? 0 : 130)}px`)
+    if (n === 4) { if (pad) app('recus', l, `left:${x}px;top:${y}px`); else app('recus', l, `left:${x}px;top:${y}px`) }
+    if (n === 5) {
+      // la page Presse-papiers du PC, et la copie venue de l'iPhone agrandie
+      const lw = pad ? 2500 : 2120, z = pad ? 4.4 : 3.3
+      fen('clip', lw, `left:${pad ? 250 : 130}px;top:${pad ? 1310 : 1330}px`)
+      loupe('clip', 150, 206, 330, 90, z, `left:${pad ? 130 : 70}px;top:${pad ? 820 : 930}px`, 15)
+    }
+    if (n === 6) {
+      const o = pad ? 860 : 800
+      obj('world/lock', o, `left:${(W - o) / 2}px;top:${pad ? 900 : 930}px`)
+      const p = pad ? 76 : 60, y0 = pad ? 1960 : 1960
+      SUR.forEach((x, i) => add(`<div class="puce" style="--p:${p}px;left:${pad ? 560 : 250}px;top:${y0 + i * p * 2.05}px">${OK}${x}</div>`))
+    }
+  } else {
+    const W = 1920, H = 1080
+    set(['bleu', 'menthe', 'bleu2', 'rose', 'violet', 'nuit'][n - 1], W, H, n === 1 ? 84 : 92)
+    const gauche = 'left:96px;top:0;height:1080px;width:690px;display:flex;flex-direction:column;justify-content:center'
+    if (n === 1) {
+      titre('left:0;right:0;top:64px;text-align:center')
+      pc('home', 1240, 'left:400px;top:330px')
+      tel('envoi1', 306, 'left:236px;top:408px')
+    } else titre(n === 6 ? 'left:150px;top:250px' : gauche)
+    const droite = 'left:800px;top:150px'
+    if (n === 2) fen('tout', 1330, droite)
+    if (n === 4) fen('clip', 1330, droite)
+    if (n === 5) { fen('cherche', 1330, droite); loupe('cherche', 148, 144, 440, 52, 1.7, 'left:706px;top:300px', 26) }
+    if (n === 3) {
+      const M = [['Open', 'Cut', 'Copy', 'Share', 'Properties'], ['Ouvrir', 'Couper', 'Copier', 'Partager', 'Propriétés'], ['Öffnen', 'Ausschneiden', 'Kopieren', 'Teilen', 'Eigenschaften']][k]
+      const ic = ['<path d="M5 4h6M5 4v16h14V13M19 4l-9 9M14 4h5v5"/>', '<circle cx="6" cy="18" r="3"/><circle cx="18" cy="18" r="3"/><path d="M8 15.5 17 3M16 15.5 7 3"/>', '<rect x="8" y="8" width="12" height="13" rx="2"/><path d="M16 4H6a2 2 0 0 0-2 2v11"/>', '<path d="M13 5h6v6M19 5 9 15M9 6H5v13h13v-4"/>', '<path d="M14 7a4 4 0 0 1 5-4l-3 3 2 2 3-3a4 4 0 0 1-5.500 4.500L8 17a2.100 2.100 0 1 1-3-3Z"/>']
+      const li = (i) => `<div>${P(ic[i])}${M[i]}</div>`
+      add(`<div class="fen" style="--l:640px;left:800px;top:150px;border:10px solid #fff;border-radius:22px"><img src="${CAP}/pic/49.jpg"></div>`)
+      add(`<div class="menu" style="--mw:470px;left:1010px;top:330px">${li(0)}<hr>${li(1)}${li(2)}<hr><div class="on"><img src="${A}world/mark.webp">Flitdrop<u>›</u></div>${li(3)}<hr>${li(4)}</div>`)
+      const d = (f, x, on) => `<div class="${on ? 'on' : ''}"><img src="${A}art/${f}.webp" style="width:44px;height:44px">${x}</div>`
+      add(`<div class="menu" style="--mw:390px;left:1468px;top:546px;font-size:25px">${d('ios', 'iPhone', 1)}${d('android', 'Galaxy S25')}${d('mac', 'Mac mini')}</div>`)
+      add(`<svg style="position:absolute;z-index:6;left:1786px;top:580px;width:46px;filter:drop-shadow(0 4px 5px rgba(0,0,0,.3))" viewBox="0 0 24 24"><path d="M5 2.500v17l4.200-4 2.700 6.200 2.900-1.300-2.700-6H18Z" fill="#fff" stroke="#10182b" stroke-width="1.300" stroke-linejoin="round"/></svg>`)
+    }
+    if (n === 6) {
+      obj('world/lock', 720, 'left:1060px;top:180px')
+      SUR.forEach((x, i) => add(`<div class="puce" style="--p:38px;left:154px;top:${650 + i * 76}px">${OK}${x}</div>`))
+    }
+  }
+  Promise.all([document.fonts.ready, ...[...document.images].map((i) => i.decode().catch(() => console.error('image absente', i.src)))]).then(() => (document.title = 'pret'))
+</script>

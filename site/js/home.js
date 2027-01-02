@@ -54,7 +54,7 @@
     v.muted = true;
     v.addEventListener('playing', function () { v.classList.add('on'); }, { once: true });
     function load() {
-      v.src = '/assets/app/' + lang + (matchMedia('(max-width: 760px)').matches ? '/envoi-m.mp4' : '/envoi.mp4');
+      v.src = '/assets/app/' + lang + (matchMedia('(max-width: 760px)').matches ? '/recu-m.mp4' : '/recu.mp4');
       new IntersectionObserver(function (e) {
         if (e[e.length - 1].isIntersecting) { var p = v.play(); if (p && p.catch) p.catch(function () {}); } else v.pause();
       }, { threshold: 0.1 }).observe(v);
@@ -95,6 +95,11 @@
     return null;
   }
   var LABEL = { mac: 'download.mac', windows: 'download.windows', linux: 'download.linux' };
+  // le logo du système remplace la flèche du bouton
+  function logo(btn, os) {
+    var old = btn.querySelector('svg');
+    if (old) old.outerHTML = '<svg class="os-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#os-' + os + '"/></svg>';
+  }
   function setupOS() {
     var hero = document.getElementById('ctaDownload');
     if (isPhone()) {
@@ -102,6 +107,13 @@
       var android = /android/i.test(navigator.userAgent || '') || /android/.test(plat());
       var noteKey = android ? 'download.androidnote' : 'download.mobile';
       if (hero) { hero.setAttribute('href', '#download'); hero.removeAttribute('data-dl'); }
+      if (hero && android) {
+        var hl = hero.querySelector('span');
+        if (hl) { hl.setAttribute('data-i18n', 'download.android'); hl.textContent = t('download.android'); }
+        logo(hero, 'android');
+        var self = document.querySelector('.top-os use[href="#os-android"]');
+        if (self) self.closest('a').hidden = true;
+      }
       var note = document.querySelector('.dl-note');
       if (note) { note.setAttribute('data-i18n', noteKey); note.textContent = t(noteKey); }
       var buttons = document.querySelector('.dl-buttons');
@@ -112,8 +124,8 @@
           get.className = 'btn btn-light btn-lg';
           get.href = 'https://github.com/MrFrosas/flitdrop/releases/latest';
           get.setAttribute('data-dl', 'android');
-          get.setAttribute('data-i18n', 'download.android');
-          get.textContent = t('download.android');
+          get.innerHTML = '<svg class="os-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#os-android"/></svg><span data-i18n="download.android"></span>';
+          get.lastChild.textContent = t('download.android');
           buttons.appendChild(get);
         }
         var copy = document.createElement('button');
@@ -153,10 +165,14 @@
         btn.setAttribute('data-dl', o);
         var span = btn.querySelector('span');
         if (span) { span.setAttribute('data-i18n', LABEL[o]); span.textContent = t(LABEL[o]); }
+        logo(btn, o);
       });
       var hs = hero && hero.querySelector('span');
       if (hs) { hs.setAttribute('data-i18n', LABEL[os]); hs.textContent = t(LABEL[os]); }
-      if (hero) hero.setAttribute('data-dl', os);
+      if (hero) { hero.setAttribute('data-dl', os); logo(hero, os); }
+      // les autres systèmes, sous le bouton : celui-ci est déjà dedans
+      var same = document.querySelector('.top-os [data-dl="' + os + '"]');
+      if (same) same.hidden = true;
     }
     if (window.fdLinkDownloads) window.fdLinkDownloads();
   }
@@ -171,15 +187,6 @@
         wrap.setAttribute('data-rival', btn.getAttribute('data-rival'));
         tabs.forEach(function (b) { b.classList.toggle('is-on', b === btn); });
       });
-    });
-    wrap.querySelectorAll('.mk.yes, .mk.no').forEach(function (m) {
-      if (m.querySelector('.vh')) return;
-      var key = m.classList.contains('yes') ? 'compare.val.yes' : 'compare.val.no';
-      var s = document.createElement('span');
-      s.className = 'vh';
-      s.setAttribute('data-i18n', key);
-      s.textContent = t(key);
-      m.appendChild(s);
     });
   }
 

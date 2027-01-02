@@ -22,6 +22,8 @@ files:
   - build/icon.png
   - build/icon.ico
   - build/tray.png
+  - build/trayTemplate.png
+  - build/trayTemplate@2x.png
   # rien d'npm à l'exécution (coeur et updater sont bundlés) : on n'embarque
   # aucun node_modules (appdmg et ses modules natifs s'y glissaient sur Mac)
   - '!**/node_modules{,/**/*}'
@@ -65,6 +67,12 @@ win:
     - nsis
     - appx
   icon: build/icon.ico
+  # premier niveau du clic droit de Windows 11 et « Partager » : DLL, programme
+  # et paquet construits et signes par win-menu/build.ps1 (release.yml). Absents
+  # (build local), l'app garde seulement l'ancien menu.
+  extraFiles:
+    - from: win-menu/out
+      to: win-menu
   # Signature Azure Trusted Signing (compte flitdrop-signing, profil flitdrop,
   # identité verifiee CC's Global). electron-builder signe le .exe PENDANT le
   # pack, donc avant le calcul du blockmap/latest.yml : l'auto-update reste

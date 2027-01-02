@@ -77,6 +77,16 @@ for (const engine of ['auto', 'webcrypto', 'wasm', 'noble'] as const)
     })
   })
 
+it('arrêté avec des fils déjà prêts : rien ne reste en file pour toujours', async () => {
+  _setAeadEngine(null)
+  // assez de travail pour que tous les fils soient nés et prêts
+  await Promise.all(Array.from({ length: 40 }, () => sealFromFile(fd, 0, 1_000_000, key, 'x')))
+  const jobs = Array.from({ length: 12 }, () => sealFromFile(fd, 0, 1_000_000, key, 'x').then(() => 'ok', () => 'non'))
+  stopSealPool()
+  expect((await Promise.all(jobs)).every((x) => x === 'ok' || x === 'non')).toBe(true)
+  expect((await sealFromFile(fd, 0, 1_000_000, key, 'x')).length).toBeGreaterThan(0)
+}, 5_000)
+
 it('arrêté en plein travail : les morceaux en cours aboutissent ou échouent, jamais de blocage', async () => {
   _setAeadEngine(null)
   const jobs = Array.from({ length: 12 }, () => sealFromFile(fd, 0, 1_000_000, key, 'x').then(() => 'ok', () => 'non'))

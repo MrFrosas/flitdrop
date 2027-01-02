@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Flitdrop</title>
+  <link rel="icon" href="/assets/icon.svg">
+  <link rel="stylesheet" href="desktop.css">
+  <link rel="stylesheet" href="viewer.css">
+</head>
+<body class="viewer">
+  <header class="vbar">
+    <div class="vname"><b id="name"></b><span id="sub"></span></div>
+    <button class="hbtn icon" id="copy" data-i18n-aria="clip.copy"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8.5" y="8.5" width="11" height="11" rx="2.500"/><path d="M15.500 8.500V7A2.500 2.500 0 0 0 13 4.500H7A2.500 2.500 0 0 0 4.500 7v6A2.500 2.500 0 0 0 7 15.500h1.500"/></svg></button>
+    <button class="hbtn icon" id="reveal" data-i18n-aria="file.reveal"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2.500 5.500a1.500 1.500 0 0 1 1.500-1.500h3.600l1.800 2h6.600a1.500 1.500 0 0 1 1.500 1.500v7a1.500 1.500 0 0 1-1.500 1.500H4a1.500 1.500 0 0 1-1.500-1.500z" fill="none" stroke="currentColor" stroke-width="1.500" stroke-linejoin="round"/></svg></button>
+    <button class="btn" id="open" data-i18n="file.open">Ouvrir</button>
+    <button class="hbtn icon" id="close" data-i18n-aria="common.close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m7 7 10 10M17 7 7 17"/></svg></button>
+  </header>
+  <main class="vstage" id="stage"></main>
+  <button class="vgo prev" id="prev" data-i18n-aria="look.prev"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14.500 6-6 6 6 6"/></svg></button>
+  <button class="vgo next" id="next" data-i18n-aria="look.next"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9.500 6 6 6-6 6"/></svg></button>
+  <div class="vzoom hidden" id="zoom">
+    <button id="zoomOut" data-i18n-aria="look.zoomOut"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" aria-hidden="true"><path d="M6 12h12"/></svg></button>
+    <button id="zoomFit"><span id="zoomPct"></span></button>
+    <button id="zoomIn" data-i18n-aria="look.zoomIn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" aria-hidden="true"><path d="M12 6v12M6 12h12"/></svg></button>
+  </div>
+  <script src="viewer.js"></script>
+</body>
+</html>

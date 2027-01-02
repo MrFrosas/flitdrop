@@ -518,6 +518,23 @@ describe('listes du téléphone versionnées (rien de neuf = quelques octets)', 
     expect(Array.isArray(r2.body.items)).toBe(true)
   })
 
+  it('mots de passe : masqués par défaut, jamais gardés si on le demande', async () => {
+    const phone = await pairPhone()
+    await shareClip(phone)
+    const post = (body: object) => admin('/settings', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
+    const seen = async () => (await read<ClipRes & { mask?: boolean; me?: string }>(phone, '/api/phone/cliphistory', 'cliphistory', {})).body
+    expect((await seen()).mask).toBe(true)
+    await post({ clipSkipSecrets: true })
+    await phone.post('/api/phone/text', 'text', { text: 'Chaton-Bleu42!', mode: 'clip' })
+    expect((await seen()).items?.some((i) => i.text === 'Chaton-Bleu42!')).toBe(false)
+    await post({ clipSkipSecrets: false, clipMaskSecrets: false })
+    await phone.post('/api/phone/text', 'text', { text: 'Chaton-Rouge43!', mode: 'clip' })
+    const after = await seen()
+    expect(after.mask).toBe(false)
+    expect(after.items?.[0]?.text).toBe('Chaton-Rouge43!')
+    await post({ clipMaskSecrets: true })
+  })
+
   it('historique du presse-papiers : « rien de neuf », puis nouvelle copie et réglages', async () => {
     const phone = await pairPhone()
     await shareClip(phone)

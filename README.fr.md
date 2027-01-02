@@ -41,7 +41,7 @@ Tout passe directement par votre Wi-Fi. Pas de cloud, pas de serveur au milieu.
 | 🗂️ **Photos rangées par mois** | Au choix. Les photos du téléphone arrivent dans des dossiers comme `2027-01`. |
 
 <div align="center">
-<img src="site/assets/app/fr/app-history.webp" width="430" alt="Historique des photos et fichiers reçus"> <img src="site/assets/app/fr/app-clip.webp" width="430" alt="Historique des copies avec recherche">
+<img src="site/assets/app/fr/app-history.webp" width="49%" alt="Historique des photos et fichiers reçus"> <img src="site/assets/app/fr/app-clip.webp" width="49%" alt="Historique des copies avec recherche">
 </div>
 
 ## Le comparatif

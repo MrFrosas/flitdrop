@@ -26,7 +26,7 @@ export type HostPatch = Partial<HostState> & { revealMacUpdate?: boolean }
 
 /** Actions que la page peut demander à l'app de bureau (jamais d'adresse
  *  fournie par la page : l'app sait elle-même quoi ouvrir). */
-export const HOST_ACTIONS = ['openMacUpdate', 'openLoginItems', 'openReview'] as const
+export const HOST_ACTIONS = ['openMacUpdate', 'openLoginItems', 'openReview', 'openWindow', 'trayMenu', 'openPanel'] as const
 export type HostAction = (typeof HOST_ACTIONS)[number]
 
 // ---------- page où laisser une note ----------
@@ -448,6 +448,20 @@ export function refreshLinuxAutostart(file: string, execTarget: string): boolean
     return true
   } catch {
     return false
+  }
+}
+
+// ---------- panneau de l'icône de la barre ----------
+
+interface Box { x: number; y: number; width: number; height: number }
+/** Place le panneau contre l'icône : dessous quand la barre est en haut
+ *  (Mac), dessus quand elle est en bas (Windows), toujours dans l'écran. */
+export function panelSpot(icon: Box, area: Box, size: { width: number; height: number }, gap = 8): { x: number; y: number } {
+  const clamp = (v: number, min: number, max: number) => Math.round(Math.max(min, Math.min(v, Math.max(min, max))))
+  const above = icon.y + icon.height / 2 > area.y + area.height / 2
+  return {
+    x: clamp(icon.x + icon.width / 2 - size.width / 2, area.x + gap, area.x + area.width - size.width - gap),
+    y: clamp(above ? icon.y - size.height - gap : icon.y + icon.height + gap, area.y + gap, area.y + area.height - size.height - gap),
   }
 }
 

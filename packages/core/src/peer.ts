@@ -385,6 +385,11 @@ export class PeerClient {
     await this.call('text', '/api/phone/text', { text, mode }, 15_000)
   }
 
+  /** Image copiée ici, à coller là-bas. */
+  async sendImage(img: { png: string; thumb: string; w: number; h: number }): Promise<void> {
+    await this.call('clipimage', '/api/phone/clipimage', img, 30_000)
+  }
+
   async bye(): Promise<void> {
     await this.call('bye', '/api/phone/bye', {}, 3000)
   }

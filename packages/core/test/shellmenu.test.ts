@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { ANY_DEVICE, MAC_PREFIX, takeFinderJobs, writeFinderList, macService, parseShareArgs, syncMacServices, windowsRegistryCalls, windowsSendToLinks } from '../src/shellmenu.js'
+import { ANY_DEVICE, MAC_PREFIX, takeFinderJobs, writeFinderList, macService, parseShareArgs, syncMacServices, syncModernMenu, windowsMenuList, windowsRegistryCalls, windowsSendToLinks } from '../src/shellmenu.js'
 
 const evil = { id: 'abcd1234', name: '@x.dll,-1 "&calc" $(touch /tmp/x) <b>' }
 const iphone = { id: 'Ab_c-1234', name: 'iPhone de Léa' }
@@ -34,6 +34,39 @@ describe('clic droit Windows', () => {
   it('« Envoyer vers » : noms de fichier valides et uniques', () => {
     const l = windowsSendToLinks([{ id: 'aaaa', name: 'PC: salon/1' }, { id: 'bbbb', name: 'iPhone' }, { id: 'cccc', name: 'iPhone' }])
     expect(l.map((x) => x.file)).toEqual(['PC salon 1 (Flitdrop).lnk', 'iPhone (Flitdrop).lnk', 'iPhone 2 (Flitdrop).lnk'])
+  })
+})
+
+describe('premier niveau du clic droit, Windows 11', () => {
+  it('un appareil : le texte complet ; plusieurs : les noms, jamais sur deux lignes', () => {
+    expect(windowsMenuList([iphone], label)).toBe('Flitdrop\nAb_c-1234\tEnvoyer vers iPhone de Léa\n')
+    expect(windowsMenuList([iphone, { id: 'bbbb', name: 'a\nany-device\tb & c' }, { id: 'x y', name: 'non' }], label)).toBe('Flitdrop\nAb_c-1234\tiPhone de Léa\nbbbb\ta any-device b && c\n')
+  })
+  it('inscrit une seule fois, réinscrit si le paquet change, retiré si le réglage est coupé', async () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'wd-w11-'))
+    const exe = path.join(root, 'app', 'Flitdrop.exe')
+    const dir = path.join(root, 'app', 'win-menu')
+    const calls: string[] = []
+    let ok = false
+    const o = { exe, homeDir: root, label, release: '10.0.22631', run: async (s: string, env: Record<string, string>) => (calls.push(env.FLITDROP_MENU ?? 'retrait'), expect(s).toContain('Remove-AppxPackage'), ok) }
+    await syncModernMenu([iphone], o) // rien à côté de l'exe : version sans menu
+    fs.mkdirSync(dir, { recursive: true })
+    fs.writeFileSync(path.join(dir, 'flitdrop-menu.msix'), '1')
+    await syncModernMenu([iphone], { ...o, release: '10.0.19045' }) // Windows 10
+    expect(calls).toEqual([])
+    expect(await syncModernMenu([iphone], o)).toBe(false) // échec : nouvel essai au lancement suivant
+    ok = true
+    expect(await syncModernMenu([iphone], o)).toBe(true)
+    expect(await syncModernMenu([iphone], o)).toBe(true)
+    await syncModernMenu([iphone, evil], o)
+    expect(calls).toEqual([dir, dir])
+    expect(fs.readFileSync(path.join(root, '.flitdrop', 'menu', 'liste-windows.txt'), 'utf8')).toBe(windowsMenuList([iphone, evil], label))
+    fs.writeFileSync(path.join(dir, 'flitdrop-menu.msix'), '2')
+    await syncModernMenu([iphone], o)
+    await syncModernMenu([], o)
+    await syncModernMenu([], o)
+    expect(calls).toEqual([dir, dir, dir, 'retrait'])
+    fs.rmSync(root, { recursive: true })
   })
 })
 
@@ -84,6 +117,16 @@ describe('arguments du clic droit', () => {
     expect(parseShareArgs(['exe', '--to=Ab_c-1234', '--hidden', '.', f, d, '/nexiste/pas'])).toEqual({ to: 'Ab_c-1234', paths: [f, d] })
     expect(parseShareArgs(['exe', `--to=${ANY_DEVICE}`, f])).toEqual({ to: undefined, paths: [f] })
     expect(parseShareArgs(['exe', '--to=a b', d], d)).toEqual({ to: undefined, paths: [] })
+    // grande sélection : chemins lus dans un dépôt, une seule fois
+    const id = '00000001-0000-4000-8000-000000000000'
+    const job = path.join(d, `envoi-${id}.txt`)
+    fs.writeFileSync(job, `${f}\nrelatif.txt\n${d}\n`)
+    expect(parseShareArgs(['exe', '--to=Ab_c-1234', `--envoi=${id}`], '', d)).toEqual({ to: 'Ab_c-1234', paths: [f, d] })
+    expect(parseShareArgs(['exe', `--envoi=${id}`, '--envoi=../x'], '', d)).toEqual({ to: undefined, paths: [] })
+    fs.writeFileSync(job, f)
+    fs.utimesSync(job, new Date(0), new Date(0))
+    expect(parseShareArgs(['exe', `--envoi=${id}`], '', d).paths).toEqual([])
+    expect(fs.existsSync(job)).toBe(false)
     fs.rmSync(d, { recursive: true })
   })
 })

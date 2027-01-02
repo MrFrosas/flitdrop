@@ -91,3 +91,27 @@ export function firewallStepKeys(problem: 'public' | 'rule' | null, blocker: 'bl
   if (blocker === 'blockAll') return ['fw.rule.step1', 'fw.block.step2', 'fw.block.step3']
   return ['fw.rule.step1', 'fw.rule.step2', noRule ? 'fw.rule.step3add' : 'fw.rule.step3']
 }
+
+// ---------- lien porté par l'icône de l'écran d'accueil ----------
+
+/** Fragment laissé dans l'adresse pour que l'icône s'ouvre déjà reliée. */
+export function iconHash(p: { id: string; keyB64: string; instanceId?: string }): string {
+  return `#i.${p.id}.${p.keyB64}${p.instanceId ? '.' + p.instanceId : ''}`
+}
+
+/** L'adresse porte-t-elle ce lien, et quel appairage en sort ? Ce que la page
+ *  a déjà en mémoire passe toujours d'abord. Le lien ne sert que dans l'icône
+ *  (jamais dans un navigateur : l'adresse a pu être envoyée à quelqu'un), et
+ *  pas après « Oublier cet ordinateur ». */
+export function iconLink<T extends { id: string }>(o: {
+  hash: string
+  standalone: boolean
+  stored: T | null
+  forgotten: string | null
+  parse: (raw: string) => T | null
+}): { isLink: boolean; pairing: T | null } {
+  if (!o.hash.startsWith('#i.')) return { isLink: false, pairing: null }
+  if (o.stored || !o.standalone) return { isLink: true, pairing: o.stored }
+  const p = o.parse(o.hash.slice(3))
+  return { isLink: true, pairing: p && p.id !== o.forgotten ? p : null }
+}

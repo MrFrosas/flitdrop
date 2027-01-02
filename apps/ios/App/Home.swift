@@ -1,6 +1,7 @@
 // L'écran unique : mon ordinateur, envoyer, ce qui est arrivé.
 import PhotosUI
 import QuickLook
+import StoreKit
 import SwiftUI
 
 struct RootView: View {
@@ -50,6 +51,7 @@ struct HomeView: View {
     @State private var sender = Sender.shared
     @State private var inbox = Inbox.shared
     @Environment(\.accessibilityReduceMotion) private var still
+    @Environment(\.requestReview) private var askReview
 
     private var pc: PC { pcs.first { $0.id == current } ?? pcs[0] }
 
@@ -79,6 +81,25 @@ struct HomeView: View {
         .sheet(isPresented: $settings) { SettingsView() }
         .sheet(isPresented: $all) { ReceivedView() }
         #if DEBUG
+        .task {
+            // photos de la fiche App Store
+            if UserDefaults.standard.bool(forKey: "essaiRecus") { try? await Task.sleep(for: .seconds(1)); all = true }
+            if let f = UserDefaults.standard.string(forKey: "essaiPartager") {
+                try? await Task.sleep(for: .seconds(1))
+                let w = UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow }.first
+                let host = UIViewController(), photo = UIImageView(image: UIImage(contentsOfFile: f))
+                photo.contentMode = .scaleAspectFill
+                photo.frame = w?.bounds ?? .zero
+                host.view = photo
+                host.modalPresentationStyle = .fullScreen
+                w?.rootViewController?.present(host, animated: false)
+                let v = UIActivityViewController(activityItems: [URL(fileURLWithPath: f)], applicationActivities: nil)
+                v.popoverPresentationController?.sourceView = photo
+                v.popoverPresentationController?.sourceRect = CGRect(x: photo.bounds.midX, y: photo.bounds.maxY - 60, width: 1, height: 1)
+                try? await Task.sleep(for: .seconds(0.5))
+                host.present(v, animated: true)
+            }
+        }
         .task { if let f = UserDefaults.standard.string(forKey: "essaiEnvoyer") { send(urls: f.split(separator: "|").map { URL(fileURLWithPath: String($0)) }) } }
         #endif
         .onAppear { if !pcs.contains(where: { $0.id == current }) { current = pcs[0].id } }
@@ -254,7 +275,20 @@ struct HomeView: View {
         let ok = j.files.count - bad.count
         say(bad.isEmpty ? (ok > 1 ? t("sent.many", ok) : t("sent.one")) : j.files.count == 1 ? why(bad[0].error!) : t("sent.some", ok, bad.count))
         if Group.defaults.object(forKey: "haptics") as? Bool ?? true { UINotificationFeedbackGenerator().notificationOccurred(bad.isEmpty ? .success : .warning) }
-        if UIApplication.shared.applicationState == .active { sender.clearDone() }
+        if UIApplication.shared.applicationState == .active {
+            sender.clearDone()
+            if bad.isEmpty { sentWell() }
+        }
+    }
+
+    /// Un envoi réussi sous les yeux de la personne : avis demandé au 3e, puis
+    /// une seule autre fois. C'est iOS qui décide de montrer la demande ou non.
+    private func sentWell() {
+        let n = Group.defaults.integer(forKey: "sentWell") + 1
+        guard n <= 30 else { return }
+        Group.defaults.set(n, forKey: "sentWell")
+        guard n == 3 || n == 30 else { return }
+        Task { try? await Task.sleep(for: .seconds(1.5)); askReview() }
     }
 
     private func say(_ s: String) {

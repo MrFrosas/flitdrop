@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Dans l'app de Google Play, Pro s'achète ici : aucun texte n'envoie acheter ailleurs. -->
+<resources>
+    <string name="e_device_limit">Dieses Handy ist pausiert: Die kostenlose Version behält ein Gerät jeder Art. Pro behält alle.</string>
+    <string name="st_limit">Kostenloses Tageslimit erreicht. Der Rest geht morgen, oder sofort mit Pro.</string>
+</resources>

@@ -40,7 +40,7 @@ function runInPage(file, { url, window: extra = {}, local = {}, session = {} } =
     querySelectorAll: () => [],
     getElementById: () => null,
     head: { appendChild(s) { calls.scripts.push(s) } },
-    documentElement: { getAttribute: () => 'en', appendChild() {} },
+    documentElement: { getAttribute: () => 'en', appendChild() {}, classList: { add() {}, remove() {} } },
     body: { insertBefore() {} },
   }
   const window = {

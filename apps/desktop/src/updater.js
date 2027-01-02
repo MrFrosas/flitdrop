@@ -1,23 +1,27 @@
 // Auto-update façon VS Code / Slack : vérifie la derniere version publiee sur
-// GitHub, la telecharge en arriere-plan, et propose de redemarrer pour
-// l'installer. Le flux tag -> release GitHub sert de serveur de mise a jour.
+// GitHub, la telecharge en arriere-plan et l'installe d'elle-meme, sans
+// question : fenetre fermee, ordinateur au repos, aucun transfert en cours
+// (update-moment.js). Flitdrop revient comme il etait, cache ou ouvert. Le flux tag -> release GitHub sert de serveur de mise a jour.
 // Ce fichier est bundle par esbuild (electron-updater inline, electron externe)
 // en updater.cjs pour eviter tout souci d'empaquetage node_modules du monorepo.
 const { autoUpdater } = require('electron-updater')
+const { mayInstall } = require('./update-moment.js')
 
 /**
  * @param {{
  *  app: import('electron').App,
- *  dialog: import('electron').Dialog,
  *  Notification: typeof import('electron').Notification,
  *  tr: (key: string, params?: Record<string, string|number>) => string,
  *  isEnabled: () => boolean,
  *  getWin: () => import('electron').BrowserWindow | null,
+ *  isBusy: () => boolean,
+ *  idle: () => number,
+ *  beforeInstall: (wasHidden: boolean) => void,
  *  onAppImageRenamed?: (newPath: string) => void,
  * }} opts
  */
 function setupAutoUpdate(opts) {
-  const { app, dialog, Notification, tr, isEnabled, getWin, onAppImageRenamed } = opts
+  const { app, Notification, tr, isEnabled, getWin, isBusy, idle, beforeInstall, onAppImageRenamed } = opts
   // pas de mise a jour en developpement (app non empaquetee)
   if (!app.isPackaged) return { checkNow: () => {} }
   // macOS : l'app n'est pas notarisee, electron-updater n'y installerait rien
@@ -50,51 +54,57 @@ function setupAutoUpdate(opts) {
     }
   })
 
-  let notified = false
-  autoUpdater.on('update-available', (info) => {
-    if (notified) return
-    notified = true
+  let asked = false
+  let ready = false
+  let gone = false
+  const visible = () => {
+    const win = getWin()
+    return !!win && !win.isDestroyed() && win.isVisible() && !win.isMinimized()
+  }
+  const attempt = () => {
+    if (!ready || gone) return
+    const win = getWin()
+    if (!mayInstall({ enabled: isEnabled(), asked, busy: isBusy(), visible: visible(), focused: visible() && win.isFocused(), idle: idle() })) return
+    gone = true
+    beforeInstall(!visible())
+    // silencieux, puis relance
+    setImmediate(() => autoUpdater.quitAndInstall(true, true))
+  }
+  autoUpdater.on('update-downloaded', () => {
+    if (ready) return
+    ready = true
+    attempt()
+    setInterval(attempt, 20_000).unref?.()
+  })
+  // demandee a la main et rien de neuf : le dire
+  autoUpdater.on('update-not-available', () => {
+    if (!asked) return
+    asked = false
     try {
-      new Notification({
-        title: tr('update.available', { v: info && info.version ? info.version : '' }),
-        body: tr('update.downloading'),
-      }).show()
+      new Notification({ title: tr('update.upToDate'), body: tr('update.upToDateBody', { v: app.getVersion() }) }).show()
     } catch {
       // notifications non critiques
     }
   })
 
-  let prompted = false
-  autoUpdater.on('update-downloaded', async (info) => {
-    if (prompted) return
-    prompted = true
-    const win = getWin && getWin()
-    try {
-      const res = await dialog.showMessageBox(win || undefined, {
-        type: 'info',
-        buttons: [tr('update.restart'), tr('update.later')],
-        defaultId: 0,
-        cancelId: 1,
-        title: tr('update.readyTitle'),
-        message: tr('update.readyTitle'),
-        detail: tr('update.readyBody', { v: info && info.version ? info.version : '' }),
-      })
-      if (res.response === 0) setImmediate(() => autoUpdater.quitAndInstall())
-      // sinon : la MAJ s'installera au prochain « Quitter » (autoInstallOnAppQuit)
-    } catch {
-      // ignore
-    }
-  })
-
   const check = () => {
-    if (isEnabled()) autoUpdater.checkForUpdates().catch(() => {})
+    autoUpdater.autoInstallOnAppQuit = isEnabled()
+    if (isEnabled() && !ready) autoUpdater.checkForUpdates().catch(() => {})
   }
   // 1er controle 10 s apres le lancement (laisse l'app demarrer), puis toutes les 6 h
   setTimeout(check, 10_000)
   const timer = setInterval(check, 6 * 60 * 60 * 1000)
   timer.unref?.()
 
-  return { checkNow: () => autoUpdater.checkForUpdates().catch(() => {}) }
+  return {
+    checkNow: () => {
+      asked = true
+      if (ready) return attempt()
+      autoUpdater.checkForUpdates().catch(() => {
+        asked = false
+      })
+    },
+  }
 }
 
 module.exports = { setupAutoUpdate }

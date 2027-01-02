@@ -45,7 +45,7 @@ Everything travels directly over your own Wi-Fi. No cloud, no server in the midd
 | 🗂️ **Photos sorted by month** | Optional. Phone photos land in folders such as `2027-01`. |
 
 <div align="center">
-<img src="site/assets/app/en/app-history.webp" width="430" alt="History of received photos and files"> <img src="site/assets/app/en/app-clip.webp" width="430" alt="Searchable clipboard history">
+<img src="site/assets/app/en/app-history.webp" width="49%" alt="History of received photos and files"> <img src="site/assets/app/en/app-clip.webp" width="49%" alt="Searchable clipboard history">
 </div>
 
 ## Flitdrop compared

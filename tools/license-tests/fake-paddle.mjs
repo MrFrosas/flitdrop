@@ -15,6 +15,7 @@ export function createWorld() {
     emails: [],
     calls: [],
     prices: { pri_pro: { EUR: 599, USD: 599, GBP: 549, JPY: 900 } }, // aperçus de prix
+    play: { purchases: {}, acks: [], fail: null, ackFail: false, oauth: 200, tokens: 0 }, // faux Google Play
     previews: [], // aperçus de prix demandés
     fail: null, // { status, code, headers, times, network } : prochains appels Paddle en échec
     patchIgnored: false, // true : PATCH répond 200 sans rien enregistrer
@@ -159,6 +160,27 @@ function paddle(world, url, method, init) {
   return reply({ error: { type: 'request_error', code: 'not_found' } }, 404)
 }
 
+// Faux Google : jeton d'accès, lecture d'un achat (productsv2), accusé de réception.
+function google(world, url, method) {
+  const g = world.play
+  if (url.hostname === 'oauth2.googleapis.com') {
+    if (g.oauth !== 200) return reply({ error: 'invalid_grant' }, g.oauth)
+    return reply({ access_token: 'acces-' + ++g.tokens, expires_in: 3599, token_type: 'Bearer' })
+  }
+  if (g.fail) return reply({ error: { code: g.fail } }, g.fail)
+  const root = '/androidpublisher/v3/applications/app.flitdrop.android/purchases/'
+  const get = url.pathname.startsWith(root + 'productsv2/tokens/') ? url.pathname.slice((root + 'productsv2/tokens/').length) : null
+  if (method === 'GET' && get) return g.purchases[get] ? reply(g.purchases[get]) : reply({ error: { code: 404 } }, 404)
+  const ack = url.pathname.match(/\/purchases\/products\/flitdrop_pro\/tokens\/([^/:]+):acknowledge$/)
+  if (method === 'POST' && ack && g.purchases[ack[1]]) {
+    if (g.ackFail) return reply({ error: { code: 400 } }, 400)
+    g.acks.push(ack[1])
+    g.purchases[ack[1]].acknowledgementState = 'ACKNOWLEDGEMENT_STATE_ACKNOWLEDGED'
+    return new Response('', { status: 200 })
+  }
+  return reply({ error: { code: 404 } }, 404)
+}
+
 export function installFetch(world) {
   const real = globalThis.fetch
   globalThis.fetch = async (input, init = {}) => {
@@ -171,6 +193,7 @@ export function installFetch(world) {
       world.emails.push({ headers, body: JSON.parse(init.body) })
       return reply({ id: 'email_test' })
     }
+    if (url.hostname === 'oauth2.googleapis.com' || url.hostname === 'androidpublisher.googleapis.com') return google(world, url, method)
     if (url.hostname !== 'sandbox-api.paddle.com' && url.hostname !== 'api.paddle.com') {
       throw new Error('appel inattendu vers ' + url.hostname)
     }

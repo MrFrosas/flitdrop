@@ -225,6 +225,8 @@ export class Outbox {
       mime: i.mime,
       tag: i.tag,
       text: i.kind === 'text' ? i.text : undefined,
+      // « clipboard » : parti tout seul après une copie, pas envoyé exprès
+      origin: i.origin,
       createdAt: i.createdAt,
     }))
   }

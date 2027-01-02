@@ -10,6 +10,10 @@ function cfgWith(maxItems: number, maxDays: number): Config {
     deviceName: 'test',
     port: 0,
     downloadDir: '/tmp',
+    lostDir: '',
+    openOnReceive: false,
+    showInDock: true,
+    clipAutoAsked: true,
     maxFileMB: 100,
     requireApproval: false,
     adminToken: 'x'.repeat(24),
@@ -17,6 +21,9 @@ function cfgWith(maxItems: number, maxDays: number): Config {
     clipboardAutoPush: false,
   shellMenu: true,
   sounds: true,
+  tips: true,
+  notesSeen: [],
+  tipDay: '',
     clickSounds: false,
     notifications: true,
     motion: 'auto',
@@ -24,6 +31,8 @@ function cfgWith(maxItems: number, maxDays: number): Config {
     clipHistoryEnabled: true,
     clipHistoryMaxItems: maxItems,
     clipHistoryMaxDays: maxDays,
+    clipMaskSecrets: true,
+    clipSkipSecrets: false,
     theme: 'system',
     skin: 'auto',
     lang: 'auto',
@@ -74,14 +83,53 @@ describe('ClipHistory', () => {
     expect(h.list().map((e) => e.text)).toEqual(['second', 'premier'])
   })
 
-  it('ignore le vide et tronque les textes énormes', () => {
+  it('ignore le vide, garde un texte long en entier (à part) et coupe les textes énormes', () => {
     const h = freshHistory()
     const cfg = cfgWith(200, 7)
     expect(h.add('   ', 'pc', cfg)).toBeNull()
-    const big = 'a'.repeat(200_000)
-    const e = h.add(big, 'pc', cfg)
+    const e = h.add('a'.repeat(200_000), 'pc', cfg)
     expect(e).not.toBeNull()
-    expect((e as { text: string }).text.length).toBe(100_000)
+    expect(h.get(e!.id)?.text.length).toBe(200_000)
+    // la liste n'en montre que le début
+    expect(h.list()[0]!.text.length).toBe(4000)
+    const huge = h.add('b'.repeat(3_000_000), 'pc', cfg)
+    expect(h.get(huge!.id)?.text.length).toBe(1_000_000)
+  })
+
+  it('tout effacer s’annule : tout revient, dans l’ordre', () => {
+    const h = freshHistory()
+    const cfg = cfgWith(200, 7)
+    for (const t of ['un', 'deux', 'trois']) h.add(t, 'pc', cfg)
+    const before = h.list().map((e) => e.text)
+    expect(h.clear()).toBe(3)
+    expect(h.size()).toBe(0)
+    expect(h.restore()).toBe(3)
+    expect(h.list().map((e) => e.text)).toEqual(before)
+    // une seule fois
+    expect(h.restore()).toBe(0)
+    // effacé pour de bon : rien à rendre
+    h.clear(true)
+    expect(h.restore()).toBe(0)
+    expect(h.size()).toBe(0)
+  })
+
+  it('un texte copié après l’effacement reste, et reste devant', () => {
+    const h = freshHistory()
+    const cfg = cfgWith(200, 7)
+    h.add('ancien', 'pc', cfg)
+    h.clear()
+    h.add('nouveau', 'pc', cfg)
+    expect(h.restore()).toBe(1)
+    expect(h.list().map((e) => e.text).sort()).toEqual(['ancien', 'nouveau'])
+  })
+
+  it('retire les mots de passe déjà gardés, et eux seuls', () => {
+    const h = freshHistory()
+    const cfg = cfgWith(200, 7)
+    h.add('Chaton-Bleu42!', 'pc', cfg)
+    h.add('Liste de courses : pain, lait', 'pc', cfg)
+    expect(h.removeSecrets()).toBe(1)
+    expect(h.list().map((e) => e.text)).toEqual(['Liste de courses : pain, lait'])
   })
 
   it('applique la rétention par nombre d’éléments', () => {
@@ -200,7 +248,7 @@ describe('ClipHistory : images en double', () => {
     const cfg = cfgWith(200, 7)
     const h = new ClipHistory(home)
     // ancienne entrée : miniature PNG, pas d'empreinte
-    const old = h.addImage(Buffer.from('ancien-png'), 'data:image/png;base64,AAAA', 20, 10, 'pc', cfg)
+    const old = h.addImage(Buffer.from('ancien-png'), 'data:image/png;base64,iVBORw0KGgo=', 20, 10, 'pc', cfg)
     expect(old?.image?.fp).toBeUndefined()
     const v = h.version
     // même PNG, mêmes dimensions : refusé, et l'empreinte est retenue
@@ -208,7 +256,7 @@ describe('ClipHistory : images en double', () => {
     expect(h.version).toBe(v)
     expect(h.addImage(Buffer.from('autre'), 'x', 20, 10, 'pc', cfg, 'raw:z')).toBeNull()
     // l'ancienne miniature PNG reste lisible telle quelle
-    expect(h.list()[0]?.image?.thumb).toBe('data:image/png;base64,AAAA')
+    expect(h.list()[0]?.image?.thumb).toBe('data:image/png;base64,iVBORw0KGgo=')
     // PNG différent : c'est une autre image
     expect(h.addImage(Buffer.from('nouveau-png'), 'x', 20, 10, 'pc', cfg, 'raw:y')).not.toBeNull()
     // enregistrement différé : on l'attend (jusqu'à 5 s, la machine Windows

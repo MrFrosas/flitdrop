@@ -34,8 +34,8 @@
   <meta name="twitter:description" content="Flitdrop stays free with 10 files a day. Pro removes the limit, sorts your photos by month and sends what you copy on the computer to your phone by itself. One payment for life, no subscription.">
   <meta name="twitter:image" content="https://flitdrop.com/assets/og-en.jpg">
 
-  <link rel="stylesheet" href="/style.css?v=47452798f5">
-  <link rel="stylesheet" href="/home.css?v=40af807055">
+  <link rel="stylesheet" href="/style.css?v=941480a7d5">
+  <link rel="stylesheet" href="/home.css?v=d923aeafe6">
 
   <script>
     // Page anglaise ouverte par un francophone ou un germanophone (lien de l'app
@@ -57,10 +57,10 @@
     })();
   </script>
   <!-- avant js/analytics.js : lit ?claim= puis le retire de l'adresse, avant toute mesure -->
-  <script src="/js/pro.js?v=c083987b13"></script>
+  <script src="/js/pro.js?v=1b52abc751"></script>
   <script async src="/js/analytics.js?v=78ffe4ce06"></script>
   <script defer src="/js/doc.js?v=cb56b2bdef"></script>
-  <script defer src="/js/i18n-data.js?v=8b253c7342"></script>
+  <script defer src="/js/i18n-data.js?v=51665c7413"></script>
   <script defer src="/js/i18n.js?v=57106100b7"></script>
 
   <script type="application/ld+json">
@@ -70,14 +70,13 @@
       {
         "@type": "FAQPage",
         "mainEntity": [
-          { "@type": "Question", "name": "Is Flitdrop still free?", "acceptedAnswer": { "@type": "Answer", "text": "Yes. Flitdrop stays free, with every update: 10 files a day, up to 8 GB per file by default (16 GB in Settings), at full speed, end to end encrypted, with one device of each kind (one iPhone, one Android phone, one PC, one Mac). Texts and the clipboard do not count toward the 10 files. Pro is for people who send more, or who want the extra comforts." } },
-          { "@type": "Question", "name": "What happens after 10 files in a day?", "acceptedAnswer": { "@type": "Answer", "text": "Files already on their way always finish. The next ones stay listed on the phone: they leave on their own after midnight, or as soon as you unlock Pro, while the Flitdrop page stays open on the phone; if you close it, choose them again later. The count starts again at midnight, your computer's time." } },
           { "@type": "Question", "name": "Is it a subscription?", "acceptedAnswer": { "@type": "Answer", "text": "No. You pay once and Pro stays unlocked for life, with every future update. Nothing renews and there is nothing to cancel." } },
-          { "@type": "Question", "name": "Can I try Pro before paying?", "acceptedAnswer": { "@type": "Answer", "text": "Yes. Every computer gets 14 days of Pro to try, free, with no card and nothing to cancel. At the end, Flitdrop simply goes back to the free version." } },
-          { "@type": "Question", "name": "How many computers can I use?", "acceptedAnswer": { "@type": "Answer", "text": "Up to 5 of your own computers with one purchase. On another computer, open Flitdrop, choose \"I already bought it\" and enter the e-mail you paid with. If you add a sixth, the computer that has gone longest without checking its licence goes back to the free version." } },
-          { "@type": "Question", "name": "Can I get a refund?", "acceptedAnswer": { "@type": "Answer", "text": "Yes. Within 14 days of your purchase, you get your money back without giving a reason, even after Pro is unlocked." } },
+          { "@type": "Question", "name": "Can I try Pro before paying?", "acceptedAnswer": { "@type": "Answer", "text": "Yes. Every computer gets 14 days of Pro to try, free, with no card. Afterwards, Flitdrop goes back to the free version: 10 files a day, and it stays free." } },
+          { "@type": "Question", "name": "How many computers can I use?", "acceptedAnswer": { "@type": "Answer", "text": "Up to 5 of your own computers with one purchase. On another computer, open Flitdrop, choose \"I already bought it\" and enter the e-mail you paid with." } },
+          { "@type": "Question", "name": "Can I get a refund?", "acceptedAnswer": { "@type": "Answer", "text": "Yes. Within 14 days of your purchase, you get your money back without giving a reason, even after Pro is unlocked. Everything is explained on the refund page." } },
           { "@type": "Question", "name": "Who handles the payment?", "acceptedAnswer": { "@type": "Answer", "text": "Paddle, our reseller and merchant of record: Paddle takes the payment, handles taxes and sends your receipt. We never see your card details." } },
-          { "@type": "Question", "name": "Does Pro need the internet?", "acceptedAnswer": { "@type": "Answer", "text": "Transfers never do. Pro needs the internet when you unlock it, then Flitdrop checks the licence by itself from time to time. Offline, Pro keeps working for at least two weeks after Flitdrop was last online; after that, Flitdrop goes back to the free limits until it is online again, and nothing is lost." } }
+          { "@type": "Question", "name": "I already used Flitdrop before Pro. What changes?", "acceptedAnswer": { "@type": "Answer", "text": "Nothing is deleted and all your devices stay paired, even several of the same kind. If you used Flitdrop before version 0.7, automatic clipboard sending and the full clipboard history stay free for you." } },
+          { "@type": "Question", "name": "Does Pro need the internet?", "acceptedAnswer": { "@type": "Answer", "text": "Transfers never do. Pro needs the internet when you unlock it, then Flitdrop checks the licence by itself from time to time. Offline, Pro keeps working for at least two weeks." } }
         ]
       },
       {
@@ -117,35 +116,51 @@
   </header>
 
   <main id="main">
-    <!-- OFFRE ET ACHAT -->
-    <section class="section sky pro-top" id="top">
-      <div class="section-head">
-        <p class="eyebrow">Flitdrop Pro</p>
-        <h1 class="display">Send as much as you like, for life</h1>
-        <p class="section-sub">Flitdrop stays free, every day. Pro lifts the daily limit and adds a few comforts, for one single payment.</p>
+    <!-- OFFRE ET PAIEMENT : l'application qui s'anime, le prix, le formulaire. Venu de l'app
+         (html.pay, posé par js/pro.js), le reste de la page est caché et le
+         formulaire de Paddle s'ouvre tout seul. -->
+    <section class="section pay-room" id="top">
+      <div class="pay-top">
+      <div class="pay-see">
+        <h1>Everything, without limits</h1>
+        <!-- l'application en direct : trois scènes, une par avantage (js/pro.js les enchaîne) -->
+        <div class="show" id="payShow" aria-hidden="true">
+          <div class="scene s-files on">
+            <div class="win"><p><b>Received</b><span class="count" id="payCount"><b translate="no">7</b><small translate="no">/ 10</small></span></p><div class="shots"><i style="--n:0;--c:0;--r:0"></i><i style="--n:1;--c:1;--r:0"></i><i style="--n:2;--c:2;--r:0"></i><i style="--n:3;--c:3;--r:0"></i><i style="--n:4;--c:0;--r:1"></i><i style="--n:5;--c:1;--r:1"></i><i style="--n:6;--c:2;--r:1"></i><i style="--n:7;--c:3;--r:1"></i><i style="--n:8;--c:0;--r:2"></i><i style="--n:9;--c:1;--r:2"></i><i style="--n:10;--c:2;--r:2"></i><i style="--n:11;--c:3;--r:2"></i></div></div>
+            <img class="from" src="/assets/art/ios.webp" alt="" loading="eager">
+          </div>
+          <div class="scene s-devices"><span style="--n:0"><img src="/assets/art/ios.webp" alt="" loading="eager"></span><span style="--n:1"><img src="/assets/art/mac.webp" alt="" loading="eager"></span><span style="--n:2"><img src="/assets/art/android.webp" alt="" loading="eager"></span><span style="--n:3"><img src="/assets/art/ios.webp" alt="" loading="eager"></span><span style="--n:4"><img src="/assets/art/windows.webp" alt="" loading="eager"></span><span style="--n:5"><img src="/assets/art/linux.webp" alt="" loading="eager"></span></div>
+          <div class="scene s-copy">
+            <img class="pc" src="/assets/art/mac.webp" alt="" loading="eager">
+            <span class="said">See you at 8 pm!</span>
+            <img class="tel" src="/assets/art/ios.webp" alt="" loading="eager">
+          </div>
+        </div>
+        <div class="pay-perks">
+          <button type="button" class="on"><b>Unlimited files</b><small>instead of 10 a day</small></button>
+          <button type="button"><b>All your devices</b><small>instead of one of each</small></button>
+          <button type="button"><b>Copy here, paste there</b><small>all by itself</small></button>
+        </div>
       </div>
 
-      <div class="pro-row" aria-hidden="true"><img src="/assets/art/ios.webp" alt="" width="640" height="640"><img class="pro-gem" src="/assets/world/gem-pro.webp" alt="" width="560" height="560"><img src="/assets/art/windows.webp" alt="" width="640" height="640"></div>
-
-      <div class="pro-buy" id="buy">
-        <p class="pro-price"><span class="pro-price-amount" id="proPrice"><span data-i18n="pro.price">€5.99</span></span> <span class="pro-price-tax" id="proTax">taxes included</span></p>
-        <p class="pro-price-note">One payment, for life. No subscription.</p>
-        <ul class="pro-checks">
-          <li>Every future update included</li>
-          <li>Up to 5 of your computers</li>
-          <li>Refund within 14 days, no questions asked</li>
-        </ul>
+      <div class="pay-card" id="buy">
+        <div class="pay-head">
+          <img src="/assets/art/gem.webp" alt="" width="56" height="56">
+          <p><b>Flitdrop Pro</b><small>One payment, for life</small></p>
+          <p class="pay-price"><strong id="proPrice"><span data-i18n="pro.price">€5.99</span></strong><small id="proTax">taxes included</small></p>
+        </div>
 
         <div class="pro-state" aria-live="polite">
-          <p class="pro-msg" id="proFromWeb">The easiest way is to buy from the Flitdrop app on your computer: after payment, it unlocks by itself.</p>
-          <p class="pro-msg" id="proFromApp" hidden>After payment, go back to Flitdrop: it unlocks by itself.</p>
           <p class="pro-msg pro-msg--soon" id="proSoon" hidden><strong>Coming soon.</strong> Flitdrop Pro is not on sale yet. Until then, everything in Flitdrop stays free.</p>
           <div class="pro-ready" id="proReady" hidden>
             <p class="pro-early" id="proEarly" hidden>Launch price for early users, until {date}. After that, Flitdrop Pro costs {price}.</p>
+            <div class="pay-frame" id="payFrame" hidden></div>
+            <p class="pay-sum" id="paySum" hidden>Price {a} + taxes {b} = {c}</p>
             <button type="button" class="btn btn-primary btn-lg pro-cta" id="proBuy">Unlock for life</button>
-            <p class="pro-after" id="proAfterWeb">Buying here? Afterwards, in Flitdrop, choose "I already bought it" and enter the same e-mail.</p>
+            <p class="pro-after" id="proAfterWeb">Afterwards, in Flitdrop, choose "I already bought it" and enter the same e-mail.</p>
           </div>
           <div class="pro-msg pro-msg--ok" id="proDone" hidden tabindex="-1">
+            <img class="pro-done-gem" src="/assets/art/gem.webp" alt="" width="120" height="120" loading="lazy">
             <p class="pro-done-title">Done!</p>
             <p id="proDoneApp">Go back to Flitdrop, it unlocks by itself.</p>
             <p id="proDoneWeb" hidden>In Flitdrop, choose "I already bought it" and enter the e-mail you paid with. Paddle has sent your receipt to that address.</p>
@@ -153,91 +168,45 @@
           <p class="pro-msg pro-msg--err" id="proError" hidden>The payment window did not open. Check your connection and try again. If it still fails, write to <a href="mailto:contact@flitdrop.com">contact@flitdrop.com</a>.</p>
         </div>
 
-        <div class="pro-actions" id="proGet">
-          <a class="btn btn-ghost btn-lg" href="https://github.com/MrFrosas/flitdrop/releases/latest" target="_blank" rel="noopener" data-dl="auto">Download Flitdrop</a>
-        </div>
-
-        <p class="pro-fine">Payment goes through Paddle, our reseller: Paddle sells you the licence, takes the payment and sends the receipt. The final price, taxes included, is shown before you pay. <a href="/terms">Terms of sale</a> · <a href="/refund">Refunds and withdrawal</a> · <a href="/refund#withdraw" data-i18n="withdraw.open">Withdraw from contract here</a></p>
+        <p class="pro-fine"><span>14-day refund, no questions asked.</span> <a href="/terms">Terms of sale</a> · <a href="/refund">Refunds and withdrawal</a> · <a href="/refund#withdraw" data-i18n="withdraw.open">Withdraw from contract here</a></p>
+      </div>
       </div>
     </section>
 
     <!-- GRATUIT OU PRO -->
-    <section class="section ground" id="compare">
-      <div class="section-head">
-        <p class="eyebrow">Free or Pro</p>
-        <h2>What stays free, what Pro adds</h2>
-        <p class="section-sub">If you already use Flitdrop: nothing on your computer is deleted, your phones stay paired, and automatic clipboard sending and the full clipboard history stay free for you. What changes: after a 14-day Pro trial, the free version sends 10 files a day. The free version is not a trial: it stays free, with every update.</p>
+    <section class="section" id="compare">
+      <div class="section-head"><h2>Free or Pro</h2></div>
+      <div class="versus">
+        <table>
+          <thead><tr><td></td><th scope="col">Free</th><th scope="col"><img src="/assets/art/gem.webp" alt="" width="28" height="28" loading="lazy">Pro</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">Files a day</th><td>10</td><td>Unlimited</td></tr>
+            <tr><th scope="row">Devices</th><td>One of each kind</td><td>All of them</td></tr>
+            <tr><th scope="row">Copy here, paste there</th><td>By hand</td><td>All by itself</td></tr>
+            <tr><th scope="row">Clipboard history</th><td>20 texts</td><td>Everything, images too</td></tr>
+            <tr><th scope="row">Photos sorted by month</th><td class="no"><span class="vh">No</span></td><td class="yes"><span class="vh">Yes</span></td></tr>
+            <tr><th scope="row">Full speed, big files, encryption, updates</th><td class="yes"><span class="vh">Yes</span></td><td class="yes"><span class="vh">Yes</span></td></tr>
+          </tbody>
+        </table>
       </div>
-      <div class="pro-plans">
-        <article class="pro-plan">
-          <h3>Free</h3>
-          <ul class="pro-checks">
-            <li>10 files a day, phone to computer and back combined</li>
-            <li>Big files too (up to 8 GB per file by default, 16 GB in Settings), at full speed</li>
-            <li>End to end encryption</li>
-            <li>One device of each kind: one iPhone, one Android phone, one PC, one Mac</li>
-            <li>Send the clipboard or a text yourself, both ways</li>
-            <li>The clipboard history: the last 20 texts</li>
-            <li>The iPhone shortcut</li>
-            <li>The speed test and the Windows firewall repair</li>
-            <li>Every update</li>
-          </ul>
-        </article>
-        <article class="pro-plan pro-plan--pro">
-          <h3>Pro, for life <span class="pro-badge">Pro</span></h3>
-          <ul class="pro-checks">
-            <li>Unlimited files and devices, every day</li>
-            <li>Photos and videos from the phone sorted into month folders by themselves, like 2026-10</li>
-            <li>What you copy on the computer reaches your phone by itself (from the phone, one tap)</li>
-            <li>The full clipboard history, images included</li>
-            <li>The advanced features we add next</li>
-            <li>Up to 5 of your computers</li>
-          </ul>
-        </article>
-      </div>
-      <p class="cmp-note">Texts and the clipboard never count toward the 10 files, and the count starts again every day at midnight, your computer's time. Every computer gets 14 days of Pro to try first, free, with no card.</p>
-    </section>
-
-    <!-- DÉJÀ UTILISATEUR (installations d'avant Flitdrop Pro, état signé « legacy » de license.ts) -->
-    <section class="section" id="already">
-      <div class="section-head">
-        <h2>What changes if you already use Flitdrop</h2>
-      </div>
-      <ul class="pro-change">
-        <li>Nothing on your computer is deleted, all your devices stay paired, even several of the same kind, and your settings stay as they are.</li>
-        <li>You first get 14 days of Pro to try, free, with no card and nothing to cancel.</li>
-        <li>After that, Flitdrop sends 10 files a day, phone to computer and back combined. Texts and the clipboard do not count, and files already on their way always finish. Unlimited files need Pro.</li>
-        <li>On a computer where you used Flitdrop before Pro existed (version 0.6.7 or earlier), automatic clipboard sending and the full clipboard history, images included, stay free.</li>
-        <li>Photos and videos sorted into month folders are new, and part of Pro.</li>
-        <li>Prefer to stay on version 0.6.7? It stays available on <a href="https://github.com/MrFrosas/flitdrop/releases/tag/v0.6.7" target="_blank" rel="noopener">GitHub</a>, and you can turn off "Install updates automatically" in the Flitdrop settings.</li>
-      </ul>
+      <p class="versus-try"><a class="btn btn-light btn-lg" href="/#download">Try Pro free for 14 days</a><span>No card. Texts never count toward the 10 files.</span></p>
     </section>
 
     <!-- QUESTIONS -->
     <section class="section" id="faq">
-      <div class="section-head">
-        <h2>Questions</h2>
-      </div>
+      <div class="section-head"><h2>Questions</h2></div>
       <div class="pro-faq">
-        <details>
-          <summary>Is Flitdrop still free?</summary>
-          <p>Yes. Flitdrop stays free, with every update: 10 files a day, up to 8 GB per file by default (16 GB in Settings), at full speed, end to end encrypted, with one device of each kind (one iPhone, one Android phone, one PC, one Mac). Texts and the clipboard do not count toward the 10 files. Pro is for people who send more, or who want the extra comforts.</p>
-        </details>
-        <details>
-          <summary>What happens after 10 files in a day?</summary>
-          <p>Files already on their way always finish. The next ones stay listed on the phone: they leave on their own after midnight, or as soon as you unlock Pro, while the Flitdrop page stays open on the phone; if you close it, choose them again later. The count starts again at midnight, your computer's time.</p>
-        </details>
         <details>
           <summary>Is it a subscription?</summary>
           <p>No. You pay once and Pro stays unlocked for life, with every future update. Nothing renews and there is nothing to cancel.</p>
         </details>
         <details>
           <summary>Can I try Pro before paying?</summary>
-          <p>Yes. Every computer gets 14 days of Pro to try, free, with no card and nothing to cancel. At the end, Flitdrop simply goes back to the free version.</p>
+          <p>Yes. Every computer gets 14 days of Pro to try, free, with no card. Afterwards, Flitdrop goes back to the free version: 10 files a day, and it stays free.</p>
         </details>
         <details>
           <summary>How many computers can I use?</summary>
-          <p>Up to 5 of your own computers with one purchase. On another computer, open Flitdrop, choose "I already bought it" and enter the e-mail you paid with. If you add a sixth, the computer that has gone longest without checking its licence goes back to the free version.</p>
+          <p>Up to 5 of your own computers with one purchase. On another computer, open Flitdrop, choose "I already bought it" and enter the e-mail you paid with.</p>
         </details>
         <details>
           <summary>Can I get a refund?</summary>
@@ -248,8 +217,12 @@
           <p>Paddle, our reseller and merchant of record: Paddle takes the payment, handles taxes and sends your receipt. We never see your card details.</p>
         </details>
         <details>
+          <summary>I already used Flitdrop before Pro. What changes?</summary>
+          <p>Nothing is deleted and all your devices stay paired, even several of the same kind. If you used Flitdrop before version 0.7, automatic clipboard sending and the full clipboard history stay free for you.</p>
+        </details>
+        <details>
           <summary>Does Pro need the internet?</summary>
-          <p>Transfers never do. Pro needs the internet when you unlock it, then Flitdrop checks the licence by itself from time to time. Offline, Pro keeps working for at least two weeks after Flitdrop was last online; after that, Flitdrop goes back to the free limits until it is online again, and nothing is lost.</p>
+          <p>Transfers never do. Pro needs the internet when you unlock it, then Flitdrop checks the licence by itself from time to time. Offline, Pro keeps working for at least two weeks.</p>
         </details>
       </div>
     </section>

@@ -70,12 +70,31 @@
       </details>
     </div>
 
+    <!-- installation d'avant la synchro d'office : proposée une seule fois -->
+    <div class="card consent-card slim hidden" id="clipAskCard">
+      <div class="slim-text"><b class="consent-title" data-i18n="clipask.title">Copier ici, coller là-bas</b><p class="cardhint" data-i18n="clipask.body"></p></div>
+      <div class="consent-actions">
+        <button class="btn primary" id="btnClipAsk" data-i18n="clipask.yes">Activer</button>
+        <button class="btn ghost" id="btnClipAskNo" data-i18n="clipask.no">Non merci</button>
+      </div>
+    </div>
+
     <!-- demande de note, après 3 transferts réussis -->
     <div class="card consent-card slim hidden" id="rateCard">
       <div class="slim-text"><b class="consent-title" data-i18n="rate.title">Flitdrop t’aide ? Laisse une note</b><p class="cardhint" data-i18n="rate.body"></p></div>
       <div class="consent-actions">
         <button class="btn primary" id="btnRate" data-i18n="rate.yes">Noter</button>
         <button class="btn ghost" id="btnRateLater" data-i18n="rate.later">Plus tard</button>
+      </div>
+    </div>
+
+    <!-- astuce du jour, ou un mot de l'équipe -->
+    <div class="card note-card hidden" id="noteCard">
+      <img id="noteArt" src="/assets/icon.svg" alt="">
+      <div class="note-text"><b class="consent-title" id="noteTitle"></b><p class="cardhint" id="noteBody"></p><button class="consent-more" id="btnNoteOff" type="button" data-i18n="tip.off">Ne plus m’en montrer</button></div>
+      <div class="consent-actions">
+        <button class="btn" id="btnNoteGo" type="button"></button>
+        <button class="btn ghost" id="btnNoteOk" type="button" data-i18n="tip.ok">Compris</button>
       </div>
     </div>
 
@@ -104,18 +123,13 @@
       </div>
       <div id="homeMain" class="home-main">
         <div class="tiles" id="tiles" role="radiogroup" data-i18n-aria="home.title"></div>
-        <div class="composer" id="composer">
-          <div class="composer-in">
-            <textarea id="outText" rows="1" data-i18n-aria="home.ph" placeholder="Écris ou colle un texte, un lien…"></textarea>
-            <div class="composer-row">
-              <button class="btn" id="btnFiles" data-i18n-title="home.files"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span data-i18n="home.filesShort">Fichiers</span></button>
-              <button class="btn" id="btnPushClip" data-i18n-title="home.clip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5.5" y="5" width="13" height="15.5" rx="2.5"/><path d="M9.5 5a2.5 2.5 0 0 1 5 0"/></svg><span data-i18n="home.clipShort">Ce que j’ai copié</span></button>
-            </div>
-            <div class="upbar hidden" id="upBar"><span id="upProgress"></span></div>
-          </div>
-          <button class="send" id="btnQueueText" data-i18n-aria="home.send" data-i18n-title="home.send" aria-label="Envoyer" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5.500M6 11.500l6-6 6 6"/></svg></button>
+        <div class="sendbar" id="sendBar">
+          <button class="btn primary big" id="btnFiles" data-i18n="home.files">Choisir des fichiers</button>
+          <button class="btn big quiet" id="btnPushClip" data-i18n="home.clip">Envoyer ce que j’ai copié</button>
         </div>
-        <p class="home-hint" id="homeHint" data-i18n="home.hint">Dépose des fichiers ou un dossier sur un appareil.</p>
+        <div class="upbar hidden" id="upBar"><span id="upProgress"></span></div>
+        <p class="home-hint" id="homeHint" data-i18n="home.hint">Ou dépose-les sur un appareil.</p>
+        <button class="prorow hidden" id="homePro" type="button"><img src="/assets/art/gem.webp" alt=""><span id="homeProText"></span><b data-i18n="panel.pro">Passer à Pro</b></button>
         <div class="lists">
           <div class="hidden" id="feedBox"><h3 class="listtitle" data-i18n="home.recent">À l’instant</h3><ul class="feed" id="feedList"></ul></div>
           <div class="hidden" id="outboxBox"><h3 class="listtitle" data-i18n="home.waitingTitle">En attente sur le téléphone</h3><ul class="hist" id="outboxList"></ul></div>
@@ -126,7 +140,8 @@
     <!-- HISTORIQUE -->
     <section class="view hidden" id="view-activity">
       <label class="search hidden" id="histSearchBox"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.500 4.500"/></svg><input id="histSearch" type="search" autocomplete="off" spellcheck="false" maxlength="200" data-i18n-ph="hist.search" data-i18n-aria="hist.search" placeholder="Photo, facture, YouTube, hier…"></label>
-      <div class="filters"><div class="chips" id="histFilters" role="radiogroup"></div><small id="histTip" data-i18n="hist.tip">Barre d’espace : aperçu</small></div>
+      <div class="filters"><div class="chips" id="histFilters" role="radiogroup"></div><div class="looks" id="histLook" role="group"></div></div>
+      <p class="near hidden" id="histNear" data-i18n="hist.closest">Rien d’exact. Voici le plus proche :</p>
       <div id="historyList"></div>
       <div class="empty hidden" id="histNoMatch"><p id="histNoMatchText">Rien de ce type pour l’instant</p></div>
       <div class="empty hidden" id="histEmpty"><img src="/assets/art/clock.webp" alt=""><p data-i18n="hist.empty">Encore rien ici</p><small data-i18n="hist.emptyHint"></small></div>
@@ -138,8 +153,10 @@
         <label class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.500 4.500"/></svg><input id="clipSearch" type="search" autocomplete="off" spellcheck="false" maxlength="200" data-i18n-ph="clip.search" data-i18n-aria="clip.search" placeholder="Rechercher…"></label>
         <button class="btn" id="btnClipClear" data-i18n="clip.clear">Tout effacer</button>
       </div>
+      <div class="filters hidden"><div class="chips" id="clipFilters" role="radiogroup"></div><div class="looks" id="clipLook" role="group"></div></div>
       <p class="cardhint clip-free hidden" id="clipFreeHint"></p>
-      <ul class="clips" id="clipList"></ul>
+      <p class="near hidden" id="clipNear" data-i18n="hist.closest">Rien d’exact. Voici le plus proche :</p>
+      <div id="clipList"></div>
       <div class="empty hidden" id="clipNoMatch"><p id="clipNoMatchText"></p></div>
       <div class="empty hidden" id="clipEmpty"><img src="/assets/art/clipboard.webp" alt=""><p data-i18n="clip.empty">Historique vide</p><small data-i18n="clip.emptyHint"></small></div>
       <div class="empty hidden" id="clipDisabled"><img src="/assets/art/clipboard-off.webp" alt=""><p data-i18n="clip.disabled">Historique désactivé</p><small data-i18n="clip.disabledHint"></small></div>
@@ -147,15 +164,18 @@
 
     <!-- RÉGLAGES : chaque changement est gardé tout de suite -->
     <section class="view hidden" id="view-settings">
-      <button class="pro-row hidden" id="proSection" type="button">
-        <img src="/assets/art/gem.webp" alt=""><span class="line-text"><b data-i18n="pro.title">Flitdrop Pro</b><small id="proStatus"></small></span><span class="btn primary" id="proSee" data-i18n="pro.see">Découvrir</span>
-      </button>
+      <!-- un clic : la page de paiement s'ouvre, formulaire déjà affiché -->
+      <div class="pro-row hidden" id="proSection">
+        <img src="/assets/art/gem.webp" alt=""><span class="line-text"><b data-i18n="pro.title">Flitdrop Pro</b><small id="proStatus"></small></span>
+        <span class="pro-go" id="proGo"><button class="btn ghost" id="btnProRestore" type="button" data-i18n="pro.restore">J’ai déjà acheté</button><button class="btn primary" id="btnProBuy" type="button"></button></span>
+      </div>
       <section class="group-set">
         <h2 data-i18n="set.general">Général</h2>
         <div class="card lines">
         <label class="line"><span class="line-text"><b data-i18n="set.name">Nom de cet ordinateur</b><small data-i18n="set.nameHint">C’est ce que tes autres appareils affichent.</small></span><input id="setName" maxlength="40"></label>
         <label class="line"><span class="line-text"><b data-i18n="set.lang">Langue</b></span><select id="setLang"><option value="auto" data-i18n="set.auto">Automatique</option><option value="fr" data-i18n="set.langFr">Français</option><option value="en" data-i18n="set.langEn">English</option><option value="de" data-i18n="set.langDe">Deutsch</option></select></label>
         <label class="line"><span class="line-text"><b data-i18n="set.theme">Thème</b></span><select id="setTheme"><option value="system" data-i18n="set.auto">Automatique</option><option value="light" data-i18n="set.light">Clair</option><option value="dark" data-i18n="set.dark">Sombre</option></select></label>
+        <label class="line hidden" id="setDockRow"><span class="line-text"><b data-i18n="set.dock">Afficher Flitdrop dans le Dock</b><small data-i18n="set.dockHint">Sans lui, Flitdrop s’ouvre avec son icône en haut de l’écran.</small></span><input type="checkbox" class="switch" id="setDock"></label>
         <label class="line hidden" id="setAutostartRow"><span class="line-text"><b data-i18n="autostart.label">Lancer Flitdrop à l’ouverture de ma session</b><small data-i18n="set.autostartHint">Flitdrop démarre discrètement, sans fenêtre.</small></span><input type="checkbox" class="switch" id="setAutostart"></label>
         <div class="host-note hidden" id="loginApproval"><p class="cardhint" data-i18n="login.needsApproval">macOS attend encore ton accord.</p><button class="btn" id="btnLoginItems" type="button" data-i18n="login.openSettings">Ouvrir les réglages</button></div>
         <label class="line"><span class="line-text"><b data-i18n="set.autoUpdate">Installer les mises à jour automatiquement</b></span><input type="checkbox" class="switch" id="setAutoUpdate"></label>
@@ -165,21 +185,25 @@
       <section class="group-set">
         <h2 data-i18n="set.g.receive">Réception</h2>
         <div class="card lines">
-        <label class="line"><span class="line-text"><b data-i18n="set.dir">Dossier de réception</b></span><input id="setDir" spellcheck="false"></label>
+        <div class="line" id="setDirRow"><span class="line-text"><b data-i18n="set.dir">Dossier de réception</b><small id="dirPath"></small></span><input class="hidden" id="setDir" spellcheck="false" data-i18n-aria="set.dir"><button class="btn ghost" id="btnDirPick" type="button" data-i18n="set.change">Changer</button><button class="btn" id="btnDirOpen" type="button" data-i18n="file.open">Ouvrir</button></div>
+        <div class="host-note hidden" id="dirLost"><p class="cardhint" id="dirLostText"></p></div>
         <label class="line hidden" id="setMonthRow"><span class="line-text"><b data-i18n="set.monthT">Ranger les photos par mois</b><small data-i18n="set.monthHint">Un dossier par mois pour les photos et les vidéos.</small></span><span class="pro-badge hidden" data-pro-badge data-i18n="pro.badge">Pro</span><input type="checkbox" class="switch" id="setMonthFolders"></label>
+        <label class="line hidden" id="setOpenRecvRow"><span class="line-text"><b data-i18n="set.openRecv">Ouvrir le dossier quand un fichier arrive</b><small data-i18n="set.openRecvHint">Le fichier est montré dans son dossier, prêt à servir.</small></span><input type="checkbox" class="switch" id="setOpenRecv"></label>
         <label class="line"><span class="line-text"><b data-i18n="set.approval">Me demander avant chaque réception</b></span><input type="checkbox" class="switch" id="setApproval"></label>
-        <label class="line"><span class="line-text"><b data-i18n="set.maxFile">Taille max par fichier</b></span><select id="setMax"><option value="512" data-i18n="sz.512mb">512 Mo</option><option value="1024" data-i18n="sz.1gb">1 Go</option><option value="4096" data-i18n="sz.4gb">4 Go</option><option value="8192" data-i18n="sz.8gb">8 Go</option><option value="16384" data-i18n="sz.16gb">16 Go</option></select></label>
+        <div class="line tall"><span class="line-text"><b data-i18n="set.maxFile">Taille max par fichier</b><small id="maxHint"></small></span><span class="slide"><output id="maxValue"></output><input class="slider" type="range" id="setMax" min="0" max="8" step="1" data-i18n-aria="set.maxFile"></span></div>
         </div>
       </section>
 
       <section class="group-set">
         <h2 data-i18n="set.g.send">Envoi et presse-papiers</h2>
         <div class="card lines">
-        <label class="line hidden" id="setShellMenuRow"><span class="line-text"><b data-i18n="set.shellMenu">Flitdrop au clic droit sur un fichier</b><small id="setShellMenuHint"></small></span><input type="checkbox" class="switch" id="setShellMenu"></label>
-        <label class="line" id="setClipboardRow"><span class="line-text"><b data-i18n="set.clipboardT">Partager tout seul ce que je copie</b><small data-i18n="set.clipboardHint">Copie ici, colle sur le téléphone.</small></span><span class="pro-badge hidden" data-pro-badge data-i18n="pro.badge">Pro</span><input type="checkbox" class="switch" id="setClipboard"></label>
+        <div class="line hidden" id="setShellMenuRow"><label class="line-text" for="setShellMenu"><b data-i18n="set.shellMenu">Flitdrop au clic droit sur un fichier</b><small id="setShellMenuHint"></small></label><button class="info" type="button" data-demo="menu" data-i18n-aria="demo.see"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7.200v9.600a.7.7 0 0 0 1.100.6l7.400-4.800a.7.7 0 0 0 0-1.200l-7.400-4.800a.7.7 0 0 0-1.100.6z" fill="currentColor"/></svg></button><input type="checkbox" class="switch" id="setShellMenu"></div>
+        <div class="line" id="setClipboardRow"><label class="line-text" for="setClipboard"><b data-i18n="set.clipboardT">Copier ici, coller sur mes autres appareils</b><small data-i18n="set.clipboardHint"></small></label><span class="pro-badge hidden" data-pro-badge data-i18n="pro.badge">Pro</span><button class="info" type="button" data-demo="clip" data-i18n-aria="demo.see"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7.200v9.600a.7.7 0 0 0 1.100.6l7.400-4.800a.7.7 0 0 0 0-1.200l-7.400-4.800a.7.7 0 0 0-1.100.6z" fill="currentColor"/></svg></button><input type="checkbox" class="switch" id="setClipboard"></div>
         <label class="line"><span class="line-text"><b data-i18n="set.clipHistoryT">Garder un historique de ce que je copie</b><small data-i18n="set.clipHistoryHint">Sur cet ordinateur seulement.</small></span><input type="checkbox" class="switch" id="setClipHistory"></label>
-        <label class="line sub"><span class="line-text"><b data-i18n="set.keepMax">Garder au maximum</b></span><select id="setClipMax"><option value="50" data-i18n="opt.items50">50 éléments</option><option value="200" data-i18n="opt.items200">200 éléments</option><option value="500" data-i18n="opt.items500">500 éléments</option></select></label>
-        <label class="line sub"><span class="line-text"><b data-i18n="set.eraseAfter">Effacer après</b></span><select id="setClipDays"><option value="1" data-i18n="opt.h24">24 heures</option><option value="7" data-i18n="opt.d7">7 jours</option><option value="30" data-i18n="opt.d30">30 jours</option></select></label>
+        <div class="line tall sub" id="clipKeep"><span class="line-text"><b data-i18n="set.keepMax">Garder au maximum</b><small id="clipLoad"></small></span><span class="slide"><output id="clipValue"></output><input class="slider" type="range" id="setClipMax" min="0" max="7" step="1" data-i18n-aria="set.keepMax"></span></div>
+        <div class="line sub" id="clipErase"><span class="line-text"><b data-i18n="set.eraseAfter">Effacer après</b></span><div class="chips" id="setClipDays" role="radiogroup" data-i18n-aria="set.eraseAfter"></div></div>
+        <label class="line sub" id="clipMaskRow"><span class="line-text"><b data-i18n="set.maskSecrets">Masquer les mots de passe et les clés</b><small data-i18n="set.maskSecretsHint">Un œil pour les voir, un clic pour les copier.</small></span><input type="checkbox" class="switch" id="setClipMask"></label>
+        <label class="line"><span class="line-text"><b data-i18n="set.skipSecrets">Ne jamais garder les mots de passe</b><small data-i18n="set.skipSecretsHint">Ni gardés ici, ni envoyés à tes autres appareils.</small></span><input type="checkbox" class="switch" id="setClipSkip"></label>
         </div>
       </section>
 
@@ -217,6 +241,7 @@
         <h2 data-i18n="help.title">Aide et confidentialité</h2>
         <div class="card lines">
           <div class="line"><span class="line-text"><b data-i18n="help.need">Un problème, une idée ?</b><small data-i18n="help.hint">On lit tout : contact@flitdrop.com</small></span><button class="btn" id="btnFeedback" data-i18n="help.feedback">Donner mon avis</button></div>
+        <label class="line"><span class="line-text"><b data-i18n="set.tips">Astuces et nouvelles</b><small data-i18n="set.tipsHint">Une petite carte sur l’accueil, de temps en temps.</small></span><input type="checkbox" class="switch" id="setTips"></label>
         <label class="line"><span class="line-text"><b data-i18n="set.basicStats">Statistiques anonymes de base</b><small data-i18n="set.basicStatsHint">Sans aucun identifiant.</small></span><input type="checkbox" class="switch" id="setBasicStats"></label>
         <label class="line"><span class="line-text"><b data-i18n="set.detailedStats">Statistiques détaillées et rapports d’erreur</b><small data-i18n="set.detailedStatsHint">Avec un identifiant aléatoire de cette installation.</small></span><input type="checkbox" class="switch" id="setTelemetry"></label>
           <div class="line"><button class="consent-more" type="button" data-privacy-link data-i18n="consent.more">En savoir plus</button></div>
@@ -299,44 +324,37 @@
   <div class="modal hidden" id="proModal">
     <div class="modal-card pro-sheet" role="dialog" aria-modal="true" aria-labelledby="proSheetTitle">
       <button class="x" id="btnProClose" data-i18n-aria="common.close" data-i18n-title="common.close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m7 7 10 10M17 7 7 17"/></svg></button>
-      <div class="pro-hero" aria-hidden="true"><img src="/assets/art/gem.webp" alt=""></div>
-      <div id="proSlot"></div>
-      <div id="proOffer" class="pro-offer">
-        <h2 id="proSheetTitle" data-i18n="pro.title">Flitdrop Pro</h2>
-        <p class="pro-sub" data-i18n="pro.sub">Paie une fois. Garde-le toute ta vie.</p>
-        <table class="pro-table">
-          <thead><tr><td></td><th scope="col" data-i18n="pro.t.free"></th><th scope="col" class="pro-col">Pro</th></tr></thead>
-          <tbody>
-            <tr><th scope="row"><img src="/assets/art/f-zip.webp" alt=""><span data-i18n="pro.t.files"></span></th><td id="proFreeFiles"></td><td class="pro-col" data-i18n="pro.t.unlimited"></td></tr>
-            <tr id="proRowDevices"><th scope="row"><img src="/assets/art/devices-s.webp" alt=""><span data-i18n="pro.t.devices"></span></th><td data-i18n="pro.t.one"></td><td class="pro-col" data-i18n="pro.t.all"></td></tr>
-            <tr><th scope="row"><img src="/assets/art/f-photo.webp" alt=""><span data-i18n="pro.t.months"></span></th><td data-no><span class="sr" data-i18n="pro.t.no"></span></td><td class="pro-col"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5.500 12.500 4.200 4.200 8.800-9.400"/></svg><span class="sr" data-i18n="pro.t.yes"></span></td></tr>
-            <tr id="proRowPush"><th scope="row"><img src="/assets/art/f-text.webp" alt=""><span data-i18n="pro.t.push"></span></th><td data-no><span class="sr" data-i18n="pro.t.no"></span></td><td class="pro-col"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5.500 12.500 4.200 4.200 8.800-9.400"/></svg><span class="sr" data-i18n="pro.t.yes"></span></td></tr>
-            <tr id="proRowClips"><th scope="row"><img src="/assets/art/clipboard-s.webp" alt=""><span data-i18n="pro.t.clips"></span></th><td id="proFreeClips"></td><td class="pro-col" id="proAllClips"></td></tr>
-          </tbody>
-        </table>
-        <p class="pro-both" data-i18n="pro.t.both"></p>
-        <p class="pro-early hidden" id="proEarly"></p>
-        <div id="proBuyBox">
-          <button class="btn primary big pro-buy" id="btnProBuy" type="button"></button>
-          <small class="consent-note" data-i18n="pro.once"></small>
-          <button class="consent-more" id="btnProRestore" type="button" data-i18n="pro.restore">J’ai déjà acheté</button>
-          <div class="pro-restore hidden" id="proRestore">
+      <!-- jamais une offre : la suite d'un achat (attente, merci), ou un achat à retrouver -->
+      <div class="pro-night">
+        <img class="pro-hero" src="/assets/art/gem.webp" alt="">
+        <div id="proSlot"></div>
+        <div id="proRestoreBox">
+          <h2 id="proSheetTitle" data-i18n="pro.restore">J’ai déjà acheté</h2>
+          <div class="pro-restore" id="proRestore">
             <p class="cardhint" id="proRestoreHint" data-i18n="pro.restore.hint">Entre l’adresse e-mail de ton achat : tu reçois un code pour débloquer ce PC.</p>
             <div class="row" id="proRestoreEmailRow">
               <input class="grow" id="proRestoreEmail" type="email" autocomplete="email" maxlength="254" data-i18n-ph="pro.restore.email" placeholder="Adresse e-mail">
-              <button class="btn" id="btnProRestoreSend" type="button" data-i18n="pro.restore.send">Recevoir le code</button>
+              <button class="btn primary" id="btnProRestoreSend" type="button" data-i18n="pro.restore.send">Recevoir le code</button>
             </div>
             <div class="row hidden" id="proRestoreCodeRow">
               <input class="grow" id="proRestoreCode" autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" maxlength="20" data-i18n-ph="pro.restore.code" placeholder="Code reçu (XXXX-XXXX-XXXX)">
-              <button class="btn" id="btnProRestoreVerify" type="button" data-i18n="pro.restore.verify">Débloquer ce PC</button>
+              <button class="btn primary" id="btnProRestoreVerify" type="button" data-i18n="pro.restore.verify">Débloquer ce PC</button>
             </div>
             <p class="pro-status hidden" id="proRestoreMsg" aria-live="polite"></p>
             <button class="consent-more hidden" id="btnProRestoreContact" type="button" data-i18n="pro.contact">Nous écrire</button>
             <button class="consent-more hidden" id="btnProRestoreBack" type="button" data-i18n="pro.restore.back">Changer d’adresse</button>
           </div>
         </div>
-        <p class="pro-have hidden" id="proHave" data-i18n="pro.status.pro">Pro à vie ✓</p>
       </div>
+    </div>
+  </div>
+
+  <!-- Tout effacer : une question, puis « Annuler » pendant quelques secondes -->
+  <div class="modal hidden" id="clearModal">
+    <div class="modal-card small" role="alertdialog" aria-modal="true" aria-labelledby="clearTitle" aria-describedby="clearText">
+      <h2 id="clearTitle" data-i18n="clip.clearTitle">Tout effacer ?</h2>
+      <p id="clearText"></p>
+      <div class="row"><button class="btn grow" id="btnClearNo" data-i18n="common.keep">Garder</button><button class="btn danger full grow" id="btnClearYes" data-i18n="clip.clear">Tout effacer</button></div>
     </div>
   </div>
 
@@ -365,10 +383,10 @@
   </div>
 
   <!-- Aperçu (barre d'espace) -->
-  <div class="look hidden" id="look" role="dialog" aria-modal="true" aria-labelledby="lookName">
-    <div class="look-bar"><b id="lookName"></b><span id="lookSub"></span><span class="grow"></span><button class="btn" id="lookReveal" data-i18n="file.reveal">Afficher dans le dossier</button><button class="btn primary" id="lookOpen" data-i18n="file.open">Ouvrir</button><button class="x in" id="lookClose" data-i18n-aria="common.close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m7 7 10 10M17 7 7 17"/></svg></button></div>
-    <div class="look-stage" id="lookStage"></div>
-  </div>
+  <div class="look hidden" id="look" role="dialog" aria-modal="true" data-i18n-aria="look.title"></div>
+
+  <!-- Petite démonstration animée (bouton lecture des réglages) -->
+  <div class="demo hidden" id="demo" role="tooltip"></div>
 
   <div id="toasts" aria-live="polite"></div>
   <div id="fx" aria-hidden="true"></div>

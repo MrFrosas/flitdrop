@@ -232,6 +232,8 @@ export class TransferManager {
    *  dossier par mois pour les photos et vidéos). Absent : le dossier de
    *  réception, comme avant. */
   folderFor: ((t: Transfer) => string) | null = null
+  /** Posé par le serveur : le dossier de réception est-il encore là ? */
+  beforeBegin: (() => void) | null = null
   /** Posé par le serveur : cet appareil est-il toujours appairé ? */
   deviceKnown: ((id: string) => boolean) | null = null
   /** Place libre et taille du disque de réception (remplacé dans les tests). */
@@ -534,6 +536,7 @@ export class TransferManager {
       if (!ok) throw new ApiError('transfert refusé sur le PC', 403, 'refused')
     }
 
+    this.beforeBegin?.()
     const tmpDir = path.join(cfg.downloadDir, '.tmp')
     const id = randomToken(9)
     const tmpPath = path.join(tmpDir, `${id}.part`)

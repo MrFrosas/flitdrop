@@ -80,6 +80,7 @@ test('config : réglages publics quand tout est là, aucun secret, prix de lance
     priceId: 'pri_pro',
     earlyDiscountId: 'dsc_early',
     launchedAt: '2026-10-15T00:00:00.000Z',
+    playEnabled: false,
     trialDays: 14,
     earlyDays: 30,
     displayPrice: { EUR: '5,99 €', USD: '$5.99', GBP: '£5.49' },
@@ -87,7 +88,11 @@ test('config : réglages publics quand tout est là, aucun secret, prix de lance
     // pays inconnu : prix de secours, sans appel à Paddle
     price: { currency: 'EUR', display: '5,99 €', displayEarly: '3,00 €' },
     storeEnabled: false,
+    apps: { ios: null, android: null },
   })
+  // une app en vente : son adresse, et seulement celle d'un magasin officiel
+  const apps = await call(configRoute, null, { method: 'GET', env: sandboxEnv({ APP_IOS_URL: 'https://apps.apple.com/app/id1', APP_ANDROID_URL: 'https://exemple.com/app' }) })
+  assert.deepEqual(apps.body.apps, { ios: 'https://apps.apple.com/app/id1', android: null })
   assert.equal(paddleCalls().length, 0)
   assert.match(r.headers.get('cache-control'), /max-age=60/)
   assertNoSecretLeak(assert, r.text)
@@ -144,7 +149,7 @@ test('schéma : docs/licence-schema.sql est la copie exacte de celui du code, et
   resetLicenseState()
   assert.equal((await call(claimRoute, { secret: SECRET, device: DEV })).status, 200)
   const tables = T.db.rows("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name").map((r) => r.name)
-  assert.deepEqual(tables, ['claim_devices', 'counters', 'customers', 'devices', 'price_cache', 'purchases', 'registrations', 'used_challenges', 'withdrawals'])
+  assert.deepEqual(tables, ['claim_devices', 'counters', 'customers', 'devices', 'play_purchases', 'price_cache', 'purchases', 'registrations', 'used_challenges', 'withdrawals'])
 })
 
 test('config : prix localisé par pays, demandé par le serveur à Paddle, en cache 6 heures', async () => {

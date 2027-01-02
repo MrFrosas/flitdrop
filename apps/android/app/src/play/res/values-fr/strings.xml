@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Dans l'app de Google Play, Pro s'achète ici : aucun texte n'envoie acheter ailleurs. -->
+<resources>
+    <string name="e_device_limit">Ce téléphone est en pause : la version gratuite garde un appareil de chaque sorte. Pro les garde tous.</string>
+    <string name="st_limit">Limite gratuite du jour atteinte. La suite part demain, ou tout de suite avec Pro.</string>
+</resources>

@@ -2,8 +2,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
-    <!-- Joindre l'ordinateur sur le réseau local, rien d'autre : aucune adresse
-         d'Internet n'est jamais contactée par l'app. -->
+    <!-- Joindre l'ordinateur sur le réseau local. Sur Internet : l'édition du site
+         demande une fois par jour s'il existe une version plus récente (Update.kt),
+         celle de Google Play parle au Play Store pour l'achat de Pro. Rien d'autre. -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.CHANGE_NETWORK_STATE" />

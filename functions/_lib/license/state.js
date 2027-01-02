@@ -13,6 +13,7 @@ export const state = {
   paddlePausedUntil: 0, // après un 429 de Paddle : plus aucun appel avant cette date (ms)
   keys: new Map(), // clés WebCrypto importées, par secret
   schemaReady: null, // promesse de création des tables D1 (une fois par isolat)
+  playToken: null, // { email, token, until } : accès temporaire à l'API Google Play
   lastCleanup: 0, // dernier ménage des lignes expirées de la base (ms)
 }
 
@@ -23,5 +24,6 @@ export function resetLicenseState() {
   state.paddlePausedUntil = 0
   state.keys.clear()
   state.schemaReady = null
+  state.playToken = null
   state.lastCleanup = 0
 }

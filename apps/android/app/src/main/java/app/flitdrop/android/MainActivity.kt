@@ -27,6 +27,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -34,6 +35,7 @@ import androidx.lifecycle.lifecycleScope
 import app.flitdrop.android.ui.Home
 import app.flitdrop.android.ui.Linked
 import app.flitdrop.android.ui.Look
+import app.flitdrop.android.ui.ProSheet
 import app.flitdrop.android.ui.Scan
 import app.flitdrop.android.ui.SendSheet
 import app.flitdrop.android.ui.Settings
@@ -48,6 +50,7 @@ class MainActivity : ComponentActivity() {
     private var page by mutableStateOf(Page.Home)
     private var selected by mutableStateOf("")
     private var choosing by mutableStateOf(false)
+    private var selling by mutableStateOf(false)
     private var removing by mutableStateOf<Computer?>(null)
     private var linking by mutableStateOf(false)
     private var linkError by mutableStateOf<String?>(null)
@@ -103,20 +106,27 @@ class MainActivity : ComponentActivity() {
         val computers by app.computers.all.collectAsStateWithLifecycle()
         val current = computers.firstOrNull { it.id == selected } ?: computers.firstOrNull()
         val dark = isSystemInDarkTheme() || page == Page.Scan
-        val dimmed = choosing || removing != null
+        val dimmed = choosing || selling || removing != null
         LaunchedEffect(dark, dimmed) { bars(dark || dimmed, dark) }
         Box(Modifier.fillMaxSize()) {
             Crossfade(if (current == null && page in setOf(Page.Home, Page.Settings)) null else page, animationSpec = tween(220), label = "page") { p ->
                 when (p) {
                     null -> Welcome(::startLink)
-                    Page.Home -> if (current != null) Home(computers, current, resumed.let { app.lan.allowed() }, ::choose, { choosing = true }, { page = Page.Settings }, ::startLink, ::askNetwork)
+                    Page.Home -> if (current != null) Home(computers, current, resumed.let { app.lan.allowed() }, ::choose, { choosing = true }, { page = Page.Settings }, ::startLink, ::askNetwork) { app.pro.begin(); selling = true }
                     Page.Scan -> Scan(linking, linkError, ::scanned, { linkError = null; page = Page.Code }, { page = Page.Home })
                     Page.Code -> TypeCode(linking, linkError, { h, c -> link { Linker(app).byCode(h, c) } }, { linkError = null; page = if (hasCamera()) Page.Scan else Page.Home })
                     Page.Linked -> if (current != null) Linked(current) { page = Page.Home; chooseAfter = true; if (!askLater()) { chooseAfter = false; choosing = true } }
                     Page.Settings -> Settings(computers, removing, { removing = it }, ::stay, ::startLink, ::forget) { page = Page.Home }
                 }
             }
-            BackHandler(page != Page.Home && !choosing) { linkError = null; page = if (page == Page.Code && hasCamera()) Page.Scan else Page.Home }
+            BackHandler(page != Page.Home && !choosing && !selling) { linkError = null; page = if (page == Page.Code && hasCamera()) Page.Scan else Page.Home }
+            if (selling && page == Page.Home && current != null) {
+                val bought by app.pro.bought.collectAsStateWithLifecycle()
+                // l'achat vient d'aboutir, feuille ouverte : on débloque aussitôt
+                var before by remember { mutableStateOf(bought) }
+                LaunchedEffect(bought) { bought?.let { if (it != before) { before = it; app.pro.paid(current.id, it) } } }
+                ProSheet(current, { app.pro.buy(this@MainActivity, current.id) }) { selling = false }
+            }
             if (choosing && page == Page.Home && current != null) SendSheet(
                 current,
                 onPhotos = { choosing = false; photos.launch(PickVisualMediaRequest(PickVisualMedia.ImageAndVideo)) },

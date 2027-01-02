@@ -25,6 +25,7 @@ class Updates(private val app: App) {
 
     suspend fun check() {
         // installée par un magasin : c'est lui qui met à jour
+        if (BuildConfig.FLAVOR != "site") return
         @Suppress("DEPRECATION")
         if (app.packageManager.getInstallerPackageName(app.packageName) == "com.android.vending") return
         val last = app.prefs.updateChecked

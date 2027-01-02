@@ -71,7 +71,7 @@ async function boot(config: Record<string, unknown>) {
     expect(r.status).toBe(200)
     const a = openJSON<{ newKey?: string }>(key, ((await r.json()) as { p: string }).p, `wd1|${id}|hello:res`)
     const k2 = a.newKey ? b64u.dec(a.newKey) : key
-    return { id, outbox: () => post(id, k2, '/api/phone/outbox', 'outbox') }
+    return { id, pro: async () => { const r = await post(id, k2, '/api/phone/pro', 'pro'); return { status: r.status, body: openJSON<{ plan: string; sale: boolean }>(k2, ((await r.json()) as { p: string }).p, `wd1|${id}|pro:res`) } }, outbox: () => post(id, k2, '/api/phone/outbox', 'outbox') }
   }
   const paused = async () => ((await (await admin('/state')).json()) as { devices: { id: string; paused?: boolean }[] }).devices.filter((x) => x.paused).map((x) => x.id)
   return { admin, pair, paused, later: () => void (now += 20 * 86_400_000) }
@@ -87,6 +87,8 @@ describe('sur le PC', () => {
     expect((await a.outbox()).status).toBe(200)
     c.later()
     expect(await c.paused()).toEqual([a.id])
+    // en pause, le téléphone peut toujours acheter Pro
+    expect(await a.pro()).toEqual({ status: 200, body: { plan: 'free', sale: false } })
     const r = await a.outbox()
     expect(r.status).toBe(402)
     expect(((await r.json()) as { code: string }).code).toBe('deviceLimit')

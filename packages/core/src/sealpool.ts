@@ -279,6 +279,8 @@ class SealPool {
     if (this.idle) clearTimeout(this.idle)
     this.idle = null
     for (const s of this.slots.splice(0)) void s.worker.terminate()
+    // plus de fil pour les prendre : refusés tout de suite, jamais laissés en attente
+    for (const t of this.queue.splice(0)) t.fail(new Error('fil arrêté'))
   }
 
   private pump(): void {
@@ -328,9 +330,11 @@ class SealPool {
       void worker.terminate()
       slot.task?.fail(e)
       slot.task = null
+      // arrêté exprès : rien d'autre à faire, les fils resserviront au besoin
+      if (i < 0) return
       // jamais prêt : inutile d'en relancer. Perdu en route : un autre naîtra.
       if (!slot.ready && this.slots.length === 0) this.giveUp()
-      else if (i >= 0) this.pump()
+      else this.pump()
     }
     worker.on('error', lost)
     worker.on('exit', () => lost(new Error('fil arrêté')))

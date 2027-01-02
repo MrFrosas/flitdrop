@@ -35,6 +35,27 @@ Site, page /refund#withdraw :
 
 Code : `functions/api/license/` (un fichier par point d'entrée), `functions/api/withdraw.js` et `functions/_lib/license/` (modules partagés ; Pages ne route que les fichiers qui exportent `onRequest`, ce dossier n'expose donc aucune adresse) : `config.js` (réglages, garde-fou d'environnement), `crypto.js` (jetons, claim, défis), `db.js` (base D1), `paddle.js` (API Paddle), `price.js` (prix localisé), `mail.js` (e-mails), `http.js`, `state.js`.
 
+## Achat dans l'app Android (Google Play)
+
+Pro s'achète aussi dans l'app Android installée depuis Google Play (produit unique `flitdrop_pro`, paquet `app.flitdrop.android`). Google encaisse, gère la TVA des clients de l'UE et les remboursements : il est la source de vérité de ces achats, Paddle n'y voit rien.
+
+```
+Téléphone                     Ordinateur relié                flitdrop.com                       Google
+  achat Google Play
+  POST /api/phone/pro  ─────▶ POST /api/license/play ──────▶ play.js : achat lu ───────────────▶ purchases.productsv2
+  { purchase } (chiffré)       { purchase, device }           appareil inscrit, jeton signé
+                                                              achat accusé (acknowledge) ──────▶ purchases.products
+  ◀── { plan, sale, result }   ◀── 200 { token }
+```
+
+- **Coupé par défaut.** Sans le secret `PLAY_SERVICE_ACCOUNT` (fichier JSON de la clé d'un compte de service Google ayant accès à l'app dans la Play Console, droit « Gérer les commandes »), la config dit `playEnabled: false`, l'ordinateur répond `sale: false` et l'app Android ne montre rien à acheter.
+- `PLAY_ALLOW_TEST=1` : accepte les achats gratuits des testeurs déclarés dans la Play Console. Seulement le temps d'un essai.
+- **Accusé en dernier**, par le serveur, une fois l'ordinateur inscrit. Un achat qui ne débloque aucun ordinateur n'est pas accusé, et Google le rembourse seul au bout de 3 jours.
+- Mêmes règles d'appareils (5 actifs, 10 nouvelles inscriptions par 30 jours). Un autre ordinateur se débloque en le reliant au téléphone ; un autre téléphone du même compte Google retrouve l'achat. Pas de restauration par e-mail : Google ne donne pas l'adresse de la personne.
+- `renew` relit l'achat chez Google : seul `CANCELLED` retire la licence. Un remboursement fait à la main dans la Play Console doit donc cocher « Supprimer le droit d'accès », sinon Pro reste.
+- `GET /api/license/ready` : champ `androidSale` (`off`, `ok`, `invalid`, `denied`, `unavailable`).
+- Le jeton d'achat est gardé dans D1 (`play_purchases`), jamais dans un journal ni sur l'ordinateur.
+
 ## Deux environnements, deux clés
 
 | | Production | Preview (sandbox) |
@@ -83,6 +104,7 @@ Liaison `LICENSE_DB` sur le projet Pages. Les tables se créent toutes seules (`
 | `counters` | plafonds partagés entre isolats (par adresse e-mail, par jour, par minute). Les adresses n'y figurent qu'en empreinte. |
 | `withdrawals` | rétractations reçues (nom, adresse, commande, langue, date et heure, accusé envoyé ou non), gardées 3 ans. |
 | `price_cache` | prix localisé par pays, 6 heures (10 minutes après une erreur). |
+| `play_purchases` | achats Google Play : client interne (`gpl_…`) -> jeton d'achat, pour relire un remboursement. |
 
 Règle d'écriture : **jamais « lire puis écrire » en JavaScript**. Chaque plafond tient dans une écriture conditionnelle d'une seule instruction (`INSERT ... SELECT ... WHERE (SELECT count(*) ...) < 5`, `ON CONFLICT ... DO UPDATE ... WHERE n < max`, puis lecture de `meta.changes`), ou dans un lot (`batch`) que D1 exécute d'un bloc, dans une seule transaction. Inscrire un appareil est un seul lot : place du claim, journal sous le plafond mensuel, inscription, sortie du moins récemment vu, verdict lu dans la même transaction. Deux requêtes simultanées ne peuvent donc jamais dépasser un plafond (les tests le prouvent avec 50 requêtes simultanées).
 
@@ -106,6 +128,7 @@ Réponses JSON, `cache-control: no-store` (sauf config). Corps de plus de 4 Ko r
 | `POST /api/license/restore/start { email, lang }` | Toujours `200 { challenge }`, **tout de suite** : la recherche chez Paddle et l'e-mail (code de 12 caractères, vers l'adresse enregistrée chez Paddle) se font après la réponse. Ni le contenu ni le temps de réponse ne disent si l'adresse a acheté. |
 | `POST /api/license/restore/verify { email, code, challenge, device }` | `200 { token }`, `400 { error: "code" }` (code faux, défi falsifié, autre adresse), `400 { error: "expired" }` (plus de 15 min, ou code déjà utilisé, sur n'importe quel serveur), `400 { error: "nopurchase" }` (remboursé entre-temps), `403 { error: "too_many_devices" }`. |
 | `POST /api/license/renew { token, device }` | `200 { token }` si l'achat est valable et l'appareil actif. `403 { error: "revoked" }` **seulement sur une preuve** : jeton invalide, d'un autre appareil ou d'un autre environnement, appareil sorti, tous les achats du client remboursés ou rétrofacturés. `503` si l'état ne peut pas être établi (client ou appareil inconnus de la base, aucun achat Pro trouvé, panne) : l'app garde son jeton jusqu'à l'expiration, puis « J'ai déjà acheté ». Un jeton expiré (moins d'un an) est accepté. |
+| `POST /api/license/play { purchase, device }` | `200 { token }`, `202 { pending: true }`, `403` avec `cancelled`, `unknown`, `test` ou `too_many_devices`, `503` au moindre doute. |
 | `POST /api/withdraw { name, email, order?, lang }` | Toujours `200 { ok: true, receivedAt }` pour une demande bien formée (voir « Rétractation »). |
 
 Communes à tous les POST : `400 { error: "bad_request" }` (entrée invalide), `429 { error: "too_many" }` avec `Retry-After`, `503 { error: "unavailable" }` avec `Retry-After` (Paddle ou base injoignables, lents, en refus, réponse inattendue), `503 { error: "disabled" }` avec `Retry-After: 300` (mode payant coupé), `405` (autre méthode).

@@ -99,6 +99,25 @@
     <string name="n_got_text">Text from %1$s</string>
     <string name="n_stopped">Not everything was sent</string>
     <string name="a_clear">Clear the list</string>
+    <string name="pro_sub">Pay once. Keep it for life.</string>
+    <string name="pro_files">As many files as you want</string>
+    <string name="pro_devices">All your phones and computers</string>
+    <string name="pro_clip">What you copy travels by itself</string>
+    <string name="pro_months">Photos sorted by month</string>
+    <string name="pro_buy">Go Pro · %1$s</string>
+    <string name="pro_unlock">Unlock %1$s</string>
+    <string name="pro_note">One payment. Works on 5 computers.</string>
+    <string name="pro_working">Unlocking…</string>
+    <string name="pro_done">Thank you! Pro is yours for life</string>
+    <string name="pro_ok">Great</string>
+    <string name="pro_pending">Google is still waiting for your payment. Pro will arrive by itself.</string>
+    <string name="pro_away">Your purchase is safe. Open Flitdrop on your computer, then here: Pro unlocks by itself.</string>
+    <string name="pro_offline">Your purchase is safe. Connect your computer to the internet, then open Flitdrop here again.</string>
+    <string name="pro_later">Your purchase is safe. Open Flitdrop again in a few minutes: Pro will unlock by itself.</string>
+    <string name="pro_refused">Google has cancelled or refunded this purchase.</string>
+    <string name="pro_toomany">This purchase is used on too many computers this month. Write to us: contact@flitdrop.com</string>
+    <string name="pro_short" translatable="false">Pro</string>
+    <string name="pro_open" translatable="false">Flitdrop Pro</string>
     <plurals name="n_files">
         <item quantity="one">%d file</item>
         <item quantity="other">%d files</item>

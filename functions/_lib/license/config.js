@@ -8,7 +8,8 @@
 //   - en production : PADDLE_CLIENT_TOKEN, PADDLE_PRICE_ID, RESEND_API_KEY ;
 //   - en sandbox : ces trois-là sont facultatifs (valeurs sandbox publiques par
 //     défaut ci-dessous ; sans RESEND_API_KEY, aucun e-mail ne part).
-// Facultatifs : PADDLE_EARLY_DISCOUNT_ID, LICENSE_LAUNCHED_AT
+// Facultatifs : PADDLE_EARLY_DISCOUNT_ID, LICENSE_LAUNCHED_AT, et pour la vente dans
+//   l'app Android : PLAY_SERVICE_ACCOUNT (secret), PLAY_ALLOW_TEST = "1" (essais)
 //
 // Garde-fou d'environnement : la sandbox (carte de test gratuite) ne répond jamais
 // sur flitdrop.com, et la production ne répond que sur flitdrop.com. Une erreur de
@@ -96,6 +97,30 @@ export function decodeSigningKey(value) {
   return der
 }
 
+// Vente dans l'app Android : PLAY_SERVICE_ACCOUNT est le fichier JSON de la clé d'un
+// compte de service Google. Absent ou mal formé : null, et l'app Android ne vend rien.
+// PLAY_ALLOW_TEST = "1" accepte les achats gratuits des testeurs déclarés dans la Play
+// Console : à n'allumer que pour un essai.
+export const PLAY_PACKAGE = 'app.flitdrop.android'
+export const PLAY_PRODUCT = 'flitdrop_pro'
+
+export function readPlayEnv(env) {
+  const raw = str(env, 'PLAY_SERVICE_ACCOUNT')
+  if (!raw || raw.length > 8192) return null
+  try {
+    const j = JSON.parse(raw)
+    if (typeof j.client_email !== 'string' || !/^[a-z0-9.-]+@[a-z0-9.-]+\.iam\.gserviceaccount\.com$/.test(j.client_email)) return null
+    if (typeof j.private_key !== 'string' || !/^-----BEGIN PRIVATE KEY-----/.test(j.private_key)) return null
+    const bin = atob(j.private_key.replace(/-----[A-Z ]+-----/g, '').replace(/\s+/g, ''))
+    if (bin.length < 600) return null // RSA 2048 : environ 1200 octets
+    const key = new Uint8Array(bin.length)
+    for (let i = 0; i < bin.length; i++) key[i] = bin.charCodeAt(i)
+    return { email: j.client_email, key, packageName: PLAY_PACKAGE, productId: PLAY_PRODUCT, allowTest: str(env, 'PLAY_ALLOW_TEST') === '1' }
+  } catch {
+    return null
+  }
+}
+
 // Une clé ou un jeton visiblement de l'autre environnement (sandbox contre production)
 // ferait échouer chaque appel : on préfère couper le mode payant.
 function mismatched(paddleEnv, apiKey, clientToken) {
@@ -174,6 +199,7 @@ export function readLicenseEnv(env, request) {
       signingKey,
       resendKey,
       db,
+      play: readPlayEnv(env),
     }
   } catch {
     return { enabled: false }
@@ -186,6 +212,18 @@ export function readLicenseEnv(env, request) {
 // storeEnabled : l'achat est-il ouvert aux installations Microsoft Store (STORE_ENABLED
 // = "1") ? Sinon l'app du Store reste gratuite et sans limite, tant que sa fiche ne
 // déclare pas l'achat intégré.
+// playEnabled : l'app Android peut-elle vendre Pro (compte de service Google réglé) ?
+// Apps pour téléphone, une fois en vente : l'adresse de leur page (APP_IOS_URL,
+// APP_ANDROID_URL dans Cloudflare). La page du téléphone les propose alors.
+// Seuls les deux magasins officiels sont acceptés.
+function phoneApps(env) {
+  const url = (name, host) => {
+    const v = str(env, name)
+    return v.startsWith(`https://${host}/`) && v.length <= 200 ? v : null
+  }
+  return { ios: url('APP_IOS_URL', 'apps.apple.com'), android: url('APP_ANDROID_URL', 'play.google.com') }
+}
+
 export function publicConfig(env, request, price) {
   const cfg = readLicenseEnv(env, request)
   const common = {
@@ -195,6 +233,7 @@ export function publicConfig(env, request, price) {
     displayPriceEarly: DISPLAY_PRICE_EARLY,
     price: price || fallbackPrice(countryOf(request)),
     storeEnabled: !!env && env.STORE_ENABLED === '1',
+    apps: phoneApps(env),
   }
   if (!cfg.enabled) {
     return {
@@ -204,6 +243,7 @@ export function publicConfig(env, request, price) {
       priceId: null,
       earlyDiscountId: null,
       launchedAt: null,
+      playEnabled: false,
       ...common,
     }
   }
@@ -214,6 +254,7 @@ export function publicConfig(env, request, price) {
     priceId: cfg.priceId,
     earlyDiscountId: cfg.earlyDiscountId,
     launchedAt: cfg.launchedAt,
+    playEnabled: cfg.play !== null,
     ...common,
   }
 }
