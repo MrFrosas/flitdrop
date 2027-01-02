@@ -54,7 +54,7 @@
     v.muted = true;
     v.addEventListener('playing', function () { v.classList.add('on'); }, { once: true });
     function load() {
-      v.src = '/assets/app/' + lang + (matchMedia('(max-width: 760px)').matches ? '/envoi-m.mp4' : '/envoi.mp4');
+      v.src = '/assets/app/' + lang + (matchMedia('(max-width: 760px)').matches ? '/recu-m.mp4' : '/recu.mp4');
       new IntersectionObserver(function (e) {
         if (e[e.length - 1].isIntersecting) { var p = v.play(); if (p && p.catch) p.catch(function () {}); } else v.pause();
       }, { threshold: 0.1 }).observe(v);
