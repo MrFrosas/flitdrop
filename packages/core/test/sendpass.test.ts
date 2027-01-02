@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { runPass, afterFailure, type Lanes } from '../src/webclient/sendpass.js'
+import { runPass, runFiles, Gate, afterFailure, type Lanes } from '../src/webclient/sendpass.js'
 
 const tick = () => new Promise((r) => setTimeout(r, 1))
 
@@ -108,5 +108,60 @@ describe('envoi des morceaux, plusieurs à la fois', () => {
     }
     expect(acked.size).toBe(CHUNKS)
     expect(passes).toBeLessThan(6)
+  })
+})
+
+describe('plusieurs fichiers à la fois', () => {
+  const later = () => new Promise<void>((r) => setTimeout(r, 2))
+  it('quatre petits ou deux gros en même temps, dans l’ordre', async () => {
+    for (const [big, most] of [[false, 4], [true, 2]] as const) {
+      let now = 0
+      let top = 0
+      const order: number[] = []
+      const left = await runFiles(9, () => big, async (i) => {
+        order.push(i)
+        top = Math.max(top, ++now)
+        await later()
+        now--
+        return true
+      })
+      expect(top).toBe(most)
+      expect(order).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8])
+      expect(left).toEqual([])
+    }
+  })
+  it('limite du jour : rien de plus ne part, le reste est rendu dans l’ordre', async () => {
+    const tried: number[] = []
+    const left = await runFiles(10, () => false, async (i) => {
+      tried.push(i)
+      await later()
+      return i < 3
+    })
+    expect(left).toEqual([3, 4, 5, 6, 7, 8, 9].filter((i) => i >= 3))
+    expect(tried.length).toBeLessThan(10)
+  })
+  it('un fichier en échec n’arrête pas les autres ; un lot vide finit', async () => {
+    const done: number[] = []
+    expect(await runFiles(5, () => false, async (i) => {
+      if (i === 1) throw new Error('raté')
+      done.push(i)
+      return true
+    })).toEqual([])
+    expect(done).toEqual([0, 2, 3, 4])
+    expect(await runFiles(0, () => false, async () => true)).toEqual([])
+  })
+  it('les voies sont partagées, et rendues même après une erreur', async () => {
+    const gate = new Gate(2)
+    let now = 0
+    let top = 0
+    const job = (bad: boolean) => gate.run(async () => {
+      top = Math.max(top, ++now)
+      await later()
+      now--
+      if (bad) throw new Error('x')
+    })
+    await Promise.allSettled([job(true), job(false), job(true), job(false), job(false)])
+    await job(false)
+    expect(top).toBe(2)
   })
 })

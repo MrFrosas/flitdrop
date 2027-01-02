@@ -1,3 +1,4 @@
+import { looksLikeCode, query, type Doc, type Sort } from './search.js'
 import { burst, calm, endFlow, play, puff, setMotion, setSounds, startFlow, type Flow } from './stage.js'
 import { t as tr, sayMac, tp, rtf, fmtBytes, resolveLang, langFrom, type Lang } from '../i18n.js'
 import { applyI18n } from '../i18n-dom.js'
@@ -37,6 +38,8 @@ interface HistEntry {
   status: 'ok' | 'error' | 'progress'
   path?: string
   error?: string
+  /** Trouvé dans ce qui a été copié, pas dans les échanges. */
+  clip?: ClipEntry
 }
 interface OutboxEntry {
   id: string
@@ -638,7 +641,38 @@ function receivedOpener(historyId: string | undefined, name: string, ...content:
 }
 
 let histFilter: 'all' | 'media' | 'files' | 'texts' = 'all'
-const histGroup = (e: HistEntry): 'media' | 'files' | 'texts' => (e.kind !== 'file' ? 'texts' : /^(photo|video)$/.test(fileKind(e.name ?? '').cls) ? 'media' : 'files')
+let histQuery = ''
+
+// ce que la recherche lit d'un élément : gardé tant que l'élément existe, refait
+// quand le titre d'une vidéo YouTube arrive
+const docs = new WeakMap<object, { doc: Doc; title: string }>()
+const KIND_SORTS: Record<string, Sort[]> = { photo: ['photo'], video: ['video'], audio: ['sound'], pdf: ['pdf', 'doc'], doc: ['doc'], sheet: ['sheet', 'doc'], zip: ['archive'], app: ['app'] }
+const CLIP_SORTS: Record<string, Sort[]> = { youtube: ['youtube', 'video', 'link'], link: ['link'], image: ['photo', 'link'], email: ['email', 'text'], color: ['color'], code: ['code', 'text'], text: ['text'] }
+function searchDoc(of: object, kind: 'file' | 'image' | 'text', text: string, rest: Pick<Doc, 'ts' | 'dir' | 'device'>): Doc {
+  const video = kind === 'text' ? youtubeId(text) : undefined
+  const title = video ? (titleNow.get(video) ?? '') : ''
+  const hit = docs.get(of)
+  if (hit && hit.title === title) return hit.doc
+  const sorts = kind === 'file' ? (KIND_SORTS[fileKind(text).cls] ?? []) : kind === 'image' ? (['photo'] as const) : (CLIP_SORTS[classifyClip(text).kind] ?? [])
+  const doc: Doc = { ...rest, text: title ? `${text} ${title}` : text, sorts }
+  docs.set(of, { doc, title })
+  return doc
+}
+const histDoc = (e: HistEntry): Doc => searchDoc(e, e.kind === 'file' ? 'file' : 'text', (e.kind === 'file' ? e.name : e.preview) ?? '', { ts: e.ts, dir: e.dir, device: e.deviceName })
+const clipDoc = (c: ClipEntry): Doc => searchDoc(c, c.kind, c.text, { ts: c.ts, device: c.source === 'pc' ? undefined : c.source })
+
+/** Ce qui répond à la recherche : les échanges, puis ce qui a été copié sans
+ *  être déjà dans les échanges, du plus récent au plus ancien. */
+function searchAll(all: HistEntry[], match: (d: Doc) => boolean): HistEntry[] {
+  const found = all.filter((e) => match(histDoc(e)))
+  const seen = new Set(found.filter((e) => e.kind !== 'file').map((e) => (e.preview ?? '').slice(0, 150)))
+  for (const c of state?.clipHistory ?? []) {
+    if ((c.kind === 'text' && seen.has(c.text.slice(0, 150))) || !match(clipDoc(c))) continue
+    found.push({ id: 'clip-' + c.id, ts: c.ts, dir: 'in', kind: 'clip', preview: c.text.slice(0, 160), deviceName: c.source === 'pc' ? undefined : c.source, status: 'ok', clip: c })
+  }
+  return found.sort((a, b) => Date.parse(b.ts) - Date.parse(a.ts))
+}
+const histGroup = (e: HistEntry): 'media' | 'files' | 'texts' => (e.clip?.kind === 'image' ? 'media' : e.kind !== 'file' ? 'texts' : /^(photo|video)$/.test(fileKind(e.name ?? '').cls) ? 'media' : 'files')
 
 function dayLabel(ts: string): string {
   const d = new Date(ts)
@@ -661,9 +695,13 @@ function histStatus(e: HistEntry): { text: string; bad: boolean } | null {
 function renderHistory() {
   if (!state) return
   const all = state.history
-  $('histEmpty').classList.toggle('hidden', all.length > 0)
+  const match = query(histQuery)
+  // rien échangé, mais des choses copiées : la recherche sert déjà
+  const nothing = all.length === 0 && !match
+  $('histEmpty').classList.toggle('hidden', !nothing)
+  $('histSearchBox').classList.toggle('hidden', all.length === 0 && state.clipHistory.length === 0)
   const filters = $('histFilters')
-  filters.parentElement!.classList.toggle('hidden', all.length === 0)
+  filters.parentElement!.classList.toggle('hidden', nothing)
   $('histTip').classList.toggle('hidden', !all.some((e) => e.dir === 'in' && e.kind === 'file' && e.status === 'ok'))
   filters.innerHTML = ''
   for (const f of ['all', 'media', 'files', 'texts'] as const) {
@@ -679,8 +717,9 @@ function renderHistory() {
     }
     filters.append(b)
   }
-  const shown = all.filter((e) => histFilter === 'all' || histGroup(e) === histFilter).slice(0, 120)
-  $('histNoMatch').classList.toggle('hidden', all.length === 0 || shown.length > 0)
+  const shown = (match ? searchAll(all, match) : all).filter((e) => histFilter === 'all' || histGroup(e) === histFilter).slice(0, 120)
+  $('histNoMatch').classList.toggle('hidden', nothing || shown.length > 0)
+  $('histNoMatchText').textContent = match ? t('hist.noResult', { q: histQuery.trim().slice(0, 60) }) : t('hist.noMatch')
   const box = $('historyList')
   box.innerHTML = ''
   let day = ''
@@ -710,10 +749,10 @@ function historyRow(e: HistEntry): HTMLLIElement {
   main.className = 'hmain'
   const name = document.createElement('div')
   name.className = 'hname' + (e.kind === 'file' || link ? '' : ' soft')
-  name.textContent = e.kind === 'file' ? fname || t('hist.file') : link ? domainOf(preview) : preview || t('hist.text')
+  name.textContent = e.kind === 'file' ? fname || t('hist.file') : e.clip?.kind === 'image' ? t('clip.kind.image') : link ? domainOf(preview) : preview || t('hist.text')
   const sub = document.createElement('div')
   sub.className = 'hsub'
-  const who = e.deviceName ? t(e.dir === 'in' ? 'hist.from' : 'hist.to', { name: e.deviceName }) : ''
+  const who = e.clip && !e.deviceName ? t('clip.copiedHere') : e.deviceName ? t(e.dir === 'in' ? 'hist.from' : 'hist.to', { name: e.deviceName }) : ''
   const time = new Date(e.ts).toLocaleTimeString(lang, { hour: '2-digit', minute: '2-digit' })
   const kind = e.kind === 'file' ? [fileKind(fname).cls === 'app' ? t('hist.program') : '', fmtSize(e.size ?? 0)].filter(Boolean).join(' · ') : ''
   sub.textContent = [who, kind, time].filter(Boolean).join(' · ')
@@ -747,10 +786,21 @@ function historyRow(e: HistEntry): HTMLLIElement {
       if (title) name.textContent = title
     })
   }
+  const thumb = e.clip?.image?.thumb
+  if (thumb) {
+    const img = document.createElement('img')
+    img.className = 'hthumb'
+    img.alt = ''
+    img.src = thumb
+    badge = img
+  }
   li.append(badge, main)
   if (link) li.append(iconButton(ICON.open, t('clip.open'), () => void postJSON('/open-url', { url: preview.trim() }).catch((err) => toast((err as Error).message))))
   // aperçu de 160 caractères : proposé à la copie seulement s'il est entier
-  if (e.kind !== 'file' && preview && preview.length < 160) li.append(iconButton(ICON.copy, t('clip.copy'), () => void copy(preview)))
+  // (trouvé dans ce qui a été copié : l'élément complet est recopié)
+  const clip = e.clip
+  if (clip) li.append(iconButton(ICON.copy, t('clip.copy'), () => copyClip(clip.id)))
+  else if (e.kind !== 'file' && preview && preview.length < 160) li.append(iconButton(ICON.copy, t('clip.copy'), () => void copy(preview)))
   return li
 }
 
@@ -768,10 +818,11 @@ function youtubeThumb(id: string): HTMLImageElement {
   return img
 }
 const titles = new Map<string, Promise<string>>()
+const titleNow = new Map<string, string>()
 function youtubeTitle(id: string): Promise<string> {
   let p = titles.get(id)
   if (!p) {
-    p = api<{ title?: string }>(`/youtube/${id}`).then((r) => r.title ?? '').catch(() => '')
+    p = api<{ title?: string }>(`/youtube/${id}`).then((r) => (titleNow.set(id, r.title ?? ''), r.title ?? '')).catch(() => '')
     titles.set(id, p)
   }
   return p
@@ -1067,9 +1118,14 @@ function classifyShort(text: string): ClipKind {
   }
   if (/^[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)+$/.test(t)) return { kind: 'email', label: tr(lang, 'clip.kind.email') }
   if (/^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(t) || /^rgba?\([\d.,\s%/]+\)$/i.test(t)) return { kind: 'color', label: tr(lang, 'clip.kind.color') }
-  if (/[{};=()<>]/.test(t) && /\n/.test(t)) return { kind: 'code', label: tr(lang, 'clip.kind.code') }
+  if (looksLikeCode(t)) return { kind: 'code', label: tr(lang, 'clip.kind.code') }
   return { kind: 'text', label: tr(lang, 'clip.kind.text') }
 }
+
+const copyClip = (id: string) =>
+  void postJSON(`/cliphistory/${id}/copy`, {})
+    .then(() => (void play('copy'), toast(t('common.copied'))))
+    .catch(() => toast(t('common.copyFailed')))
 
 let clipFilter = ''
 function renderClipHistory() {
@@ -1077,10 +1133,12 @@ function renderClipHistory() {
   const list = $('clipList')
   list.innerHTML = ''
   const enabled = state.config.clipHistoryEnabled
-  const q = clipFilter.trim().toLowerCase()
-  const items = state.clipHistory.filter((e) => !q || e.text.toLowerCase().includes(q))
+  const match = query(clipFilter)
+  const items = state.clipHistory.filter((e) => !match || match(clipDoc(e)))
   $('clipDisabled').classList.toggle('hidden', enabled)
-  $('clipEmpty').classList.toggle('hidden', !enabled || items.length > 0 || q.length > 0)
+  $('clipEmpty').classList.toggle('hidden', !enabled || items.length > 0 || !!match)
+  $('clipNoMatch').classList.toggle('hidden', !enabled || items.length > 0 || !match)
+  $('clipNoMatchText').textContent = match ? t('hist.noResult', { q: clipFilter.trim().slice(0, 60) }) : ''
   // version gratuite : les 20 derniers textes, le reste est gardé
   const hint = $('clipFreeHint')
   const limited = enabled && proPlan() === 'free' && (state.clipHidden ?? 0) > 0
@@ -1130,7 +1188,7 @@ function renderClipHistory() {
       txt.textContent = e.text.length > 600 ? e.text.slice(0, 600) + '…' : e.text
       body.append(txt)
     }
-    body.onclick = () => void postJSON(`/cliphistory/${e.id}/copy`, {}).then(() => (void play('copy'), toast(t('common.copied')))).catch(() => toast(t('common.copyFailed')))
+    body.onclick = () => copyClip(e.id)
     const foot = document.createElement('div')
     foot.className = 'clip-foot'
     const when = document.createElement('span')
@@ -1981,6 +2039,15 @@ function initUI() {
   }
   window.addEventListener('keydown', (e) => {
     if (lookKeys(e)) return e.preventDefault()
+    // Ctrl+F ou ⌘F : chercher, d'où que l'on soit
+    if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'f' && !document.querySelector('.modal:not(.hidden), .welcome:not(.hidden)')) {
+      e.preventDefault()
+      if (currentView !== 'clip' && currentView !== 'activity') switchView('activity')
+      const field = $(currentView === 'clip' ? 'clipSearch' : 'histSearch') as unknown as HTMLInputElement
+      field.focus()
+      field.select()
+      return
+    }
     if (e.key !== 'Escape') return
     if (isPairOpen()) closePairModal()
     if (proOpen) closePro()
@@ -2301,6 +2368,20 @@ function initUI() {
     clipFilter = clipSearch.value
     renderClipHistory()
   }
+  const histSearch = $('histSearch') as unknown as HTMLInputElement
+  histSearch.oninput = () => {
+    histQuery = histSearch.value
+    renderHistory()
+  }
+  for (const field of [clipSearch, histSearch])
+    field.onkeydown = (e) => {
+      // Échap vide le champ, puis le quitte ; flèche bas passe aux résultats
+      if (e.key === 'Escape' && field.value) {
+        e.stopPropagation()
+        field.value = ''
+        field.dispatchEvent(new Event('input'))
+      } else if (e.key === 'Escape' || (e.key === 'ArrowDown' && field === histSearch)) field.blur()
+    }
   $('btnClipClear').onclick = async () => {
     await postJSON('/cliphistory/clear', {})
     toast(t('toast.histCleared'))
@@ -2437,6 +2518,14 @@ function renderProSection() {
         ? tp(lang, 'pro.status.trial', pro.trialDaysLeft ?? 0)
         : t('pro.status.free', { used: pro.used ?? 0, limit: pro.limit ?? 30 })
   $('proSee').classList.toggle('hidden', plan === 'pro')
+  $('proChipText').textContent = plan === 'trial' ? tp(lang, 'pro.chip.trial', pro.trialDaysLeft ?? 0) : t('pro.badge')
+  // gratuit et Pro côte à côte : seulement ce qui change pour cette personne
+  $('proFreeFiles').textContent = String(pro.limit ?? 30)
+  $('proFreeClips').textContent = '20'
+  $('proAllClips').textContent = String(state?.config.clipHistoryMaxItems ?? 200)
+  $('proRowDevices').classList.toggle('hidden', !pro.oneOfEach)
+  $('proRowPush').classList.toggle('hidden', pro.legacy === true)
+  $('proRowClips').classList.toggle('hidden', pro.legacy === true)
   $('proBuyBox').classList.toggle('hidden', plan === 'pro')
   $('proHave').classList.toggle('hidden', plan !== 'pro')
   const early = $('proEarly')
@@ -2532,6 +2621,9 @@ function renderProCard() {
       kind === 'limit'
         ? t('pro.card.limit.body', { price: proPrice() })
         : t(pro.legacy ? 'pro.card.trial.bodyLegacy' : pro.oneOfEach ? 'pro.card.trial.bodyOne' : 'pro.card.trial.body', { limit: pro.limit ?? 30, price: proPrice() })
+    // fin d'essai : ce que Flitdrop a déjà fait pour cette personne (vrai compte)
+    const passed = (state?.history ?? []).filter((e) => e.kind === 'file' && e.status === 'ok').length
+    if (kind === 'trial' && passed >= 10) body = t('pro.card.trial.passed', { n: passed }) + ' ' + body
     button(t('pro.buy', { price: proPrice() }), true, () => void proCheckout(kind))
     button(t('pro.later'), false, () => void proClose())
   } else if (kind === 'welcome') {

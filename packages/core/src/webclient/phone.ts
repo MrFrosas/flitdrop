@@ -8,7 +8,7 @@ import { afterExpiredCode, connectError, shouldSuggestInstall } from './onboardi
 import { CryptoPool, CryptoAuthError, CryptoPoolError, type WorkerLike } from './cryptopool.js'
 import { SpeedMeter, progressText } from './speed.js'
 import { speedVerdict } from './speedverdict.js'
-import { runPass, afterFailure, type Lanes } from './sendpass.js'
+import { runPass, runFiles, afterFailure, Gate, type Lanes } from './sendpass.js'
 import type { PcLink } from '../wifi.js'
 
 const LANG_KEY = 'wd_lang'
@@ -605,6 +605,9 @@ async function transferStatus(tid: string): Promise<{ received: number; chunks: 
   return (await r.json()) as { received: number; chunks: number; have?: number[] }
 }
 
+// voies partagées par tous les fichiers en route (voir sendpass.ts)
+const lanesOf = new Gate(SEND_WINDOW)
+
 /** Envoie un fichier dans sa ligne de la liste. 'limited' : le PC a refusé
  *  au départ, limite du jour atteinte (rien n'est parti). */
 async function sendFile(file: File, ui: QueueUI): Promise<'done' | 'failed' | 'limited'> {
@@ -659,7 +662,7 @@ async function sendFile(file: File, ui: QueueUI): Promise<'done' | 'failed' | 'l
     // envoie un chunk : lecture, chiffrement dans un Worker (pendant que les
     // autres morceaux partent sur le réseau), envoi (sendChunk retente déjà 3×
     // les erreurs transitoires)
-    const sendOne = async (n: number) => {
+    const sendOne = (n: number) => lanesOf.run(async () => {
       const slice = file.slice(n * chunkSize, Math.min((n + 1) * chunkSize, file.size))
       const len = slice.size
       // `plain` part au Worker (sans copie) : ne plus s'en servir ensuite
@@ -684,7 +687,7 @@ async function sendFile(file: File, ui: QueueUI): Promise<'done' | 'failed' | 'l
       acked.add(n)
       sentBytes += len
       paint(true)
-    }
+    })
 
     const isHard = (e: ApiFail) => !!e.status && e.status !== 429 && e.status < 500 && e.status !== 408
 
@@ -819,28 +822,29 @@ async function sendFiles(files: FileList | File[], rows?: QueueUI[]) {
   // gros envoi : l'iPhone qui se verrouille met la page en pause
   const big = list.reduce((a, f) => a + f.size, 0) > 100 * 1024 * 1024
   let done = 0
-  let limited = false
-  for (let i = 0; i < list.length; i++) {
-    const f = list[i]!
-    const kept = rows?.[i]
-    const ui = kept ?? queueItem(f.name || t('hist.file'), f.size)
-    if (kept) {
-      kept.li.classList.remove('wait')
-      kept.state.textContent = t('ph.send.queued')
-    }
-    // limite atteinte pendant ce lot : le reste attend, sans rien demander au PC
-    if (limited) {
-      park(f, ui)
-      continue
-    }
-    summary.innerHTML = t('ph.send.sending', { a: done + 1, b: list.length }) + (big ? '<br>' + t('ph.send.keepOn') : '')
-    if ((await sendFile(f, ui)) === 'limited') {
-      limited = true
-      park(f, ui)
-      continue
-    }
-    done++
+  const say = () => {
+    summary.innerHTML = t('ph.send.sending', { a: Math.min(done + 1, list.length), b: list.length }) + (big ? '<br>' + t('ph.send.keepOn') : '')
   }
+  const uis: (QueueUI | undefined)[] = rows ? [...rows] : []
+  const rowOf = (i: number): QueueUI => (uis[i] ??= queueItem(list[i]!.name || t('hist.file'), list[i]!.size))
+  say()
+  const left = await runFiles(
+    list.length,
+    (i) => list[i]!.size > SEND_WINDOW * SEND_CHUNK,
+    async (i) => {
+      const ui = rowOf(i)
+      if (rows) {
+        ui.li.classList.remove('wait')
+        ui.state.textContent = t('ph.send.queued')
+      }
+      if ((await sendFile(list[i]!, ui)) === 'limited') return false
+      done++
+      say()
+      return true
+    }
+  )
+  // limite atteinte pendant ce lot : le reste attend, sans rien demander au PC
+  for (const i of left) park(list[i]!, rowOf(i))
   renderLimitNote()
   summary.innerHTML = done > 1 ? t('ph.send.processed', { n: done }) : ''
   if (done <= 1) summary.classList.add('hidden')

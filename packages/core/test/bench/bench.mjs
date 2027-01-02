@@ -1,10 +1,11 @@
 // Banc d'essai de vitesse, lancé à la main (pas dans la suite de tests) :
-//   node test/bench/bench.mjs [--gb 5] [--engine auto|native|webcrypto|wasm] [--only pc,up,down,idle]
+//   node test/bench/bench.mjs [--gb 5] [--engine auto|native|webcrypto|wasm] [--only pc,up,down,idle,lot]
 //                             [--runtime /chemin/Electron] [--src autre/src] [--sum]
 //
 // Deux Flitdrop complets dans deux processus séparés (dossiers temporaires,
 // ports libres), plus un téléphone simulé dans un troisième. Mesures :
 //   pc   : ordinateur -> ordinateur ; up : téléphone -> PC ; down : PC -> téléphone
+//   lot  : 200 photos puis 6 vidéos, une par une et ensemble (--wait : aller-retour du wifi, 8 ms)
 //   idle : processeur et mémoire au repos pendant 30 s
 // Pour chaque processus : temps processeur, mémoire au plus haut, blocage le
 // plus long du fil principal (celui qui tient aussi la fenêtre de l'app).
@@ -131,7 +132,7 @@ await Promise.all([a.call('start'), b.call('start')])
 console.log(`Moteur : ${await a.call('engine')}, ${path.basename(runtime)}, ${os.cpus()[0].model}, ${gb} Go, source ${src}`)
 
 const big = path.join(root, 'gros.bin')
-if (only.some((x) => x !== 'idle')) makeFile(big, Math.round(gb * 1024 ** 3))
+if (only.some((x) => x !== 'idle' && x !== 'lot')) makeFile(big, Math.round(gb * 1024 ** 3))
 const ref = sum ? await sha(big) : ''
 const check = async (file) => {
   if (sum && (await sha(file)) !== ref) throw new Error('fichier différent à l’arrivée : ' + file)
@@ -143,6 +144,20 @@ if (only.includes('pc')) {
   await a.call('link', { host: `127.0.0.1:${await b.call('port')}`, code })
   await run('PC -> PC', [a, b], () => a.call('sendToPeer', { file: big }))
   await check(find(b.dl))
+}
+if (only.includes('lot')) {
+  const phone = start('tel', 'phone.cjs')
+  await phone.call('pair', { port: await b.call('port'), url: await b.call('pairUrl') })
+  const lots = []
+  for (const [count, mb] of [[200, 3], [6, 400]])
+    for (const together of [false, true]) {
+      const t0 = performance.now()
+      await phone.call('batch', { count, bytes: mb << 20, wait: Number(arg('wait', 8)), together })
+      const s = (performance.now() - t0) / 1000
+      lots.push({ lot: `${count} x ${mb} Mo`, envoi: together ? 'ensemble' : 'un par un', s: +s.toFixed(2), 'Mo/s': Math.round((count * mb) / s), reçus: fs.readdirSync(b.dl).filter((f) => f.startsWith('lot')).length })
+      for (const f of fs.readdirSync(b.dl)) fs.rmSync(path.join(b.dl, f), { recursive: true })
+    }
+  console.table(lots)
 }
 if (only.includes('up') || only.includes('down')) {
   const phone = start('tel', 'phone.cjs')
