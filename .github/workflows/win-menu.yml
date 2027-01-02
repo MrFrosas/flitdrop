@@ -1,0 +1,67 @@
+name: win-menu
+
+# Construit, signe et essaie le clic droit de Windows 11 et « Partager »
+# (apps/desktop/win-menu), sans rien publier. Branche de travail seulement.
+on:
+  push:
+    branches: [win-menu]
+
+permissions:
+  contents: read
+
+jobs:
+  win-menu:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: Coeur (build, types, tests du menu)
+        run: |
+          npm run build -w @flitdrop/core
+          npm run typecheck -w @flitdrop/core
+          npx -w @flitdrop/core vitest run test/shellmenu.test.ts
+
+      - name: Editeur de la version deja publiee (0.8.1)
+        shell: pwsh
+        run: |
+          [Environment]::OSVersion.VersionString
+          Invoke-WebRequest https://github.com/MrFrosas/flitdrop/releases/download/v0.8.1/Flitdrop-Setup-0.8.1.exe -OutFile "$env:RUNNER_TEMP\publie.exe"
+          $s = (Get-AuthenticodeSignature "$env:RUNNER_TEMP\publie.exe").SignerCertificate.Subject
+          Write-Host "sujet : $s"
+          "SUJET_PUBLIE=$s" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
+
+      - name: DLL, programme de partage et paquet signes
+        shell: pwsh
+        run: |
+          ./apps/desktop/win-menu/build.ps1 -Essais
+          $s = (Get-AuthenticodeSignature apps/desktop/win-menu/out/flitdrop-menu.msix).SignerCertificate.Subject
+          if ($s -ne $env:SUJET_PUBLIE) { throw "editeur different de la version publiee : $s" }
+        env:
+          AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+          AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+          AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
+
+      - name: Essais du paquet avec un faux Flitdrop
+        shell: pwsh
+        run: ./apps/desktop/win-menu/essai/essai.ps1 faux
+
+      - name: Installeur complet
+        run: npm run dist:win:ci -w @flitdrop/desktop
+        env:
+          AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+          AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+          AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
+
+      - name: Essais de l'installeur
+        shell: pwsh
+        run: ./apps/desktop/win-menu/essai/essai.ps1 installe

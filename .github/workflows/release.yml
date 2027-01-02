@@ -41,6 +41,16 @@ jobs:
       - name: Tests
         run: npm test -w @flitdrop/core
 
+      # DLL, programme de partage et paquet signes (clic droit de Windows 11 et
+      # « Partager »), que electron-builder copie dans win-unpacked/win-menu
+      - name: Menu de Windows 11
+        shell: pwsh
+        run: ./apps/desktop/win-menu/build.ps1
+        env:
+          AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+          AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+          AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
+
       - name: Empaqueter l'installeur Windows
         run: npm run dist:win:ci -w @flitdrop/desktop
         env:
@@ -58,6 +68,15 @@ jobs:
           $f = 'apps/desktop/release/win-unpacked/resources/app-update.yml'
           Get-Content $f | Write-Host
           if (-not (Select-String -Path $f -Pattern "publisherName" -Quiet)) { throw "app-update.yml sans publisherName : la signature des mises a jour ne serait pas verifiee" }
+
+      - name: Verifier que le menu de Windows 11 est dans l'application
+        shell: pwsh
+        run: |
+          foreach ($f in 'flitdrop-menu.dll', 'flitdrop-partage.exe', 'flitdrop-menu.msix') {
+            $s = Get-AuthenticodeSignature "apps/desktop/release/win-unpacked/win-menu/$f"
+            Write-Host "$f : $($s.Status)"
+            if ($s.Status -ne 'Valid') { throw "$f absent ou mal signe" }
+          }
 
       # Installation silencieuse reelle (comme le Microsoft Store et winget : /S),
       # dans un profil neuf, puis verification du dossier et de la cle de

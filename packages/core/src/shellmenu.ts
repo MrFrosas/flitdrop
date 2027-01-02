@@ -3,14 +3,17 @@
 // ou retire un.
 //
 // Windows : un sous-menu « Flitdrop » (registre de l'utilisateur, sans droits
-// d'administrateur) et une ligne par appareil dans « Envoyer vers ».
+// d'administrateur) et une ligne par appareil dans « Envoyer vers ». Windows 11 :
+// en plus, le premier niveau du clic droit et « Partager » (apps/desktop/win-menu).
 // macOS : une action rapide par appareil dans ~/Library/Services.
 //
 // Le nom d'un appareil vient d'une autre machine : il ne sert que d'étiquette
 // affichée. Seul l'identifiant (lettres, chiffres, - et _) entre dans une
 // commande ou un script.
 import { execFile } from 'node:child_process'
+import { createHash } from 'node:crypto'
 import fs from 'node:fs'
+import os from 'node:os'
 import path from 'node:path'
 
 export interface MenuTarget {
@@ -83,6 +86,71 @@ export function windowsSendToLinks(targets: MenuTarget[]): WinLink[] {
   const list = usable(targets)
   const names = fileLabels(list)
   return list.map((t) => ({ file: names.get(t.id)! + SENDTO_SUFFIX, args: `--to=${t.id}` }))
+}
+
+// ---------- Windows 11 : premier niveau du clic droit et « Partager » ----------
+
+// Une DLL, un petit programme et un paquet signé, posés par l'installeur dans
+// « win-menu » à côté de Flitdrop.exe. Le paquet est inscrit pour la personne,
+// sans droits d'administrateur. Tout échec laisse l'ancien menu tel quel.
+const WIN11_BUILD = 22000
+export const WIN_PACKAGE = 'CCsGlobal.Flitdrop.Menu'
+const PS_START = "$ErrorActionPreference='Stop'; $ProgressPreference='SilentlyContinue'; "
+const PS_REMOVE = `Get-AppxPackage -Name ${WIN_PACKAGE} | Remove-AppxPackage`
+// les chemins passent par l'environnement, jamais dans le script
+const PS_ADD = `${PS_REMOVE}; Add-AppxPackage -Path $env:FLITDROP_MSIX -ExternalLocation $env:FLITDROP_MENU; if (-not (Get-AppxPackage -Name ${WIN_PACKAGE})) { exit 1 }`
+
+/** Liste lue par la DLL à chaque clic droit : le titre, puis une ligne
+ *  « identifiant, tabulation, texte » par appareil. */
+export function windowsMenuList(targets: MenuTarget[], label: (name: string) => string): string {
+  const list = usable(targets)
+  const text = (n: string) => n.replace(/[\u0000-\u001f\u007f\u2028\u2029]/g, ' ').trim().slice(0, 200) || 'Flitdrop'
+  return ['Flitdrop', ...list.map((t) => `${t.id}\t${text(list.length === 1 ? label(t.name) : t.name)}`), ''].join('\n')
+}
+
+const powershell = (script: string, env: Record<string, string>): Promise<boolean> =>
+  new Promise((resolve) => {
+    const exe = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe')
+    // PSModulePath d'un autre PowerShell : ses modules ne se chargent pas ici
+    const { PSModulePath: _, ...rest } = process.env
+    execFile(exe, ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', PS_START + script], { windowsHide: true, timeout: 90_000, env: { ...rest, ...env } }, (e) => resolve(!e))
+  })
+
+/** Inscrit ou retire le paquet. Rien à faire si ce paquet précis est déjà
+ *  inscrit depuis ce dossier : une marque à côté de la DLL le retient, et part
+ *  avec elle à la désinstallation. */
+export async function syncModernMenu(targets: MenuTarget[], o: { exe: string; homeDir: string; label: (name: string) => string; release?: string; run?: typeof powershell }): Promise<void> {
+  const dir = path.join(path.dirname(o.exe), 'win-menu')
+  const msix = path.join(dir, 'flitdrop-menu.msix')
+  if (Number((o.release ?? os.release()).split('.')[2]) < WIN11_BUILD || (process as { windowsStore?: boolean }).windowsStore || !fs.existsSync(msix)) return
+  const run = o.run ?? powershell
+  const mark = path.join(dir, 'inscrit')
+  const before = fs.existsSync(mark) ? fs.readFileSync(mark, 'utf8') : ''
+  if (usable(targets).length === 0) {
+    if (before && (await run(PS_REMOVE, {}))) fs.rmSync(mark, { force: true })
+    return
+  }
+  const list = path.join(o.homeDir, '.flitdrop', 'menu', 'liste-windows.txt')
+  fs.mkdirSync(path.dirname(list), { recursive: true })
+  fs.writeFileSync(`${list}.tmp`, windowsMenuList(targets, o.label))
+  fs.renameSync(`${list}.tmp`, list)
+  const now = `${createHash('sha256').update(fs.readFileSync(msix)).digest('hex')} ${dir}`
+  if (before !== now && (await run(PS_ADD, { FLITDROP_MSIX: msix, FLITDROP_MENU: dir }))) fs.writeFileSync(mark, now)
+}
+
+/** Grande sélection : les chemins déposés par la DLL (`--envoi=<dépôt>`), pris
+ *  une seule fois. Un dépôt de plus de 5 minutes est oublié. */
+function takeWindowsJob(dir: string, id: string): string[] {
+  const file = path.join(dir, `envoi-${id}.txt`)
+  try {
+    const old = Date.now() - fs.statSync(file).mtimeMs > 5 * 60_000
+    const lines = old ? [] : fs.readFileSync(file, 'utf8').split('\n')
+    return lines.filter((p) => path.isAbsolute(p)).slice(0, 2000)
+  } catch {
+    return []
+  } finally {
+    fs.rmSync(file, { force: true })
+  }
 }
 
 // ---------- macOS ----------
@@ -227,6 +295,7 @@ export function syncShellMenu(targets: MenuTarget[], o: ShellMenuOptions): Promi
           for (const f of fs.readdirSync(o.sendToDir)) if (f.endsWith(SENDTO_SUFFIX) && !links.some((l) => l.file === f)) fs.rmSync(path.join(o.sendToDir, f), { force: true })
           for (const l of links) o.writeShortcut(path.join(o.sendToDir, l.file), { target: o.exe, args: l.args, icon: o.exe, iconIndex: 0 })
         }
+        await syncModernMenu(targets, o)
       }
     } catch {
       // menus du système non critiques ; nouvel essai au prochain changement
@@ -287,10 +356,14 @@ export function takeFinderJobs(dir: string, now = Date.now()): { to?: string; pa
 
 /** `--to=<appareil>` et chemins passés par le clic droit. Les dossiers sont
  *  acceptés seulement en chemin complet (jamais « . » en développement). */
-export function parseShareArgs(argv: string[], self = ''): { to?: string; paths: string[] } {
+export function parseShareArgs(argv: string[], self = '', jobs = path.join(os.homedir(), '.flitdrop', 'menu')): { to?: string; paths: string[] } {
   let to: string | undefined
   const paths: string[] = []
-  for (const a of argv.slice(1)) {
+  const args = argv.slice(1).flatMap((a) => {
+    const m = typeof a === 'string' && /^--envoi=([0-9A-Fa-f-]{36})$/.exec(a)
+    return m ? takeWindowsJob(jobs, m[1]!) : [a]
+  })
+  for (const a of args) {
     if (typeof a !== 'string') continue
     const m = /^--to=([A-Za-z0-9_-]{4,64})$/.exec(a)
     if (m) to = m[1]

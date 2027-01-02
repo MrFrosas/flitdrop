@@ -1,0 +1,4 @@
+LIBRARY flitdrop-menu
+EXPORTS
+  DllGetClassObject PRIVATE
+  DllCanUnloadNow PRIVATE
