@@ -98,16 +98,27 @@
   function setupOS() {
     var hero = document.getElementById('ctaDownload');
     if (isPhone()) {
-      // sur téléphone, rien à installer ici : le bouton mène aux explications et au lien à copier
+      // sur téléphone, le bouton mène aux explications et au lien à copier ; Android a aussi son app
+      var android = /android/i.test(navigator.userAgent || '') || /android/.test(plat());
+      var noteKey = android ? 'download.androidnote' : 'download.mobile';
       if (hero) { hero.setAttribute('href', '#download'); hero.removeAttribute('data-dl'); }
       var note = document.querySelector('.dl-note');
-      if (note) { note.setAttribute('data-i18n', 'download.mobile'); note.textContent = t('download.mobile'); }
+      if (note) { note.setAttribute('data-i18n', noteKey); note.textContent = t(noteKey); }
       var buttons = document.querySelector('.dl-buttons');
       if (buttons) {
         buttons.innerHTML = '';
+        if (android) {
+          var get = document.createElement('a');
+          get.className = 'btn btn-light btn-lg';
+          get.href = 'https://github.com/MrFrosas/flitdrop/releases/latest';
+          get.setAttribute('data-dl', 'android');
+          get.setAttribute('data-i18n', 'download.android');
+          get.textContent = t('download.android');
+          buttons.appendChild(get);
+        }
         var copy = document.createElement('button');
         copy.type = 'button';
-        copy.className = 'btn btn-light btn-lg';
+        copy.className = 'btn btn-lg ' + (android ? 'btn-glass' : 'btn-light');
         copy.setAttribute('data-i18n', 'download.copylink');
         copy.textContent = t('download.copylink');
         copy.addEventListener('click', function () {
@@ -125,9 +136,10 @@
         buttons.appendChild(copy);
       }
       // sur un téléphone, ces fichiers ne serviraient à rien : la rangée informe seulement
-      document.querySelectorAll('.dl-os a').forEach(function (a) { a.removeAttribute('href'); a.removeAttribute('data-dl'); var s = a.querySelector('span'); s.setAttribute('data-i18n', 'download.ok'); s.textContent = t('download.ok'); });
+      document.querySelectorAll('.dl-os a').forEach(function (a) { if (android && a.getAttribute('data-dl') === 'android') return; a.removeAttribute('href'); a.removeAttribute('data-dl'); var s = a.querySelector('span'); s.setAttribute('data-i18n', 'download.ok'); s.textContent = t('download.ok'); });
       var more = document.querySelector('.dl-more');
       if (more) more.hidden = true;
+      if (window.fdLinkDownloads) window.fdLinkDownloads();
       return;
     }
     var os = osOf();

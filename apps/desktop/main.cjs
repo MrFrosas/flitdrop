@@ -278,7 +278,8 @@ function syncLoginItemStatus() {
 }
 
 // ---------- nouvelle version sur Mac ----------
-// L'app Mac n'est pas notarisée : electron-updater n'y installe rien (voir
+// Les apps Mac d'avant la notarisation ne peuvent pas se mettre à jour seules :
+// electron-updater n'y installe rien (voir
 // src/updater.js, qui ne tourne pas sur Mac). On lit la dernière version sur
 // GitHub, 10 s après le lancement puis une fois par jour, et la fenêtre montre
 // une carte discrète avec un bouton vers le bon .dmg.

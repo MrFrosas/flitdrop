@@ -12,7 +12,7 @@
 ## Key facts
 
 - Platforms (computer): Windows 10 and 11 (signed installer, also on the Microsoft Store), macOS on Apple Silicon and Intel, Linux x64 (AppImage or .deb).
-- Platforms (phone): iPhone, Android, Samsung, through the browser, nothing to install.
+- Platforms (phone): iPhone, Android, Samsung, through the browser, nothing to install. An optional Android app (Android 8 and later) adds Flitdrop to the Share menu: download the .apk from https://github.com/MrFrosas/flitdrop/releases/latest.
 - What it sends: files of any type, several at once; photos and videos in full quality; text, links and the clipboard. Folders are not sent as such: select the files inside.
 - File size: up to 8 GB per file by default, adjustable up to 16 GB in the settings. Interrupted transfers resume where they stopped.
 - Direction: both ways between a phone and a computer, including the clipboard, sent in one tap each way (copy on one device, tap once, paste on the other; with Flitdrop Pro, what you copy on the computer also reaches the phone on its own). Two phones can exchange files through the computer they are both paired with, which acts as the hub; there is no direct phone to phone or computer to computer transfer.
@@ -52,7 +52,7 @@
 
 - All platforms: https://github.com/MrFrosas/flitdrop/releases/latest
 - Windows 10 and 11: run the signed .exe installer from the releases page, or install from the Microsoft Store: https://apps.microsoft.com/detail/XPDCK4DDN3LK69 (or from the command line: winget install CCsGlobal.Flitdrop). The app updates itself on Windows. SmartScreen may still show a notice for a new app: click More info, then Run anyway.
-- macOS: download the .dmg for Apple Silicon (arm64) or Intel (x64) and drag Flitdrop to Applications. The app is not notarized by Apple yet, so the first time, open it once, then go to System Settings > Privacy & Security and click Open Anyway (on macOS 14 or older, right-click > Open also works). It does not update itself on Mac yet: get the new version from the site.
+- macOS: download the .dmg for Apple Silicon (arm64) or Intel (x64) and drag Flitdrop to Applications. The app is signed and notarized by Apple, so it opens normally. It does not update itself on Mac yet: get the new version from the site.
 - Linux x64: the .deb for Ubuntu, Debian and Mint (recommended there), or the AppImage for any distribution (the AppImage updates itself, and on Ubuntu 22.04 and later it may need the libfuse2 package, named libfuse2t64 on 24.04 and later; the .deb does not update itself). Clipboard sending needs wl-clipboard (Wayland) or xclip (X11); the .deb pulls them in automatically.
 
 ## Contact

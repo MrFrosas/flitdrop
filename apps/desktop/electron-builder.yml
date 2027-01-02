@@ -42,8 +42,8 @@ mac:
     - dmg
   icon: build/icon.png
   category: public.app-category.utilities
-  # non signe : suffisant pour tester et pour un lancement GitHub. Pour une
-  # distribution large, ajouter la signature + notarisation Apple.
+  # signature provisoire ici (build/afterPack.cjs) ; celle d'Apple et la
+  # notarisation viennent juste apres, avec notarize-mac.mjs (npm run dist:mac)
   identity: null
 dmg:
   title: Flitdrop ${version}

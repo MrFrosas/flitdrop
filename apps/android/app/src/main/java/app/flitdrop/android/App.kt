@@ -26,6 +26,7 @@ class App : Application() {
     val sender by lazy { Sender(this) }
     val receiver by lazy { Receiver(this) }
     val notifs by lazy { Notifs(this) }
+    val updates by lazy { Updates(this) }
 
     /** L'app est-elle à l'écran ? */
     val visible = MutableStateFlow(false)
@@ -42,6 +43,7 @@ class App : Application() {
             override fun onStart(owner: LifecycleOwner) {
                 visible.value = true
                 scope.launch { sender.onAppOpened() }
+                scope.launch { updates.check() }
                 if (prefs.stayReady.value) ReceiveService.start(this@App)
             }
 
