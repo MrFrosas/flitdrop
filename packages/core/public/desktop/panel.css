@@ -30,8 +30,9 @@ body.panel { display: flex; flex-direction: column; gap: 12px; margin: 0; paddin
 .cell.photo .words { position: absolute; inset: auto 0 0; padding: 28px 12px 10px; box-sizing: border-box; display: grid; color: #fff; background: linear-gradient(transparent, rgba(6, 14, 38, 0.72)); }
 .cell.photo .name, .cell.photo .from { text-align: left; color: #fff; }
 .cell:not(.photo) .words { display: grid; justify-items: center; max-width: 100%; }
-.cell .play { position: absolute; left: 50%; top: 50%; width: 34px; height: 34px; translate: -50% -50%; border-radius: 50%; display: grid; place-items: center; background: rgba(6, 14, 38, 0.6); color: #fff; }
-.cell .play svg { width: 18px; height: 18px; }
+/* le rond de lecture vient de desktop.css (.play), en plus petit */
+.cell:not(:first-child) .play { width: 36px; height: 36px; }
+.cell:not(:first-child) .play svg { width: 20px; height: 20px; }
 .cell .reveal { position: absolute; top: 6px; right: 6px; width: 32px; min-height: 32px; height: 32px; background: var(--solid); box-shadow: var(--shadow); opacity: 0; transition: opacity 0.15s, transform 0.35s var(--spring); }
 .cell .reveal svg { width: 18px; height: 18px; }
 .cell:hover .reveal, .cell .reveal:focus-visible { opacity: 1; }
