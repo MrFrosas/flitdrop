@@ -79,9 +79,7 @@ struct PairView: View {
         .sheet(isPresented: $typing) { CodeView { pc in typing = false; link(pc) }.presentationDetents([.medium, .large]) }
         #if DEBUG
         // essais automatiques dans le simulateur, qui n'a pas d'appareil photo
-        #if DEBUG
         .task { if first, let s = UserDefaults.standard.string(forKey: "essaiRelier") { found(s) } }
-        #endif
         #endif
     }
 
