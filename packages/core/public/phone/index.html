@@ -3,8 +3,9 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#eef0f5" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#05070c" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#dce9ff" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#10204f" media="(prefers-color-scheme: dark)">
+  <meta name="format-detection" content="telephone=no">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Flitdrop">
@@ -13,175 +14,134 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="/assets/icon.svg">
   <link rel="apple-touch-icon" href="/assets/icon-180.png">
+  <link rel="preload" href="/assets/fonts/bricolage-700.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="phone.css">
 </head>
 <body>
-  <div class="noise" aria-hidden="true"></div>
+  <!-- le ciel de l'app : un fond fixe, derrière tout -->
+  <div class="sky" aria-hidden="true"></div>
 
-  <!-- Pas encore appairé -->
-  <main id="screen-scan" class="screen hidden">
-    <div class="brand"><span class="brand-dot"></span>Flitdrop</div>
-    <div class="scan-art" aria-hidden="true"><img src="/assets/art/windows.webp" alt=""><img src="/assets/art/ios.webp" alt=""></div>
-    <h1 data-i18n="ph.scan.title">Connecte ce téléphone à ton PC</h1>
-    <p class="lead" id="scanLead" data-i18n="ph.scan.lead">Ouvre Flitdrop sur le PC, clique sur « Appairer un téléphone » et scanne le QR code avec l’appareil photo.</p>
-    <!-- code à 6 chiffres affiché sous le QR code du PC : seul moyen depuis
-         l'icône de l'écran d'accueil, qui ne peut pas scanner. Un lien
-         d'appairage collé ici marche aussi. -->
-    <form id="scanPaste" class="scan-paste scan-code" autocomplete="off">
-      <label class="hint" for="pastePairInput" data-i18n="ph.code.hint">Ou tape le code à 6 chiffres affiché sur le PC, sous le QR code :</label>
+  <!-- Pas encore relié -->
+  <main id="screen-scan" class="screen calm hidden">
+    <div class="duo" aria-hidden="true"><img src="/assets/art/mac.webp" alt=""><img src="/assets/art/ios.webp" alt=""></div>
+    <h1 data-i18n="ph.scan.title">Relie ton ordinateur</h1>
+    <p class="lead" id="scanLead" data-i18n="ph.scan.lead">Sur l’ordinateur, ouvre Flitdrop, clique sur « Ajouter », puis scanne le QR code.</p>
+    <!-- code à 6 chiffres affiché sous le QR code : seul moyen depuis l'icône de
+         l'écran d'accueil, qui ne peut pas scanner. Un lien collé marche aussi. -->
+    <form id="scanPaste" class="code" autocomplete="off">
+      <label for="pastePairInput" data-i18n="ph.code.hint">Ou tape le code affiché dessous</label>
       <input id="pastePairInput" type="text" inputmode="numeric" autocomplete="one-time-code" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="2048" placeholder="123 456" aria-describedby="pairCodeMsg">
-      <p class="hint code-msg" id="pairCodeMsg" aria-live="polite"></p>
-      <button class="btn primary wide" id="btnPastePair" type="submit" data-i18n="ph.paste.btn">Se connecter</button>
+      <p class="code-msg" id="pairCodeMsg" aria-live="polite"></p>
+      <button class="cap" id="btnPastePair" type="submit" data-i18n="ph.paste.btn">Relier</button>
     </form>
   </main>
 
-  <!-- Erreur / PC injoignable -->
-  <main id="screen-error" class="screen hidden">
-    <div class="brand"><span class="brand-dot off"></span>Flitdrop</div>
-    <h1 id="errTitle" data-i18n="ph.err.notFound">PC introuvable</h1>
-    <p class="lead" id="errMsg" data-i18n="ph.err.notFoundMsg">Vérifie que Flitdrop est ouvert sur le PC et que ton téléphone est sur le même wifi.</p>
-    <button class="btn primary" id="btnRetry" data-i18n="ph.err.retry">Réessayer</button>
-    <p class="hint hidden" id="errAuto" data-i18n="ph.err.autoRetry">Flitdrop réessaie tout seul : dès que le PC est de retour, ça repart.</p>
+  <!-- Ordinateur injoignable -->
+  <main id="screen-error" class="screen calm hidden">
+    <img class="pc dim" id="errArt" src="/assets/art/mac.webp" alt="">
+    <h1 id="errTitle" data-i18n="ph.err.notFound">Ordinateur introuvable</h1>
+    <p class="lead" id="errMsg" data-i18n="ph.err.notFoundMsg">Ouvre Flitdrop sur l’ordinateur, et mets ce téléphone sur le même wifi.</p>
+    <p class="wait hidden" id="errAuto"><i class="spin" aria-hidden="true"></i><span data-i18n="ph.err.autoRetry">Je réessaie tout seul…</span></p>
+    <button class="cap" id="btnRetry" data-i18n="ph.err.retry">Réessayer</button>
     <div id="altHosts" class="alt-hosts hidden"></div>
-    <p class="hint hidden" id="errNoWifi" data-i18n="ph.err.noWifi">Pas de wifi en commun ? Active le partage de connexion de ce téléphone, connecte le PC dessus, puis rescanne le QR code du PC. Les fichiers vont directement du téléphone au PC, sans passer par Internet.</p>
-    <button class="btn ghost" id="btnForget" data-i18n="ph.err.forget">Oublier ce PC</button>
+    <p class="small hidden" id="errNoWifi" data-i18n="ph.err.noWifi">Pas de wifi ? Active le partage de connexion de ce téléphone, connecte l’ordinateur dessus, puis rescanne son QR code. Rien ne passe par Internet.</p>
+    <button class="quiet" id="btnForget" data-i18n="ph.err.forget">Oublier cet ordinateur</button>
   </main>
 
-  <!-- Écran principal -->
+  <!-- Écran principal : l'ordinateur, Envoyer, et ce qui vient de lui -->
   <main id="screen-main" class="screen hidden">
-    <header class="topbar">
-      <div class="nav-row">
-        <span class="nav-title">Flitdrop</span>
-        <button class="iconbtn" id="btnMenu" aria-label="Menu">
-          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="5" cy="12" r="1.7" fill="currentColor"/><circle cx="12" cy="12" r="1.7" fill="currentColor"/><circle cx="19" cy="12" r="1.7" fill="currentColor"/></svg>
-        </button>
-      </div>
-      <h1 class="large-title" data-i18n="ph.title">Partager</h1>
-      <div class="conn"><span class="dot" id="statusDot"></span><span class="pc-name" id="pcName">…</span></div>
-    </header>
+    <button class="gear" id="btnMenu" data-i18n-aria="nav.settings" aria-label="Réglages"><img src="/assets/art/gear-s.webp" alt=""></button>
 
-    <div id="installBanner" class="install-banner hidden">
-      <div class="ib-text"><b data-i18n="ph.install.title">Ajoute Flitdrop à l’écran d’accueil</b><span data-i18n="ph.install.sub">Un appui et ça s’ouvre comme une vraie app, déjà connectée.</span></div>
-      <button class="ib-add" id="bannerInstall" data-i18n="ph.install.add">Ajouter</button>
-      <button class="ib-close" id="bannerClose" data-i18n-aria="common.close" aria-label="Fermer">✕</button>
-    </div>
-
-    <nav class="tabs" role="tablist">
-      <button class="tab active" data-tab="send" role="tab" data-i18n="ph.tab.send">Envoyer</button>
-      <button class="tab" data-tab="text" role="tab" data-i18n="ph.tab.text">Texte</button>
-      <button class="tab" data-tab="recv" role="tab"><span data-i18n="ph.tab.recv">Reçus</span> <span class="badge hidden" id="recvBadge">0</span></button>
-      <button class="tab" data-tab="clip" role="tab" data-i18n="ph.tab.clip">Historique</button>
-    </nav>
-
-    <section class="panel" id="panel-send">
-      <button class="bigsend" id="btnPick">
-        <svg viewBox="0 0 24 24" width="34" height="34" aria-hidden="true"><path d="M12 19V6M6 12l6-6 6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-        <b data-i18n="ph.send.title">Choisir des fichiers</b>
-        <small data-i18n="ph.send.hint">Photos, vidéos, documents. Ils arrivent dans le dossier Flitdrop du PC.</small>
-      </button>
-      <div id="sendSummary" class="send-summary hidden"></div>
-      <!-- limite du jour du PC (Flitdrop Pro, version gratuite) : message calme -->
-      <div id="limitNote" class="limit-note hidden" role="status"><p class="limit-msg"></p><p class="limit-wait"></p></div>
-      <p class="hint slow-hint hidden" id="slowHint"></p>
-      <ul id="sendQueue" class="queue"></ul>
+    <section class="hero">
+      <img class="pc" id="pcArt" src="/assets/art/mac.webp" alt="">
+      <h1 id="pcName">…</h1>
+      <p class="state" role="status"><i class="dot" id="statusDot" aria-hidden="true"></i><span id="stateText"></span></p>
     </section>
 
-    <section class="panel hidden" id="panel-text">
-      <textarea id="txtInput" rows="7" data-i18n-ph="ph.text.placeholder" placeholder="Colle ou écris ton texte ici…" maxlength="500000"></textarea>
-      <div class="txt-meta"><span id="txtCount"></span></div>
-      <button class="btn primary wide" id="btnSendText" data-i18n="ph.text.btn">Envoyer sur le PC</button>
-      <p class="hint" data-i18n="ph.text.hint">Le texte atterrit directement dans le presse-papiers du PC. Ctrl+V, et c’est collé.</p>
+    <section class="do">
+      <button class="cap" id="btnPick" data-i18n="ph.send">Envoyer</button>
+      <button class="quiet" id="btnText" data-i18n="ph.text.open">Écrire ou coller un texte</button>
+      <!-- limite du jour de l'ordinateur (version gratuite) : message calme -->
+      <div id="limitNote" class="note hidden" role="status"><p class="limit-msg"></p><p class="limit-wait"></p></div>
+      <p class="note hidden" id="slowHint"></p>
+      <ul id="sendQueue" class="rows"></ul>
+      <!-- un seul conseil à la fois -->
+      <div id="tip" class="tip hidden"><img id="tipArt" alt=""><p id="tipText"></p><a class="tip-go" id="tipGo" role="button"></a><button class="tip-x" id="tipClose" data-i18n-aria="common.close" aria-label="Fermer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7 10 10M17 7 7 17"/></svg></button></div>
     </section>
 
-    <section class="panel hidden" id="panel-recv">
-      <ul id="recvList" class="queue"></ul>
-      <div id="recvEmpty" class="empty">
-        <p data-i18n="ph.recv.empty">Rien en attente.</p>
-        <p class="hint" data-i18n="ph.recv.emptyHint">Sur le PC, glisse un fichier dans Flitdrop, onglet « Envoyer », et il apparaîtra ici.</p>
+    <section class="feed">
+      <h2 id="feedTitle"></h2>
+      <div class="chips hidden" id="feedChips" role="group">
+        <button class="chip" data-kind="all" data-i18n="clip.f.all">Tout</button>
+        <button class="chip" data-kind="files" data-i18n="ph.f.files">Fichiers</button>
+        <button class="chip" data-kind="texts" data-i18n="clip.f.texts">Textes</button>
       </div>
-    </section>
-
-    <section class="panel hidden" id="panel-clip">
-      <ul id="clipList" class="queue"></ul>
-      <div id="clipEmpty" class="empty hidden">
-        <p data-i18n="ph.clip.empty">Presse-papiers vide</p>
-        <p class="hint" data-i18n="ph.clip.emptyHint">Copie un texte ou un lien sur le PC : ça apparaît ici, prêt à recoller sur ce téléphone.</p>
-      </div>
-      <div id="clipNotShared" class="empty hidden">
-        <p data-i18n="ph.clip.notShared">Presse-papiers non partagé</p>
-        <p class="hint" data-i18n="ph.clip.notSharedHint">Ce PC ne partage pas son presse-papiers avec ce téléphone. Sur le PC, ouvre Flitdrop, clique sur ce téléphone, puis active « Partager le presse-papiers du PC avec ce téléphone ».</p>
-      </div>
-      <div id="clipDisabled" class="empty hidden">
-        <p data-i18n="ph.clip.disabled">Historique désactivé</p>
-        <p class="hint" data-i18n="ph.clip.disabledHint">Active « Historique du presse-papiers » dans les réglages de Flitdrop sur le PC.</p>
-      </div>
+      <ul id="feedList" class="rows"></ul>
+      <button class="quiet hidden" id="btnMore" data-i18n="ph.more">Voir plus</button>
+      <p class="small" id="feedEmpty"></p>
     </section>
   </main>
 
+  <!-- iPhone et ordinateurs : le système propose lui-même photos ou fichiers.
+       Android : deux entrées, sinon il n'ouvre que l'explorateur de fichiers. -->
   <input type="file" id="filepick" multiple hidden>
+  <input type="file" id="photopick" accept="image/*,video/*" multiple hidden>
 
   <div id="toast" class="toast hidden" role="status"></div>
 
-  <div id="imgModal" class="modal hidden">
-    <div class="modal-card">
-      <img id="imgPreview" alt="">
-      <p class="hint" data-i18n="ph.img.hint">Reste appuyé sur l’image pour l’enregistrer dans tes photos.</p>
-      <button class="btn ghost wide" id="btnCloseImg" data-i18n="common.close">Fermer</button>
-    </div>
-  </div>
+  <div id="pickSheet" class="sheet hidden"><div class="card" role="dialog" aria-modal="true">
+    <button class="big-row" id="btnPhotos"><img src="/assets/art/f-photo.webp" alt=""><b data-i18n="ph.pick.photos">Photos et vidéos</b></button>
+    <button class="big-row" id="btnFiles"><img src="/assets/art/f-doc.webp" alt=""><b data-i18n="ph.pick.files">Fichiers</b></button>
+  </div></div>
 
-  <div id="menuSheet" class="modal hidden">
-    <div class="modal-card">
-      <h2 data-i18n="ph.menu.title">Ce téléphone</h2>
-      <p class="hint" id="menuInfo"></p>
-      <div class="menu-row">
-        <label class="menu-field"><span data-i18n="ph.menu.style">Style</span>
-          <select id="setPhoneSkin">
-            <option value="auto" data-i18n="opt.auto">Automatique</option>
-            <option value="apple" data-i18n="set.apple">Apple</option>
-            <option value="android" data-i18n="ph.menu.android">Android</option>
-          </select>
-        </label>
-        <label class="menu-field"><span data-i18n="ph.menu.theme">Thème</span>
-          <select id="setPhoneTheme">
-            <option value="system" data-i18n="opt.auto">Automatique</option>
-            <option value="light" data-i18n="set.light">Clair</option>
-            <option value="dark" data-i18n="set.dark">Sombre</option>
-          </select>
-        </label>
-      </div>
-      <label class="menu-field"><span data-i18n="ph.menu.lang">Langue</span>
+  <div id="textSheet" class="sheet hidden"><div class="card" role="dialog" aria-modal="true">
+    <textarea id="txtInput" rows="6" data-i18n-ph="ph.text.placeholder" placeholder="Écris ou colle ici" maxlength="1000000"></textarea>
+    <button class="cap" id="btnSendText" data-i18n="ph.send" disabled>Envoyer</button>
+    <p class="small" data-i18n="ph.text.hint">Il sera prêt à coller sur l’ordinateur.</p>
+  </div></div>
+
+  <div id="menuSheet" class="sheet hidden"><div class="card" role="dialog" aria-modal="true" aria-labelledby="menuTitle">
+    <h2 id="menuTitle" data-i18n="nav.settings">Réglages</h2>
+    <div class="lines">
+      <label class="line"><span data-i18n="ph.menu.theme">Thème</span>
+        <select id="setPhoneTheme">
+          <option value="system" data-i18n="opt.auto">Automatique</option>
+          <option value="light" data-i18n="set.light">Clair</option>
+          <option value="dark" data-i18n="set.dark">Sombre</option>
+        </select></label>
+      <label class="line"><span data-i18n="ph.menu.lang">Langue</span>
         <select id="setPhoneLang">
           <option value="auto" data-i18n="opt.auto">Automatique</option>
           <option value="fr" data-i18n="set.langFr">Français</option>
           <option value="en" data-i18n="set.langEn">English</option>
           <option value="de" data-i18n="set.langDe">Deutsch</option>
-        </select>
-      </label>
-      <button class="btn wide hidden" id="btnSpeed" data-i18n="ph.menu.speed">Tester la vitesse</button>
-      <button class="btn wide" id="btnInstall" data-i18n="ph.menu.install">Ajouter à l’écran d’accueil</button>
-      <button class="btn danger wide" id="btnForget2" data-i18n="ph.menu.forget">Oublier ce PC</button>
-      <button class="btn ghost wide" id="menuClose" data-i18n="ph.menu.close">Fermer</button>
+        </select></label>
+      <button class="line" id="btnInstall" data-i18n="ph.menu.install">Ajouter à l’écran d’accueil</button>
+      <button class="line hidden" id="btnSpeed" data-i18n="ph.menu.speed">Tester la vitesse</button>
+      <button class="line bad" id="btnForget2" data-i18n="ph.err.forget">Oublier cet ordinateur</button>
     </div>
-  </div>
+    <p class="small" id="menuInfo"></p>
+  </div></div>
 
-  <div id="speedSheet" class="modal hidden">
-    <div class="modal-card">
-      <h2 data-i18n="st.title">Test de vitesse</h2>
-      <p class="hint" id="speedIntro"></p>
-      <div id="speedResult" class="speed-result" aria-live="polite"></div>
-      <button class="btn primary wide" id="btnSpeedStart" data-i18n="st.start">Lancer le test</button>
-      <button class="btn ghost wide" id="speedClose" data-i18n="common.close">Fermer</button>
-    </div>
-  </div>
+  <div id="speedSheet" class="sheet hidden"><div class="card" role="dialog" aria-modal="true" aria-labelledby="speedTitle">
+    <h2 id="speedTitle" data-i18n="st.title">Test de vitesse</h2>
+    <p class="small" id="speedIntro"></p>
+    <div id="speedResult" class="speed-result" aria-live="polite"></div>
+    <button class="cap" id="btnSpeedStart" data-i18n="st.start">Lancer le test</button>
+  </div></div>
 
-  <div id="installSheet" class="modal hidden">
-    <div class="modal-card">
-      <h2 data-i18n="ph.installSheet.title">Flitdrop comme une app</h2>
-      <p class="hint" id="installSteps"></p>
-      <button class="btn ghost wide" id="installClose" data-i18n="common.close">Fermer</button>
-    </div>
-  </div>
+  <div id="installSheet" class="sheet hidden"><div class="card" role="dialog" aria-modal="true" aria-labelledby="installTitle">
+    <img class="app-icon" src="/assets/icon-192.png" alt="">
+    <h2 id="installTitle" data-i18n="ph.menu.install">Ajouter à l’écran d’accueil</h2>
+    <p class="lead" id="installSteps"></p>
+    <button class="cap" data-close="installSheet" data-i18n="common.ok">OK</button>
+  </div></div>
+
+  <div id="imgModal" class="sheet hidden"><div class="card img" role="dialog" aria-modal="true">
+    <img id="imgPreview" alt="">
+    <p class="small" data-i18n="ph.img.hint">Reste appuyé sur l’image pour l’enregistrer.</p>
+    <button class="cap" id="btnCloseImg" data-i18n="common.close">Fermer</button>
+  </div></div>
 
   <script src="app.js"></script>
 </body>

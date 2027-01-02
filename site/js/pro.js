@@ -1,5 +1,7 @@
 /* Page Flitdrop Pro (/pro, /fr/pro, /de/pro) : prix et paiement Paddle (Paddle.js v2,
-   fenêtre en surimpression).
+   formulaire intégré à la page).
+   - Venu de l'app (?claim=) : la personne a déjà cliqué sur « Passer à Pro ». La page
+     ne montre plus que l'essentiel (html.pay) et le formulaire s'ouvre tout seul.
    Aucun texte ici : tous les messages sont déjà dans la page, traduits par les
    outils i18n ; ce script ne fait qu'afficher le bon.
    - Chargé tout en haut du <head>, AVANT js/analytics.js : il lit ?claim=, ?early= et
@@ -11,8 +13,8 @@
    - Configuration et prix lus sur /api/license/config (même domaine) : le serveur
      donne le prix localisé pour le pays du visiteur. Absente, éteinte, invalide ou
      injoignable : l'offre reste affichée avec « Bientôt disponible », sans bouton.
-   - Paddle.js n'est chargé qu'au clic sur « Débloquer » : aucune requête vers Paddle
-     à la simple visite de la page.
+   - Sans passer par l'app, Paddle.js n'est chargé qu'au clic sur « Débloquer » :
+     aucune requête vers Paddle à la simple visite de la page.
    - Paiement terminé : la transaction est signalée à /api/license/checkout-done, et
      l'app la retrouve tout de suite (sans claim, rien n'est envoyé).
    - ?early=1 : prix de lancement si la configuration en donne un et que la fenêtre
@@ -49,6 +51,7 @@
         if (s && /^[0-9a-f]{32}$/.test(s.c) && Date.now() - s.t < STASH_MS) { claim = s.c; wantsEarly = s.e === true; }
       } catch (e) {}
     }
+    if (claim) document.documentElement.classList.add('pay');
     // la page anglaise part déjà vers la page traduite : elle reverra l'adresse entière
     if (!had || window.__fdLangRedirect) return;
     q.delete('claim'); q.delete('early'); q.delete('lang');
@@ -203,18 +206,38 @@
       reportCheckout(ev.data && ev.data.transaction_id);
       showDone();
       track('pro_checkout_completed', context());
+    } else if (ev.name === 'checkout.loaded' || ev.name === 'checkout.updated') {
+      var f = $('payFrame');
+      if (f) f.classList.add('on');
+      showTotal(ev.data);
     } else if (ev.name === 'checkout.closed' && done) {
       var d = $('proDone');
       if (d) d.focus();
     }
   }
 
+  // Le total réel de Paddle (pays, taxes) remplace le prix annoncé dès qu'il est connu.
+  function showTotal(d) {
+    var tot = d && d.totals;
+    if (!tot || typeof tot.total !== 'number' || !/^[A-Z]{3}$/.test(d.currency_code || '')) return;
+    var fmt = function (n) { return new Intl.NumberFormat(DATE_LOCALE[locale], { style: 'currency', currency: d.currency_code }).format(n); };
+    try {
+      setPrice(fmt(tot.total));
+      show('proTax', true);
+      var sum = $('paySum');
+      if (sum) {
+        var tpl = sum.getAttribute('data-tpl') || sum.textContent;
+        sum.setAttribute('data-tpl', tpl);
+        sum.textContent = tpl.replace('{a}', fmt(tot.total - (tot.tax || 0))).replace('{b}', fmt(tot.tax || 0)).replace('{c}', fmt(tot.total));
+        show('paySum', true);
+      }
+    } catch (e) {}
+  }
+
   /* ---------- états de la page ---------- */
 
   function showSoon() {
     // pas encore en vente : rien à expliquer sur l'achat
-    show('proFromApp', false);
-    show('proFromWeb', false);
     show('proSoon', true);
     show('proReady', false);
   }
@@ -224,13 +247,12 @@
     show('proEarly', early);
     show('proAfterWeb', !claim);
     show('proReady', true);
+    if (claim) buy();
   }
 
   function showDone() {
     show('proReady', false);
     show('proError', false);
-    show('proFromApp', false);
-    show('proFromWeb', false);
     show('proDoneApp', !!claim);
     show('proDoneWeb', !claim);
     show('proDone', true);
@@ -238,32 +260,35 @@
 
   function buy() {
     if (!cfg || done) return;
-    var btn = $('proBuy');
     show('proError', false);
-    if (btn) btn.disabled = true;
+    // le formulaire prend la place du bouton, à sa taille : rien ne saute
+    show('proBuy', false);
+    show('payFrame', true);
     loadPaddle().then(function (P) {
       var opts = {
         items: [{ priceId: cfg.priceId, quantity: 1 }],
         // une seule page (coordonnées et carte ensemble) ; couleurs, police et
         // arrondis de Flitdrop réglés dans Paddle (Checkout settings, Styling)
-        settings: { displayMode: 'overlay', variant: 'one-page', locale: locale, theme: 'light' }
+        settings: {
+          displayMode: 'inline', frameTarget: 'pay-frame', frameInitialHeight: 480,
+          frameStyle: 'width:100%;min-width:286px;background:transparent;border:0;',
+          variant: 'one-page', locale: locale, theme: 'light',
+          showAddDiscounts: false // pas de code promo à chercher : il n'y en a pas
+        }
       };
       if (claim) opts.customData = { claim: claim };
       if (early) opts.discountId = cfg.earlyDiscountId;
       P.Checkout.open(opts);
       track('pro_checkout_opened', context());
     }).catch(function () {
+      // le bouton revient : un clic réessaie
       show('proError', true);
-    }).then(function () {
-      if (btn) btn.disabled = false;
+      show('payFrame', false);
+      show('proBuy', true);
     });
   }
 
   function start() {
-    // venu de l'app : il a déjà Flitdrop, l'achat se rattache tout seul
-    show('proFromApp', !!claim);
-    show('proFromWeb', !claim);
-    show('proGet', !claim);
     var btn = $('proBuy');
     if (btn) btn.addEventListener('click', buy);
 

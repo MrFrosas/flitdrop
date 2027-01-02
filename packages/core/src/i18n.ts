@@ -11,6 +11,111 @@ type Dict = Record<string, string>
 // Anglais d'abord (audience mondiale), puis français. Les clés sont plates,
 // en points. Les pluriels utilisent des sous-clés .one / .other.
 const en: Dict = {
+  // page du téléphone
+  'ph.scan.title': 'Connect your computer',
+  'ph.scan.lead': 'On the computer, open Flitdrop, click “Add”, then scan the QR code.',
+  'ph.scan.leadCode': 'On the computer, open Flitdrop, click “Add”, then type the code shown.',
+  'ph.paste.btn': 'Connect',
+  'ph.code.hint': 'Or type the code shown below it',
+  'ph.code.invalid': 'Type the 6 digits shown on the computer.',
+  'ph.code.checking': 'Connecting…',
+  'ph.code.wrong': 'This code does not work anymore. Type the one shown now.',
+  'ph.code.tooMany': 'Too many tries. Wait a minute, then try again.',
+  'ph.err.notFound': 'Computer not found',
+  'ph.err.notFoundMsg': 'Open Flitdrop on the computer, and put this phone on the same Wi-Fi.',
+  'ph.err.retry': 'Try again',
+  'ph.err.autoRetry': 'Trying again by itself…',
+  'ph.err.noWifi': 'No Wi-Fi? Turn on this phone’s hotspot, connect the computer to it, then scan its QR code again. Nothing goes through the internet.',
+  'ph.err.forget': 'Forget this computer',
+  'ph.forget.sure': 'Tap again to forget',
+  'ph.err.revoked': 'No longer connected',
+  'ph.err.revokedMsg': 'This phone was removed on the computer. Scan its QR code to come back.',
+  'ph.err.wrongPc': 'Connected to another computer',
+  'ph.err.wrongPcMsg': 'Scan the QR code of this computer to use it.',
+  'ph.err.notThisPc': 'Not the right computer',
+  'ph.err.notThisPcMsg': 'Another computer answers here. Scan the QR code of yours.',
+  'ph.err.expired': 'Code expired',
+  'ph.err.expiredMsg': 'Scan the new code shown on the computer.',
+  'ph.err.paused': 'This phone is paused',
+  'ph.err.pausedMsg': 'Free Flitdrop keeps one device of each kind. Remove the other one on the computer, or go Pro to use both.',
+  'ph.altHint': 'The computer may have moved. Try:',
+  'ph.reconnectVia': 'Connect via {host}',
+  'ph.state.ready': 'Ready',
+  'ph.state.off': 'Looking for it…',
+  'ph.send': 'Send',
+  'ph.send.one': 'Sending…',
+  'ph.send.many': 'Sending {a} of {b}',
+  'ph.send.keepOn': 'Keep the screen on.',
+  'ph.send.ok.one': 'Delivered ✓',
+  'ph.send.ok.other': '{n} files delivered ✓',
+  'ph.send.arrived': 'Delivered ✓',
+  'ph.send.empty': 'Empty file, not sent',
+  'ph.send.tooBig': 'Too big ({size} at most)',
+  'ph.send.lost': 'Connection lost, picking up…',
+  'ph.pick.photos': 'Photos and videos',
+  'ph.pick.files': 'Files',
+  'ph.text.open': 'Write or paste a text',
+  'ph.text.placeholder': 'Write or paste here',
+  'ph.text.hint': 'It will be ready to paste on the computer.',
+  'ph.text.tooLong': 'This text is too long (1 MB at most). Send it as a file.',
+  'ph.text.done': 'Ready to paste ✓',
+  'ph.from': 'From {name}',
+  'ph.f.files': 'Files',
+  'ph.more': 'Show more',
+  'ph.feed.empty': 'What you copy or send from the computer shows up here.',
+  'ph.recv.downloading': 'Receiving…',
+  'ph.recv.done': 'Received ✓',
+  'ph.recv.fileDone': 'File downloaded ✓',
+  'ph.recv.dlFailed': 'Did not arrive. Tap to try again.',
+  'ph.recv.incomplete': 'Arrived incomplete. Tap to try again.',
+  'ph.clip.image': 'Copied image',
+  'ph.clip.notShared': 'This computer keeps what it copies to itself. You can change that on it, in this phone’s card.',
+  'ph.clip.disabled': 'Files sent from the computer show up here.',
+  'ph.img.hint': 'Press and hold the image to save it.',
+  'ph.menuInfo': 'Connected to {name}. Everything is encrypted end to end.',
+  'ph.menu.theme': 'Theme',
+  'ph.menu.lang': 'Language',
+  'ph.menu.speed': 'Test the speed',
+  'ph.menu.install': 'Add to home screen',
+  'ph.install.ios': 'Tap Share (look under ••• if you don’t see it), then “Add to Home Screen”.',
+  'ph.install.android': 'Open the browser menu ⋮, then “Add to home screen”.',
+  'ph.tip.safari': 'Works better in Safari',
+  'ph.tip.app': 'Flitdrop is also an app',
+  'ph.tip.appGo': 'Get it',
+  'ph.tip.install': 'Keep Flitdrop on your home screen',
+  'ph.limit.msg': 'Your {n} free files for today are sent. Go Pro on the computer ({price}, for life) to send the rest now.',
+  'ph.limit.msgNoPrice': 'Your {n} free files for today are sent. Go Pro on the computer to send the rest now.',
+  'ph.limit.waiting.one': '{n} file waiting. It leaves by itself tomorrow if this page stays open.',
+  'ph.limit.waiting.other': '{n} files waiting. They leave by themselves tomorrow if this page stays open.',
+  'ph.limit.row': 'Waiting',
+  'ph.send.refused': 'Refused on the computer',
+  'ph.send.lostRetry': 'Connection lost, try again',
+  'common.undo': 'Undo',
+  'common.keep': 'Keep',
+  'secret.key': 'Access key',
+  'secret.password': 'Password',
+  'secret.code': 'Code',
+  'secret.card': 'Bank card',
+  'secret.show': 'Show',
+  'secret.hide': 'Hide',
+  'secret.removed.one': '{n} password removed from history',
+  'secret.removed.other': '{n} passwords removed from history',
+  'clip.f.all': 'Everything',
+  'clip.f.links': 'Links',
+  'clip.f.images': 'Images',
+  'clip.f.texts': 'Texts',
+  'clip.f.secrets': 'Passwords',
+  'clip.clearTitle': 'Clear everything?',
+  'clip.clearAsk.one': '{n} copied item will be removed from this computer.',
+  'clip.clearAsk.other': '{n} copied items will be removed from this computer.',
+  'clip.cleared.one': '{n} item cleared',
+  'clip.cleared.other': '{n} items cleared',
+  'clip.removed': 'Removed',
+  'clip.undoLate': 'Too late, it is already gone',
+  'set.maskSecrets': 'Hide passwords and keys',
+  'set.maskSecretsHint': 'An eye to see them, one click to copy them.',
+  'set.skipSecrets': 'Never keep passwords',
+  'set.skipSecretsHint': 'Not kept here, not sent to your other devices.',
   // ---------- 0.8 : fenêtre claire, aperçu, notifications ----------
   'home.add': 'Add',
   'set.change': 'Change',
@@ -85,20 +190,6 @@ const en: Dict = {
   'sc.enableHint': 'This channel is not encrypted: turn it off on public Wi-Fi.',
   'help.need': 'A problem, an idea?',
   'reset.short': 'Erases linked devices, history and anything waiting.',
-  'pro.see': 'Discover',
-  'pro.sub': 'Pay once. Keep it for life.',
-  'pro.t.free': 'Free',
-  'pro.t.files': 'Files a day',
-  'pro.t.unlimited': 'No limit',
-  'pro.t.devices': 'Devices',
-  'pro.t.one': 'One of each',
-  'pro.t.all': 'All of them',
-  'pro.t.months': 'Photos sorted by month',
-  'pro.t.push': 'What you copy travels by itself',
-  'pro.t.clips': 'Copied texts kept',
-  'pro.t.yes': 'Included',
-  'pro.t.no': 'Not included',
-  'pro.t.both': 'Both: full speed, big files, search, encryption.',
   'pro.chip.trial.one': 'Trial: {n} day',
   'pro.chip.trial.other': 'Trial: {n} days',
   'pro.card.trial.passed': '{n} files already sent or received with Flitdrop.',
@@ -173,8 +264,7 @@ const en: Dict = {
   'dur.s': '{s} s', 'dur.ms': '{m} min {s} s', 'dur.m': '{m} min', 'dur.hm': '{h} h {m} min',
   'xfer.pct': '{pct} %', 'xfer.speed': '{pct} % · {speed}/s', 'xfer.speedEta': '{pct} % · {speed}/s · {eta} left',
   'outbox.sendingTo': 'To {name}: {progress}',
-  'ph.send.keepOn': 'Keep the screen on until it is done.',
-  'ph.menu.speed': 'Test the speed',
+  
   'st.title': 'Speed test',
   'st.intro': 'Measures the Wi-Fi between this phone and {name}, and how fast this phone encrypts. No file is touched. About 20 seconds.',
   'st.start': 'Start the test', 'st.again': 'Test again',
@@ -259,7 +349,7 @@ const en: Dict = {
   // bienvenue
   'welcome.title': 'Welcome to Flitdrop', 'welcome.body': 'Send files, photos and clipboard between your phone and this PC, encrypted end to end. Nothing to install on the phone.', 'welcome.start': 'Add my phone', 'welcome.skip': 'Later',
   // divers PC
-  'common.copied': 'Copied ✓', 'common.copyFailed': 'Could not copy', 'common.close': 'Close', 'common.open': 'Open',
+  'common.copied': 'Copied ✓', 'common.copyFailed': 'Could not copy', 'common.ok': 'OK', 'common.close': 'Close', 'common.open': 'Open',
   'up.filesReady.one': 'File ready ✓', 'up.filesReady.other': '{n} files ready ✓', 'up.readyHint': '« Received » tab on the phone.', 'up.failed': 'Send failed',
   'device.seen': 'Last seen {when}', 'device.revoke': 'Remove device', 'device.rename': 'Rename', 'device.pairedSeen': 'Paired {paired} · last seen {seen}. Exchanges with this device are end-to-end encrypted.',
   'appr.title': 'Incoming transfer', 'appr.body': '{name} wants to send « {file} » ({size}).', 'appr.accept': 'Accept', 'appr.decline': 'Decline',
@@ -280,33 +370,33 @@ const en: Dict = {
   'pair.connected': 'Phone connected ✓', 'toast.devicePaired': 'New device paired',
   'toast.pickedUp': 'Picked up on the phone ✓', 'toast.clipSynced': 'Clipboard synced ✓',
   'toast.renamed': 'Device renamed ✓', 'toast.removed': 'Device removed', 'toast.removedHint': 'It can no longer send anything to this PC.',
-  'toast.textQueued': 'Text made available ✓', 'toast.clipPushed': 'Clipboard sent ✓', 'toast.histCleared': 'History cleared', 'toast.openFolderFailed': 'Could not open the folder',
+  'toast.textQueued': 'Text made available ✓', 'toast.clipPushed': 'Clipboard sent ✓','toast.openFolderFailed': 'Could not open the folder',
   // ---------- TELEPHONE ----------
-  'ph.brand': 'Flitdrop',
-  'ph.scan.title': 'Connect this phone to your PC', 'ph.scan.lead': 'Open Flitdrop on the PC, click « Pair a phone » and scan the QR code with the camera.',
-  'ph.paste.hint': 'From the home screen you can’t scan. On the PC, open « Pair a phone » > « Copy pairing link », then paste it here:', 'ph.paste.placeholder': 'Paste the pairing link', 'ph.paste.btn': 'Connect', 'ph.paste.invalid': 'Invalid pairing link', 'ph.code.hint': 'Or type the 6-digit code shown on the PC, under the QR code:', 'ph.code.invalid': 'Type the 6 digits shown on the PC.', 'ph.code.checking': 'Connecting…', 'ph.code.wrong': 'Wrong or expired code. Type the one shown on the PC right now.', 'ph.code.tooMany': 'Too many tries. Wait a minute, then type the code again.', 'ph.scan.leadCode': 'On the PC, open Flitdrop and click « Pair a phone ». Then type here the 6-digit code shown under the QR code.',
-  'ph.err.notFound': 'PC not found', 'ph.err.notFoundMsg': 'Check that Flitdrop is open on the PC and your phone is on the same Wi-Fi.', 'ph.err.retry': 'Retry', 'ph.err.autoRetry': 'Flitdrop keeps trying on its own: as soon as the PC is back, it reconnects.', 'ph.err.forget': 'Forget this PC',
-  'ph.err.noWifi': 'No Wi-Fi in common? Turn on this phone’s personal hotspot, connect the PC to it, then scan the PC’s QR code again. Files go straight from the phone to the PC, never through the internet.',
-  'ph.err.revoked': 'Pairing refused', 'ph.err.revokedMsg': 'This phone was removed on the PC. Scan a QR code again to reconnect.',
-  'ph.err.wrongPc': 'Paired to another PC', 'ph.err.wrongPcMsg': 'This phone is paired to another Flitdrop PC. Scan the right PC’s QR code.',
-  'ph.err.notThisPc': 'Not the right PC', 'ph.err.notThisPcMsg': 'Another PC answers at this address. Scan the paired PC’s QR code.',
-  'ph.altHint': 'The PC may have changed address. Try:', 'ph.reconnectVia': 'Reconnect via {host}',
-  'ph.title': 'Share', 'ph.connectedTo': 'Connected to', 'ph.menuInfo': 'This phone is paired to « {name} ». Transfers are end-to-end encrypted.',
-  'ph.install.title': 'Add Flitdrop to the home screen', 'ph.install.sub': 'One tap and it opens like a real app, already connected.', 'ph.install.add': 'Add',
-  'ph.tab.send': 'Send', 'ph.tab.text': 'Text', 'ph.tab.recv': 'Received', 'ph.tab.clip': 'History',
-  'ph.send.title': 'Choose files', 'ph.send.hint': 'Photos, videos, documents. They land in the PC’s Flitdrop folder.',
-  'ph.send.queued': 'Queued…', 'ph.send.empty': 'Empty file, skipped', 'ph.send.tooBig': 'Too large (limit {size})', 'ph.send.progress': '{pct} % · {speed}/s', 'ph.send.lost': 'Connection lost, resuming…', 'ph.send.arrived': 'Delivered to {name} ✓', 'ph.send.refused': 'Refused on the PC', 'ph.send.lostRetry': 'Connection lost, try again', 'ph.send.failed': 'Send failed',
-  'ph.send.sending': 'Sending <b>{a}/{b}</b>…', 'ph.send.processed': '<b>{n}</b> files processed',
-  'ph.text.placeholder': 'Paste or type your text here…', 'ph.text.count.one': '{n} character', 'ph.text.count.other': '{n} characters',
-  'ph.text.btn': 'Send to PC', 'ph.text.tooLong': 'This text is too long (1 MB at most). Send it as a file instead.', 'ph.text.sending': 'Sending…', 'ph.text.done': 'In the PC clipboard ✓', 'ph.text.hint': 'The text lands straight in the PC clipboard, ready to paste.',
-  'ph.recv.textFrom': 'Text from PC', 'ph.recv.copy': 'Copy', 'ph.recv.open': 'Open', 'ph.recv.empty': 'Nothing waiting.', 'ph.recv.emptyHint': 'On the PC, drop a file into Flitdrop, « Send » tab, and it appears here.',
-  'ph.recv.copied': 'Copied to your clipboard ✓', 'ph.recv.selectCopy': 'Select the text to copy it', 'ph.recv.downloading': 'Downloading…', 'ph.recv.done': 'Received ✓', 'ph.recv.fileDone': 'File downloaded ✓', 'ph.recv.dlFailed': 'download failed', 'ph.recv.incomplete': 'incomplete transfer, try again',
-  'ph.clip.receive': 'Receive', 'ph.clip.copiedPc': 'Copied on the PC', 'ph.clip.receivedFrom': 'Received from {name}', 'ph.clip.copy': 'Copy', 'ph.clip.imgAvailable': 'Available in « Received » ✓', 'ph.clip.imgFailed': 'Could not fetch the image', 'ph.clip.empty': 'Clipboard empty', 'ph.clip.emptyHint': 'Copy text or a link on the PC: it shows up here, ready to paste on this phone.', 'ph.clip.disabled': 'History disabled', 'ph.clip.disabledHint': 'Turn on « Clipboard history » in Flitdrop’s settings on the PC.',
-  'ph.clip.notShared': 'Clipboard not shared', 'ph.clip.notSharedHint': 'This PC doesn’t share its clipboard with this phone. On the PC, open Flitdrop, click this phone, then turn on « Share this PC’s clipboard with this phone ».',
-  'ph.img.hint': 'Press and hold the image to save it to your photos.',
-  'ph.menu.title': 'This phone', 'ph.menu.style': 'Style', 'ph.menu.theme': 'Theme', 'ph.menu.lang': 'Language', 'ph.menu.android': 'Android',
-  'ph.menu.install': 'Add to home screen', 'ph.menu.forget': 'Forget this PC', 'ph.menu.close': 'Close',
-  'ph.installSheet.title': 'Flitdrop like an app', 'ph.installSheet.ios': 'In Safari: Share button (the square with an arrow), then « Add to Home Screen ». The Flitdrop icon appears like an app, connected to your PC, no QR re-scan.', 'ph.installSheet.android': 'In Chrome: menu ⋮ top right, then « Add to Home screen ». The Flitdrop icon appears like an app, connected to your PC, no QR re-scan.',
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
   // ---------- Electron (barre systeme, notifications, dialogue) ----------
   'tray.open': 'Open Flitdrop', 'tray.openFolder': 'Open download folder', 'tray.autostart': 'Launch at session start', 'tray.checkUpdates': 'Check for updates', 'tray.quit': 'Quit', 'tray.tip': 'Flitdrop: ready to receive',
   'update.upToDate': 'Flitdrop is up to date', 'update.upToDateBody': 'You have the latest version ({v}).',
@@ -369,7 +459,6 @@ const en: Dict = {
   'fw.fixNotePublic': 'Windows will ask for your permission. After that, on any public Wi-Fi (café, hotel, station), devices on the same Wi-Fi can also reach Flitdrop. At home, switching this Wi-Fi to Private is better: see « Do it myself ».',
   'autostart.label': 'Start Flitdrop when I log in', 'autostart.hint': 'Your phone finds this PC again after a restart. Flitdrop starts quietly in the background, with no window. You can change this in Settings.',
   'set.autostartHint': 'Your phone finds this PC again after a restart. Flitdrop starts quietly in the background, with no window.',
-  'ph.err.expired': 'Code expired', 'ph.err.expiredMsg': 'This code has expired. Scan the new code shown on the computer.',
   'err.pairingExpired': 'This code has expired. Scan the new code shown on the computer.',
   'err.generic': 'Error {status}', 'err.internal': 'Internal error', 'err.notFound': 'Not found',
   // Flitdrop Pro (license.ts) : section des réglages, cartes, page du téléphone
@@ -386,7 +475,7 @@ const en: Dict = {
   'pro.free': 'Free: {n} files a day, big files too, full speed, end-to-end encrypted.',
   'pro.buy': 'Go Pro · {price}',
   'pro.early': 'Launch price for you: {early} until {date}, then {price}.',
-  'pro.once': 'One payment, no subscription. Final price with tax shown before you pay, by Paddle, our reseller.',
+  'pro.once': 'For 5 computers. Final price with tax shown before you pay, by Paddle, our reseller.',
   'pro.restore': 'I already bought it',
   'pro.restore.hint': 'Enter the email address you bought with: you will get a code to unlock this PC.',
   'pro.restore.email': 'Email address',
@@ -435,14 +524,12 @@ const en: Dict = {
   'clip.freeLimit': 'Free version: the last {n} texts. Flitdrop Pro shows the whole history, images included.',
   'err.deviceLimit': 'Paused: the free version keeps one device of each kind',
   'home.paused': 'Paused',
-  'ph.err.paused': 'This device is paused',
-  'ph.err.pausedMsg': 'The free version of Flitdrop keeps one device of each kind. Remove the other one on the computer, or unlock Pro there to use both.',
+  
   'err.dailyLimit': 'Daily limit reached',
-  'ph.limit.msg': 'You sent your {n} free files today. Unlock Flitdrop Pro on your computer ({price} for life) to send the rest now, or come back tomorrow.',
-  'ph.limit.msgNoPrice': 'You sent your {n} free files today. Unlock Flitdrop Pro on your computer to send the rest now, or come back tomorrow.',
-  'ph.limit.waiting.one': '{n} file waiting: it will go on its own while this page stays open.',
-  'ph.limit.waiting.other': '{n} files waiting: they will go on their own while this page stays open.',
-  'ph.limit.row': 'Waiting',
+  
+  
+  
+  
   'srv.scDailyLimit': 'Daily limit reached: {n} free files. Unlock Flitdrop Pro on {pc}, or try again tomorrow.',
   'pro.card.used.title': 'This purchase is already used on 5 computers',
   'pro.card.used.body': 'A Flitdrop Pro purchase works on 5 computers at most. To use it on this PC, go through “I already bought it” with your email address.',
@@ -456,6 +543,111 @@ const en: Dict = {
 }
 
 const fr: Dict = {
+  // page du téléphone
+  'ph.scan.title': 'Relie ton ordinateur',
+  'ph.scan.lead': 'Sur l’ordinateur, ouvre Flitdrop, clique sur « Ajouter », puis scanne le QR code.',
+  'ph.scan.leadCode': 'Sur l’ordinateur, ouvre Flitdrop, clique sur « Ajouter », puis tape le code affiché.',
+  'ph.paste.btn': 'Relier',
+  'ph.code.hint': 'Ou tape le code affiché dessous',
+  'ph.code.invalid': 'Tape les 6 chiffres affichés sur l’ordinateur.',
+  'ph.code.checking': 'Connexion…',
+  'ph.code.wrong': 'Ce code ne marche plus. Tape celui affiché maintenant.',
+  'ph.code.tooMany': 'Trop d’essais. Attends une minute, puis réessaie.',
+  'ph.err.notFound': 'Ordinateur introuvable',
+  'ph.err.notFoundMsg': 'Ouvre Flitdrop sur l’ordinateur, et mets ce téléphone sur le même wifi.',
+  'ph.err.retry': 'Réessayer',
+  'ph.err.autoRetry': 'Je réessaie tout seul…',
+  'ph.err.noWifi': 'Pas de wifi ? Active le partage de connexion de ce téléphone, connecte l’ordinateur dessus, puis rescanne son QR code. Rien ne passe par Internet.',
+  'ph.err.forget': 'Oublier cet ordinateur',
+  'ph.forget.sure': 'Touche encore pour oublier',
+  'ph.err.revoked': 'Plus relié',
+  'ph.err.revokedMsg': 'Ce téléphone a été retiré sur l’ordinateur. Scanne son QR code pour revenir.',
+  'ph.err.wrongPc': 'Relié à un autre ordinateur',
+  'ph.err.wrongPcMsg': 'Scanne le QR code de cet ordinateur pour l’utiliser.',
+  'ph.err.notThisPc': 'Ce n’est pas le bon ordinateur',
+  'ph.err.notThisPcMsg': 'Un autre ordinateur répond ici. Scanne le QR code du tien.',
+  'ph.err.expired': 'Code expiré',
+  'ph.err.expiredMsg': 'Scanne le nouveau code affiché sur l’ordinateur.',
+  'ph.err.paused': 'Ce téléphone est en pause',
+  'ph.err.pausedMsg': 'Flitdrop gratuit garde un appareil de chaque sorte. Retire l’autre sur l’ordinateur, ou passe à Pro pour garder les deux.',
+  'ph.altHint': 'L’ordinateur a peut-être changé d’adresse. Essaie :',
+  'ph.reconnectVia': 'Passer par {host}',
+  'ph.state.ready': 'Prêt',
+  'ph.state.off': 'Je le cherche…',
+  'ph.send': 'Envoyer',
+  'ph.send.one': 'Envoi…',
+  'ph.send.many': 'Envoi {a} sur {b}',
+  'ph.send.keepOn': 'Garde l’écran allumé.',
+  'ph.send.ok.one': 'C’est arrivé ✓',
+  'ph.send.ok.other': '{n} fichiers arrivés ✓',
+  'ph.send.arrived': 'Arrivé ✓',
+  'ph.send.empty': 'Fichier vide, pas envoyé',
+  'ph.send.tooBig': 'Trop gros ({size} au plus)',
+  'ph.send.lost': 'Connexion perdue, ça reprend…',
+  'ph.pick.photos': 'Photos et vidéos',
+  'ph.pick.files': 'Fichiers',
+  'ph.text.open': 'Écrire ou coller un texte',
+  'ph.text.placeholder': 'Écris ou colle ici',
+  'ph.text.hint': 'Il sera prêt à coller sur l’ordinateur.',
+  'ph.text.tooLong': 'Ce texte est trop long (1 Mo au plus). Envoie-le en fichier.',
+  'ph.text.done': 'Prêt à coller ✓',
+  'ph.from': 'De {name}',
+  'ph.f.files': 'Fichiers',
+  'ph.more': 'Voir plus',
+  'ph.feed.empty': 'Ce que tu copies ou envoies depuis l’ordinateur arrive ici.',
+  'ph.recv.downloading': 'Réception…',
+  'ph.recv.done': 'Reçu ✓',
+  'ph.recv.fileDone': 'Fichier téléchargé ✓',
+  'ph.recv.dlFailed': 'Pas arrivé. Touche pour réessayer.',
+  'ph.recv.incomplete': 'Arrivé incomplet. Touche pour réessayer.',
+  'ph.clip.image': 'Image copiée',
+  'ph.clip.notShared': 'Cet ordinateur garde ce qu’il copie pour lui. Ça se change dessus, dans la fiche de ce téléphone.',
+  'ph.clip.disabled': 'Les fichiers envoyés depuis l’ordinateur arrivent ici.',
+  'ph.img.hint': 'Reste appuyé sur l’image pour l’enregistrer.',
+  'ph.menuInfo': 'Relié à {name}. Tout est chiffré de bout en bout.',
+  'ph.menu.theme': 'Thème',
+  'ph.menu.lang': 'Langue',
+  'ph.menu.speed': 'Tester la vitesse',
+  'ph.menu.install': 'Ajouter à l’écran d’accueil',
+  'ph.install.ios': 'Touche Partager (dans ••• si tu ne le vois pas), puis « Sur l’écran d’accueil ».',
+  'ph.install.android': 'Ouvre le menu ⋮ du navigateur, puis « Ajouter à l’écran d’accueil ».',
+  'ph.tip.safari': 'Ça marche mieux dans Safari',
+  'ph.tip.app': 'Flitdrop existe aussi en app',
+  'ph.tip.appGo': 'Installer',
+  'ph.tip.install': 'Garde Flitdrop sur ton écran d’accueil',
+  'ph.limit.msg': 'Tes {n} fichiers gratuits du jour sont partis. Passe à Pro sur l’ordinateur ({price}, à vie) pour envoyer la suite maintenant.',
+  'ph.limit.msgNoPrice': 'Tes {n} fichiers gratuits du jour sont partis. Passe à Pro sur l’ordinateur pour envoyer la suite maintenant.',
+  'ph.limit.waiting.one': '{n} fichier attend. Il partira tout seul demain si cette page reste ouverte.',
+  'ph.limit.waiting.other': '{n} fichiers attendent. Ils partiront tout seuls demain si cette page reste ouverte.',
+  'ph.limit.row': 'En attente',
+  'ph.send.refused': 'Refusé sur l’ordinateur',
+  'ph.send.lostRetry': 'Connexion perdue, réessaie',
+  'common.undo': 'Annuler',
+  'common.keep': 'Garder',
+  'secret.key': 'Clé d’accès',
+  'secret.password': 'Mot de passe',
+  'secret.code': 'Code reçu',
+  'secret.card': 'Carte bancaire',
+  'secret.show': 'Afficher',
+  'secret.hide': 'Masquer',
+  'secret.removed.one': '{n} mot de passe retiré de l’historique',
+  'secret.removed.other': '{n} mots de passe retirés de l’historique',
+  'clip.f.all': 'Tout',
+  'clip.f.links': 'Liens',
+  'clip.f.images': 'Images',
+  'clip.f.texts': 'Textes',
+  'clip.f.secrets': 'Mots de passe',
+  'clip.clearTitle': 'Tout effacer ?',
+  'clip.clearAsk.one': '{n} élément copié va disparaître de cet ordinateur.',
+  'clip.clearAsk.other': '{n} éléments copiés vont disparaître de cet ordinateur.',
+  'clip.cleared.one': '{n} élément effacé',
+  'clip.cleared.other': '{n} éléments effacés',
+  'clip.removed': 'Retiré',
+  'clip.undoLate': 'Trop tard, c’est déjà effacé',
+  'set.maskSecrets': 'Masquer les mots de passe et les clés',
+  'set.maskSecretsHint': 'Un œil pour les voir, un clic pour les copier.',
+  'set.skipSecrets': 'Ne jamais garder les mots de passe',
+  'set.skipSecretsHint': 'Ni gardés ici, ni envoyés à tes autres appareils.',
   // ---------- 0.8 : fenêtre claire, aperçu, notifications ----------
   'home.add': 'Ajouter',
   'set.change': 'Changer',
@@ -530,20 +722,6 @@ const fr: Dict = {
   'sc.enableHint': 'Ce canal n’est pas chiffré : à couper sur un wifi public.',
   'help.need': 'Un problème, une idée ?',
   'reset.short': 'Efface les appareils reliés, l’historique et ce qui attend.',
-  'pro.see': 'Découvrir',
-  'pro.sub': 'Paie une fois. Garde-le toute ta vie.',
-  'pro.t.free': 'Gratuit',
-  'pro.t.files': 'Fichiers par jour',
-  'pro.t.unlimited': 'Sans limite',
-  'pro.t.devices': 'Appareils',
-  'pro.t.one': 'Un de chaque',
-  'pro.t.all': 'Tous',
-  'pro.t.months': 'Photos rangées par mois',
-  'pro.t.push': 'Ce que tu copies part tout seul',
-  'pro.t.clips': 'Textes copiés gardés',
-  'pro.t.yes': 'Inclus',
-  'pro.t.no': 'Non inclus',
-  'pro.t.both': 'Dans les deux : pleine vitesse, gros fichiers, recherche, chiffrement.',
   'pro.chip.trial.one': 'Essai : {n} jour',
   'pro.chip.trial.other': 'Essai : {n} jours',
   'pro.card.trial.passed': 'Déjà {n} fichiers envoyés ou reçus avec Flitdrop.',
@@ -618,8 +796,7 @@ const fr: Dict = {
   'dur.s': '{s} s', 'dur.ms': '{m} min {s} s', 'dur.m': '{m} min', 'dur.hm': '{h} h {m}',
   'xfer.pct': '{pct} %', 'xfer.speed': '{pct} % · {speed}/s', 'xfer.speedEta': '{pct} % · {speed}/s · encore {eta}',
   'outbox.sendingTo': 'Vers {name} : {progress}',
-  'ph.send.keepOn': 'Garde l’écran allumé jusqu’à la fin.',
-  'ph.menu.speed': 'Tester la vitesse',
+  
   'st.title': 'Test de vitesse',
   'st.intro': 'Mesure le wifi entre ce téléphone et {name}, et la vitesse à laquelle ce téléphone chiffre. Aucun fichier n’est touché. Environ 20 secondes.',
   'st.start': 'Lancer le test', 'st.again': 'Refaire le test',
@@ -688,7 +865,7 @@ const fr: Dict = {
   'pair.noWifi': 'Pas de wifi en commun ? Active le partage de connexion du téléphone, connecte ce PC dessus, puis ferme et rouvre cette fenêtre et scanne le nouveau QR code. Les fichiers vont directement du téléphone au PC, sans passer par Internet.',
   'pair.waiting': 'En attente du scan…', 'pair.rename': 'Nom de l’appareil', 'pair.done': 'Terminer', 'pair.cannotScan': 'Le téléphone n’arrive pas à scanner ?', 'pair.copyHint': 'Copie ce lien et ouvre-le sur le téléphone. Il contient la clé d’appairage : garde-le privé.', 'pair.copyLink': 'Copier le lien d’appairage', 'pair.linkCopied': 'Lien d’appairage copié ✓', 'pair.linkCopiedHint': 'Ouvre-le sur le téléphone.', 'pair.copyFailed': 'Copie impossible', 'pair.paired': 'Appairé ✓', 'pair.cancel': 'Fermer', 'pair.code': 'Ou tape ce code sur le téléphone', 'pair.codeHint': 'Depuis l’icône Flitdrop de l’écran d’accueil, qui ne peut pas scanner.',
   'welcome.title': 'Bienvenue sur Flitdrop', 'welcome.body': 'Envoie fichiers, photos et presse-papiers entre ton téléphone et ce PC, chiffré de bout en bout. Rien à installer sur le téléphone.', 'welcome.start': 'Ajouter mon téléphone', 'welcome.skip': 'Plus tard',
-  'common.copied': 'Copié ✓', 'common.copyFailed': 'Impossible de copier', 'common.close': 'Fermer', 'common.open': 'Ouvrir',
+  'common.copied': 'Copié ✓', 'common.copyFailed': 'Impossible de copier', 'common.ok': 'OK', 'common.close': 'Fermer', 'common.open': 'Ouvrir',
   'up.filesReady.one': 'Fichier prêt ✓', 'up.filesReady.other': '{n} fichiers prêts ✓', 'up.readyHint': 'Onglet « Recevoir » sur le téléphone.', 'up.failed': 'Échec de l’envoi',
   'device.seen': 'Vu {when}', 'device.revoke': 'Retirer cet appareil', 'device.rename': 'Renommer', 'device.pairedSeen': 'Appairé {paired} · vu {seen}. Les échanges avec cet appareil sont chiffrés de bout en bout.',
   'appr.title': 'Réception entrante', 'appr.body': '{name} veut envoyer « {file} » ({size}).', 'appr.accept': 'Accepter', 'appr.decline': 'Refuser',
@@ -707,32 +884,31 @@ const fr: Dict = {
   'pair.connected': 'Téléphone connecté ✓', 'toast.devicePaired': 'Nouvel appareil appairé',
   'toast.pickedUp': 'Récupéré sur le téléphone ✓', 'toast.clipSynced': 'Presse-papiers synchronisé ✓',
   'toast.renamed': 'Appareil renommé ✓', 'toast.removed': 'Appareil retiré', 'toast.removedHint': 'Il ne peut plus rien envoyer vers ce PC.',
-  'toast.textQueued': 'Texte mis à disposition ✓', 'toast.clipPushed': 'Presse-papiers envoyé ✓', 'toast.histCleared': 'Historique effacé', 'toast.openFolderFailed': 'Impossible d’ouvrir le dossier',
-  'ph.brand': 'Flitdrop',
-  'ph.scan.title': 'Connecte ce téléphone à ton PC', 'ph.scan.lead': 'Ouvre Flitdrop sur le PC, clique sur « Appairer un téléphone » et scanne le QR code avec l’appareil photo.',
-  'ph.paste.hint': 'Depuis l’écran d’accueil, tu ne peux pas scanner. Sur le PC, ouvre « Appairer un téléphone » > « Copier le lien d’appairage », puis colle-le ici :', 'ph.paste.placeholder': 'Colle le lien d’appairage', 'ph.paste.btn': 'Se connecter', 'ph.paste.invalid': 'Lien d’appairage invalide', 'ph.code.hint': 'Ou tape le code à 6 chiffres affiché sur le PC, sous le QR code :', 'ph.code.invalid': 'Tape les 6 chiffres affichés sur le PC.', 'ph.code.checking': 'Connexion…', 'ph.code.wrong': 'Code faux ou expiré. Tape celui affiché sur le PC en ce moment.', 'ph.code.tooMany': 'Trop d’essais. Attends une minute, puis retape le code.', 'ph.scan.leadCode': 'Sur le PC, ouvre Flitdrop et clique sur « Appairer un téléphone ». Tape ici le code à 6 chiffres affiché sous le QR code.',
-  'ph.err.notFound': 'PC introuvable', 'ph.err.notFoundMsg': 'Vérifie que Flitdrop est ouvert sur le PC et que ton téléphone est sur le même wifi.', 'ph.err.retry': 'Réessayer', 'ph.err.autoRetry': 'Flitdrop réessaie tout seul : dès que le PC est de retour, ça repart.', 'ph.err.forget': 'Oublier ce PC',
-  'ph.err.noWifi': 'Pas de wifi en commun ? Active le partage de connexion de ce téléphone, connecte le PC dessus, puis rescanne le QR code du PC. Les fichiers vont directement du téléphone au PC, sans passer par Internet.',
-  'ph.err.revoked': 'Appairage refusé', 'ph.err.revokedMsg': 'Ce téléphone a été retiré sur le PC. Re-scanne un QR code pour le reconnecter.',
-  'ph.err.wrongPc': 'Appairé à un autre PC', 'ph.err.wrongPcMsg': 'Ce téléphone est appairé à un autre PC Flitdrop. Re-scanne le QR code du bon PC.',
-  'ph.err.notThisPc': 'Ce n’est pas le bon PC', 'ph.err.notThisPcMsg': 'Un autre PC répond à cette adresse. Re-scanne le QR code du PC appairé.',
-  'ph.altHint': 'Le PC a peut-être changé d’adresse. Essaie :', 'ph.reconnectVia': 'Se reconnecter via {host}',
-  'ph.title': 'Partager', 'ph.connectedTo': 'Connecté à', 'ph.menuInfo': 'Ce téléphone est appairé à « {name} ». Les envois sont chiffrés de bout en bout.',
-  'ph.install.title': 'Ajoute Flitdrop à l’écran d’accueil', 'ph.install.sub': 'Un appui et ça s’ouvre comme une vraie app, déjà connectée.', 'ph.install.add': 'Ajouter',
-  'ph.tab.send': 'Envoyer', 'ph.tab.text': 'Texte', 'ph.tab.recv': 'Reçus', 'ph.tab.clip': 'Historique',
-  'ph.send.title': 'Choisir des fichiers', 'ph.send.hint': 'Photos, vidéos, documents. Ils arrivent dans le dossier Flitdrop du PC.',
-  'ph.send.queued': 'En attente…', 'ph.send.empty': 'Fichier vide, ignoré', 'ph.send.tooBig': 'Trop volumineux (limite {size})', 'ph.send.progress': '{pct} % · {speed}/s', 'ph.send.lost': 'Connexion perdue, reprise…', 'ph.send.arrived': 'Arrivé sur {name} ✓', 'ph.send.refused': 'Refusé sur le PC', 'ph.send.lostRetry': 'Connexion perdue, réessaie', 'ph.send.failed': 'Échec de l’envoi',
-  'ph.send.sending': 'Envoi <b>{a}/{b}</b>…', 'ph.send.processed': '<b>{n}</b> fichiers traités',
-  'ph.text.placeholder': 'Colle ou écris ton texte ici…', 'ph.text.count.one': '{n} caractère', 'ph.text.count.other': '{n} caractères',
-  'ph.text.btn': 'Envoyer sur le PC', 'ph.text.tooLong': 'Ce texte est trop long (1 Mo au plus). Envoie-le plutôt en fichier.', 'ph.text.sending': 'Envoi…', 'ph.text.done': 'Dans le presse-papiers du PC ✓', 'ph.text.hint': 'Le texte atterrit directement dans le presse-papiers du PC, prêt à coller.',
-  'ph.recv.textFrom': 'Texte du PC', 'ph.recv.copy': 'Copier', 'ph.recv.open': 'Ouvrir', 'ph.recv.empty': 'Rien en attente.', 'ph.recv.emptyHint': 'Sur le PC, glisse un fichier dans Flitdrop, onglet « Envoyer », et il apparaîtra ici.',
-  'ph.recv.copied': 'Copié dans ton presse-papiers ✓', 'ph.recv.selectCopy': 'Sélectionne le texte pour le copier', 'ph.recv.downloading': 'Téléchargement…', 'ph.recv.done': 'Reçu ✓', 'ph.recv.fileDone': 'Fichier téléchargé ✓', 'ph.recv.dlFailed': 'téléchargement impossible', 'ph.recv.incomplete': 'transfert incomplet, réessaie',
-  'ph.clip.receive': 'Recevoir', 'ph.clip.copiedPc': 'Copié sur le PC', 'ph.clip.receivedFrom': 'Reçu de {name}', 'ph.clip.copy': 'Copier', 'ph.clip.imgAvailable': 'Disponible dans « Recevoir » ✓', 'ph.clip.imgFailed': 'Impossible de récupérer l’image', 'ph.clip.empty': 'Presse-papiers vide', 'ph.clip.emptyHint': 'Copie un texte ou un lien sur le PC : ça apparaît ici, prêt à recoller sur ce téléphone.', 'ph.clip.disabled': 'Historique désactivé', 'ph.clip.disabledHint': 'Active « Historique du presse-papiers » dans les réglages de Flitdrop sur le PC.',
-  'ph.clip.notShared': 'Presse-papiers non partagé', 'ph.clip.notSharedHint': 'Ce PC ne partage pas son presse-papiers avec ce téléphone. Sur le PC, ouvre Flitdrop, clique sur ce téléphone, puis active « Partager le presse-papiers du PC avec ce téléphone ».',
-  'ph.img.hint': 'Reste appuyé sur l’image pour l’enregistrer dans tes photos.',
-  'ph.menu.title': 'Ce téléphone', 'ph.menu.style': 'Style', 'ph.menu.theme': 'Thème', 'ph.menu.lang': 'Langue', 'ph.menu.android': 'Android',
-  'ph.menu.install': 'Ajouter à l’écran d’accueil', 'ph.menu.forget': 'Oublier ce PC', 'ph.menu.close': 'Fermer',
-  'ph.installSheet.title': 'Flitdrop comme une app', 'ph.installSheet.ios': 'Dans Safari : bouton Partager (le carré avec une flèche), puis « Sur l’écran d’accueil ». L’icône Flitdrop apparaît comme une app, connectée à ton PC, sans re-scanner le QR code.', 'ph.installSheet.android': 'Dans Chrome : menu ⋮ en haut à droite, puis « Ajouter à l’écran d’accueil ». L’icône Flitdrop apparaît comme une app, connectée à ton PC, sans re-scanner le QR code.',
+  'toast.textQueued': 'Texte mis à disposition ✓', 'toast.clipPushed': 'Presse-papiers envoyé ✓','toast.openFolderFailed': 'Impossible d’ouvrir le dossier',
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
   'tray.open': 'Ouvrir Flitdrop', 'tray.openFolder': 'Ouvrir le dossier de réception', 'tray.autostart': 'Lancer au démarrage de la session', 'tray.checkUpdates': 'Vérifier les mises à jour', 'tray.quit': 'Quitter', 'tray.tip': 'Flitdrop : prêt à recevoir',
   'update.upToDate': 'Flitdrop est à jour', 'update.upToDateBody': 'Tu as la dernière version ({v}).',
   'macupd.title': 'Nouvelle version disponible', 'macupd.body': 'Flitdrop {v} est sortie. Télécharge-la, puis glisse-la dans Applications pour remplacer celle-ci.', 'macupd.download': 'Télécharger', 'macupd.later': 'Plus tard',
@@ -792,7 +968,6 @@ const fr: Dict = {
   'fw.fixNotePublic': 'Windows va te demander ton accord. Ensuite, sur tout wifi public (café, hôtel, gare), les appareils du même wifi pourront aussi joindre Flitdrop. Chez toi, mieux vaut passer ce wifi en réseau privé : vois « Faire moi-même ».',
   'autostart.label': 'Lancer Flitdrop à l’ouverture de ma session', 'autostart.hint': 'Ton téléphone retrouve ce PC après un redémarrage. Flitdrop démarre discrètement en arrière-plan, sans fenêtre. Tu peux changer ça dans les réglages.',
   'set.autostartHint': 'Ton téléphone retrouve ce PC après un redémarrage. Flitdrop démarre discrètement en arrière-plan, sans fenêtre.',
-  'ph.err.expired': 'Code expiré', 'ph.err.expiredMsg': 'Ce code a expiré, rescanne le nouveau code affiché sur l’ordinateur.',
   'err.pairingExpired': 'Ce code a expiré, rescanne le nouveau code affiché sur l’ordinateur.',
   'err.generic': 'Erreur {status}', 'err.internal': 'Erreur interne', 'err.notFound': 'Introuvable',
   // Flitdrop Pro (license.ts) : section des réglages, cartes, page du téléphone
@@ -809,7 +984,7 @@ const fr: Dict = {
   'pro.free': 'Gratuit : {n} fichiers par jour, gros fichiers compris, pleine vitesse, chiffrés de bout en bout.',
   'pro.buy': 'Passer à Pro · {price}',
   'pro.early': 'Prix de lancement pour toi : {early} jusqu’au {date}, puis {price}.',
-  'pro.once': 'Un seul paiement, sans abonnement. Prix final TTC affiché avant de payer, par Paddle, notre revendeur.',
+  'pro.once': 'Pour 5 ordinateurs. Prix final TTC affiché avant de payer, par Paddle, notre revendeur.',
   'pro.restore': 'J’ai déjà acheté',
   'pro.restore.hint': 'Entre l’adresse e-mail de ton achat : tu reçois un code pour débloquer ce PC.',
   'pro.restore.email': 'Adresse e-mail',
@@ -858,14 +1033,12 @@ const fr: Dict = {
   'clip.freeLimit': 'Version gratuite : les {n} derniers textes. Flitdrop Pro montre tout l’historique, images comprises.',
   'err.deviceLimit': 'En pause : la version gratuite garde un appareil de chaque sorte',
   'home.paused': 'En pause',
-  'ph.err.paused': 'Cet appareil est en pause',
-  'ph.err.pausedMsg': 'La version gratuite de Flitdrop garde un appareil de chaque sorte. Retire l’autre sur l’ordinateur, ou passe à Pro pour garder les deux.',
+  
   'err.dailyLimit': 'Limite du jour atteinte',
-  'ph.limit.msg': 'Tu as envoyé tes {n} fichiers gratuits aujourd’hui. Débloque Flitdrop Pro sur ton ordinateur ({price} à vie) pour envoyer le reste maintenant, ou reviens demain.',
-  'ph.limit.msgNoPrice': 'Tu as envoyé tes {n} fichiers gratuits aujourd’hui. Débloque Flitdrop Pro sur ton ordinateur pour envoyer le reste maintenant, ou reviens demain.',
-  'ph.limit.waiting.one': '{n} fichier en attente : il partira tout seul tant que cette page reste ouverte.',
-  'ph.limit.waiting.other': '{n} fichiers en attente : ils partiront tout seuls tant que cette page reste ouverte.',
-  'ph.limit.row': 'En attente',
+  
+  
+  
+  
   'srv.scDailyLimit': 'Limite du jour atteinte : {n} fichiers gratuits. Débloque Flitdrop Pro sur {pc}, ou réessaie demain.',
   'pro.card.used.title': 'Cet achat sert déjà sur 5 ordinateurs',
   'pro.card.used.body': 'Un achat de Flitdrop Pro marche sur 5 ordinateurs au maximum. Pour l’utiliser sur ce PC, passe par « J’ai déjà acheté » avec ton adresse e-mail.',
@@ -879,6 +1052,111 @@ const fr: Dict = {
 }
 
 const de: Dict = {
+  // page du téléphone
+  'ph.scan.title': 'Verbinde deinen Computer',
+  'ph.scan.lead': 'Öffne Flitdrop am Computer, klicke auf „Hinzufügen“ und scanne den QR-Code.',
+  'ph.scan.leadCode': 'Öffne Flitdrop am Computer, klicke auf „Hinzufügen“ und tippe den Code ein.',
+  'ph.paste.btn': 'Verbinden',
+  'ph.code.hint': 'Oder tippe den Code darunter ein',
+  'ph.code.invalid': 'Tippe die 6 Ziffern ein, die am Computer stehen.',
+  'ph.code.checking': 'Verbinde…',
+  'ph.code.wrong': 'Dieser Code gilt nicht mehr. Tippe den aktuellen ein.',
+  'ph.code.tooMany': 'Zu viele Versuche. Warte eine Minute und versuch es erneut.',
+  'ph.err.notFound': 'Computer nicht gefunden',
+  'ph.err.notFoundMsg': 'Öffne Flitdrop am Computer und bring dieses Telefon ins selbe WLAN.',
+  'ph.err.retry': 'Erneut versuchen',
+  'ph.err.autoRetry': 'Versucht es von selbst weiter…',
+  'ph.err.noWifi': 'Kein WLAN? Schalte den Hotspot dieses Telefons ein, verbinde den Computer damit und scanne den QR-Code erneut. Nichts geht über das Internet.',
+  'ph.err.forget': 'Diesen Computer vergessen',
+  'ph.forget.sure': 'Zum Vergessen erneut tippen',
+  'ph.err.revoked': 'Nicht mehr verbunden',
+  'ph.err.revokedMsg': 'Dieses Telefon wurde am Computer entfernt. Scanne den QR-Code, um zurückzukommen.',
+  'ph.err.wrongPc': 'Mit einem anderen Computer verbunden',
+  'ph.err.wrongPcMsg': 'Scanne den QR-Code dieses Computers, um ihn zu nutzen.',
+  'ph.err.notThisPc': 'Nicht der richtige Computer',
+  'ph.err.notThisPcMsg': 'Hier antwortet ein anderer Computer. Scanne den QR-Code deines Computers.',
+  'ph.err.expired': 'Code abgelaufen',
+  'ph.err.expiredMsg': 'Scanne den neuen Code am Computer.',
+  'ph.err.paused': 'Dieses Telefon pausiert',
+  'ph.err.pausedMsg': 'Flitdrop gratis behält ein Gerät je Art. Entferne das andere am Computer oder nutze beide mit Pro.',
+  'ph.altHint': 'Der Computer hat vielleicht eine neue Adresse. Versuche:',
+  'ph.reconnectVia': 'Über {host} verbinden',
+  'ph.state.ready': 'Bereit',
+  'ph.state.off': 'Wird gesucht…',
+  'ph.send': 'Senden',
+  'ph.send.one': 'Wird gesendet…',
+  'ph.send.many': 'Sende {a} von {b}',
+  'ph.send.keepOn': 'Lass den Bildschirm an.',
+  'ph.send.ok.one': 'Angekommen ✓',
+  'ph.send.ok.other': '{n} Dateien angekommen ✓',
+  'ph.send.arrived': 'Angekommen ✓',
+  'ph.send.empty': 'Leere Datei, nicht gesendet',
+  'ph.send.tooBig': 'Zu groß (höchstens {size})',
+  'ph.send.lost': 'Verbindung weg, geht gleich weiter…',
+  'ph.pick.photos': 'Fotos und Videos',
+  'ph.pick.files': 'Dateien',
+  'ph.text.open': 'Text schreiben oder einfügen',
+  'ph.text.placeholder': 'Hier schreiben oder einfügen',
+  'ph.text.hint': 'Er lässt sich am Computer gleich einfügen.',
+  'ph.text.tooLong': 'Dieser Text ist zu lang (höchstens 1 MB). Sende ihn als Datei.',
+  'ph.text.done': 'Bereit zum Einfügen ✓',
+  'ph.from': 'Von {name}',
+  'ph.f.files': 'Dateien',
+  'ph.more': 'Mehr zeigen',
+  'ph.feed.empty': 'Was du am Computer kopierst oder sendest, erscheint hier.',
+  'ph.recv.downloading': 'Wird empfangen…',
+  'ph.recv.done': 'Empfangen ✓',
+  'ph.recv.fileDone': 'Datei geladen ✓',
+  'ph.recv.dlFailed': 'Nicht angekommen. Zum Wiederholen tippen.',
+  'ph.recv.incomplete': 'Unvollständig. Zum Wiederholen tippen.',
+  'ph.clip.image': 'Kopiertes Bild',
+  'ph.clip.notShared': 'Dieser Computer behält Kopiertes für sich. Ändern kannst du das dort, in der Karte dieses Telefons.',
+  'ph.clip.disabled': 'Vom Computer gesendete Dateien erscheinen hier.',
+  'ph.img.hint': 'Halte das Bild gedrückt, um es zu sichern.',
+  'ph.menuInfo': 'Verbunden mit {name}. Alles ist Ende-zu-Ende-verschlüsselt.',
+  'ph.menu.theme': 'Design',
+  'ph.menu.lang': 'Sprache',
+  'ph.menu.speed': 'Geschwindigkeit testen',
+  'ph.menu.install': 'Zum Startbildschirm hinzufügen',
+  'ph.install.ios': 'Tippe auf Teilen (unter •••, falls du es nicht siehst), dann „Zum Home-Bildschirm“.',
+  'ph.install.android': 'Öffne das Browsermenü ⋮, dann „Zum Startbildschirm hinzufügen“.',
+  'ph.tip.safari': 'In Safari läuft es besser',
+  'ph.tip.app': 'Flitdrop gibt es auch als App',
+  'ph.tip.appGo': 'Laden',
+  'ph.tip.install': 'Behalte Flitdrop auf dem Startbildschirm',
+  'ph.limit.msg': 'Deine {n} kostenlosen Dateien für heute sind weg. Hol dir Pro am Computer ({price}, für immer), um den Rest jetzt zu senden.',
+  'ph.limit.msgNoPrice': 'Deine {n} kostenlosen Dateien für heute sind weg. Hol dir Pro am Computer, um den Rest jetzt zu senden.',
+  'ph.limit.waiting.one': '{n} Datei wartet. Sie geht morgen von selbst los, wenn diese Seite offen bleibt.',
+  'ph.limit.waiting.other': '{n} Dateien warten. Sie gehen morgen von selbst los, wenn diese Seite offen bleibt.',
+  'ph.limit.row': 'Wartet',
+  'ph.send.refused': 'Am Computer abgelehnt',
+  'ph.send.lostRetry': 'Verbindung verloren, versuche es erneut',
+  'common.undo': 'Rückgängig',
+  'common.keep': 'Behalten',
+  'secret.key': 'Zugangsschlüssel',
+  'secret.password': 'Passwort',
+  'secret.code': 'Code',
+  'secret.card': 'Bankkarte',
+  'secret.show': 'Anzeigen',
+  'secret.hide': 'Ausblenden',
+  'secret.removed.one': '{n} Passwort aus dem Verlauf entfernt',
+  'secret.removed.other': '{n} Passwörter aus dem Verlauf entfernt',
+  'clip.f.all': 'Alles',
+  'clip.f.links': 'Links',
+  'clip.f.images': 'Bilder',
+  'clip.f.texts': 'Texte',
+  'clip.f.secrets': 'Passwörter',
+  'clip.clearTitle': 'Alles löschen?',
+  'clip.clearAsk.one': '{n} kopiertes Element wird von diesem Computer entfernt.',
+  'clip.clearAsk.other': '{n} kopierte Elemente werden von diesem Computer entfernt.',
+  'clip.cleared.one': '{n} Element gelöscht',
+  'clip.cleared.other': '{n} Elemente gelöscht',
+  'clip.removed': 'Entfernt',
+  'clip.undoLate': 'Zu spät, schon gelöscht',
+  'set.maskSecrets': 'Passwörter und Schlüssel verdecken',
+  'set.maskSecretsHint': 'Ein Auge zum Ansehen, ein Klick zum Kopieren.',
+  'set.skipSecrets': 'Passwörter nie speichern',
+  'set.skipSecretsHint': 'Weder hier gespeichert noch an andere Geräte gesendet.',
   // ---------- 0.8 : fenêtre claire, aperçu, notifications ----------
   'home.add': 'Hinzufügen',
   'set.change': 'Ändern',
@@ -953,20 +1231,6 @@ const de: Dict = {
   'sc.enableHint': 'Dieser Weg ist nicht verschlüsselt: in öffentlichem WLAN ausschalten.',
   'help.need': 'Ein Problem, eine Idee?',
   'reset.short': 'Löscht verbundene Geräte, Verlauf und Wartendes.',
-  'pro.see': 'Entdecken',
-  'pro.sub': 'Einmal zahlen. Für immer behalten.',
-  'pro.t.free': 'Kostenlos',
-  'pro.t.files': 'Dateien pro Tag',
-  'pro.t.unlimited': 'Ohne Limit',
-  'pro.t.devices': 'Geräte',
-  'pro.t.one': 'Je eins',
-  'pro.t.all': 'Alle',
-  'pro.t.months': 'Fotos nach Monat sortiert',
-  'pro.t.push': 'Kopiertes wandert von selbst',
-  'pro.t.clips': 'Gemerkte Texte',
-  'pro.t.yes': 'Enthalten',
-  'pro.t.no': 'Nicht enthalten',
-  'pro.t.both': 'In beiden: volles Tempo, große Dateien, Suche, Verschlüsselung.',
   'pro.chip.trial.one': 'Test: {n} Tag',
   'pro.chip.trial.other': 'Test: {n} Tage',
   'pro.card.trial.passed': 'Schon {n} Dateien mit Flitdrop gesendet oder empfangen.',
@@ -1046,8 +1310,7 @@ const de: Dict = {
   'xfer.speed': '{pct} % · {speed}/s',
   'xfer.speedEta': '{pct} % · {speed}/s · noch {eta}',
   'outbox.sendingTo': 'An {name}: {progress}',
-  'ph.send.keepOn': 'Lass den Bildschirm an, bis es fertig ist.',
-  'ph.menu.speed': 'Geschwindigkeit testen',
+  
   'st.title': 'Geschwindigkeitstest',
   'st.intro': 'Misst das WLAN zwischen diesem Handy und {name} und wie schnell dieses Handy verschlüsselt. Keine Datei wird angerührt. Etwa 20 Sekunden.',
   'st.start': 'Test starten',
@@ -1223,7 +1486,7 @@ const de: Dict = {
   'welcome.skip': 'Später',
   'common.copied': 'Kopiert ✓',
   'common.copyFailed': 'Kopieren nicht möglich',
-  'common.close': 'Schließen',
+  'common.ok': 'OK', 'common.close': 'Schließen',
   'common.open': 'Öffnen',
   'up.filesReady.one': 'Datei bereit ✓',
   'up.filesReady.other': '{n} Dateien bereit ✓',
@@ -1274,102 +1537,100 @@ const de: Dict = {
   'toast.removedHint': 'Es kann diesem PC nichts mehr senden.',
   'toast.textQueued': 'Text bereitgestellt ✓',
   'toast.clipPushed': 'Zwischenablage gesendet ✓',
-  'toast.histCleared': 'Verlauf gelöscht',
   'toast.openFolderFailed': 'Ordner konnte nicht geöffnet werden',
-  'ph.brand': 'Flitdrop',
-  'ph.scan.title': 'Dieses Telefon mit deinem PC verbinden',
-  'ph.scan.lead': 'Öffne Flitdrop auf dem PC, klicke auf « Telefon koppeln » und scanne den QR-Code mit der Kamera.',
-  'ph.paste.hint': 'Vom Startbildschirm aus kannst du nicht scannen. Öffne am PC « Telefon koppeln » > « Kopplungslink kopieren » und füge ihn hier ein:',
-  'ph.paste.placeholder': 'Kopplungslink einfügen',
-  'ph.paste.btn': 'Verbinden',
-  'ph.paste.invalid': 'Ungültiger Kopplungslink',
-  'ph.code.hint': 'Oder tippe den 6-stelligen Code ein, der am PC unter dem QR-Code steht:',
-  'ph.code.invalid': 'Tippe die 6 Ziffern ein, die am PC stehen.',
-  'ph.code.checking': 'Verbinde…',
-  'ph.code.wrong': 'Falscher oder abgelaufener Code. Tippe den Code ein, der gerade am PC steht.',
-  'ph.code.tooMany': 'Zu viele Versuche. Warte eine Minute und tippe den Code dann erneut ein.',
-  'ph.scan.leadCode': 'Öffne Flitdrop auf dem PC und klicke auf « Telefon koppeln ». Tippe dann hier den 6-stelligen Code unter dem QR-Code ein.',
-  'ph.err.notFound': 'PC nicht gefunden',
-  'ph.err.noWifi': 'Kein gemeinsames WLAN? Schalte den persönlichen Hotspot dieses Handys ein, verbinde den PC damit und scanne den QR-Code des PCs erneut. Die Dateien gehen direkt vom Handy zum PC, nie über das Internet.',
-  'ph.err.notFoundMsg': 'Prüfe, ob Flitdrop auf dem PC geöffnet ist und dein Telefon im selben Wi-Fi ist.',
-  'ph.err.autoRetry': 'Flitdrop versucht es von selbst weiter: Sobald der PC wieder da ist, geht es weiter.',
-  'ph.err.retry': 'Erneut versuchen',
-  'ph.err.forget': 'Diesen PC vergessen',
-  'ph.err.revoked': 'Kopplung verweigert',
-  'ph.err.revokedMsg': 'Dieses Telefon wurde am PC entfernt. Scanne erneut einen QR-Code, um dich wieder zu verbinden.',
-  'ph.err.wrongPc': 'Mit einem anderen PC gekoppelt',
-  'ph.err.wrongPcMsg': 'Dieses Telefon ist mit einem anderen Flitdrop-PC gekoppelt. Scanne den QR-Code des richtigen PCs.',
-  'ph.err.notThisPc': 'Nicht der richtige PC',
-  'ph.err.notThisPcMsg': 'Ein anderer PC antwortet unter dieser Adresse. Scanne den QR-Code des gekoppelten PCs.',
-  'ph.altHint': 'Der PC hat vielleicht die Adresse gewechselt. Versuche:',
-  'ph.reconnectVia': 'Über {host} wieder verbinden',
-  'ph.title': 'Teilen',
-  'ph.connectedTo': 'Verbunden mit',
-  'ph.menuInfo': 'Dieses Telefon ist mit « {name} » gekoppelt. Übertragungen sind Ende-zu-Ende-verschlüsselt.',
-  'ph.install.title': 'Flitdrop zum Startbildschirm hinzufügen',
-  'ph.install.sub': 'Ein Tipp und es öffnet sich wie eine echte App, schon verbunden.',
-  'ph.install.add': 'Hinzufügen',
-  'ph.tab.send': 'Senden',
-  'ph.tab.text': 'Text',
-  'ph.tab.recv': 'Empfangen',
-  'ph.tab.clip': 'Verlauf',
-  'ph.send.title': 'Dateien wählen',
-  'ph.send.hint': 'Fotos, Videos, Dokumente. Sie landen im Flitdrop-Ordner des PCs.',
-  'ph.send.queued': 'In der Warteschlange…',
-  'ph.send.empty': 'Leere Datei, übersprungen',
-  'ph.send.tooBig': 'Zu groß (Grenze {size})',
-  'ph.send.progress': '{pct} % · {speed}/s',
-  'ph.send.lost': 'Verbindung verloren, wird fortgesetzt…',
-  'ph.send.arrived': 'An {name} zugestellt ✓',
-  'ph.send.refused': 'Auf dem PC abgelehnt',
-  'ph.send.lostRetry': 'Verbindung verloren, versuche es erneut',
-  'ph.send.failed': 'Senden fehlgeschlagen',
-  'ph.send.sending': 'Sende <b>{a}/{b}</b>…',
-  'ph.send.processed': '<b>{n}</b> Dateien verarbeitet',
-  'ph.text.placeholder': 'Füge deinen Text hier ein oder tippe ihn…',
-  'ph.text.count.one': '{n} Zeichen',
-  'ph.text.count.other': '{n} Zeichen',
-  'ph.text.btn': 'An PC senden',
-  'ph.text.tooLong': 'Dieser Text ist zu lang (höchstens 1 MB). Sende ihn lieber als Datei.',
-  'ph.text.sending': 'Sende…',
-  'ph.text.done': 'In der PC-Zwischenablage ✓',
-  'ph.text.hint': 'Der Text landet direkt in der Zwischenablage des PCs, bereit zum Einfügen.',
-  'ph.recv.textFrom': 'Text vom PC',
-  'ph.recv.copy': 'Kopieren',
-  'ph.recv.open': 'Öffnen',
-  'ph.recv.empty': 'Nichts in der Warteschlange.',
-  'ph.recv.emptyHint': 'Lege am PC eine Datei in Flitdrop ab, Tab « Senden », und sie erscheint hier.',
-  'ph.recv.copied': 'In deine Zwischenablage kopiert ✓',
-  'ph.recv.selectCopy': 'Markiere den Text, um ihn zu kopieren',
-  'ph.recv.downloading': 'Lade herunter…',
-  'ph.recv.done': 'Empfangen ✓',
-  'ph.recv.fileDone': 'Datei heruntergeladen ✓',
-  'ph.recv.dlFailed': 'Download fehlgeschlagen',
-  'ph.recv.incomplete': 'unvollständige Übertragung, versuche es erneut',
-  'ph.clip.receive': 'Empfangen',
-  'ph.clip.copiedPc': 'Auf dem PC kopiert',
-  'ph.clip.receivedFrom': 'Empfangen von {name}',
-  'ph.clip.copy': 'Kopieren',
-  'ph.clip.imgAvailable': 'Verfügbar in « Empfangen » ✓',
-  'ph.clip.imgFailed': 'Bild konnte nicht abgerufen werden',
-  'ph.clip.empty': 'Zwischenablage leer',
-  'ph.clip.emptyHint': 'Kopiere Text oder einen Link am PC: Es erscheint hier, bereit zum Einfügen auf diesem Telefon.',
-  'ph.clip.disabled': 'Verlauf deaktiviert',
-  'ph.clip.disabledHint': 'Aktiviere « Verlauf der Zwischenablage » in den Flitdrop-Einstellungen am PC.',
-  'ph.clip.notShared': 'Zwischenablage nicht geteilt',
-  'ph.clip.notSharedHint': 'Dieser PC teilt seine Zwischenablage nicht mit diesem Telefon. Öffne Flitdrop am PC, klicke auf dieses Telefon und schalte « Zwischenablage des PCs mit diesem Telefon teilen » ein.',
-  'ph.img.hint': 'Halte das Bild gedrückt, um es in deinen Fotos zu speichern.',
-  'ph.menu.title': 'Dieses Telefon',
-  'ph.menu.style': 'Stil',
-  'ph.menu.theme': 'Design',
-  'ph.menu.lang': 'Sprache',
-  'ph.menu.android': 'Android',
-  'ph.menu.install': 'Zum Startbildschirm hinzufügen',
-  'ph.menu.forget': 'Diesen PC vergessen',
-  'ph.menu.close': 'Schließen',
-  'ph.installSheet.title': 'Flitdrop wie eine App',
-  'ph.installSheet.ios': 'In Safari: Teilen-Button (das Quadrat mit einem Pfeil), dann « Zum Home-Bildschirm ». Das Flitdrop-Symbol erscheint wie eine App, mit deinem PC verbunden, ohne QR-Code erneut zu scannen.',
-  'ph.installSheet.android': 'In Chrome: Menü ⋮ oben rechts, dann « Zum Startbildschirm hinzufügen ». Das Flitdrop-Symbol erscheint wie eine App, mit deinem PC verbunden, ohne QR-Code erneut zu scannen.',
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
   'tray.open': 'Flitdrop öffnen',
   'tray.openFolder': 'Download-Ordner öffnen',
   'tray.autostart': 'Beim Sitzungsstart starten',
@@ -1484,8 +1745,7 @@ const de: Dict = {
   'autostart.label': 'Flitdrop beim Anmelden starten',
   'autostart.hint': 'Dein Telefon findet diesen PC nach einem Neustart wieder. Flitdrop startet unauffällig im Hintergrund, ohne Fenster. Du kannst das in den Einstellungen ändern.',
   'set.autostartHint': 'Dein Telefon findet diesen PC nach einem Neustart wieder. Flitdrop startet unauffällig im Hintergrund, ohne Fenster.',
-  'ph.err.expired': 'Code abgelaufen',
-  'ph.err.expiredMsg': 'Dieser Code ist abgelaufen. Scanne den neuen Code auf dem Computer.',
+  
   'err.pairingExpired': 'Dieser Code ist abgelaufen. Scanne den neuen Code auf dem Computer.',
   'err.badLink': 'Ungültiger Link',
   'err.requestExpired': 'Anfrage abgelaufen',
@@ -1509,7 +1769,7 @@ const de: Dict = {
   'pro.free': 'Kostenlos: {n} Dateien pro Tag, auch große Dateien, volle Geschwindigkeit, Ende-zu-Ende-verschlüsselt.',
   'pro.buy': 'Pro holen · {price}',
   'pro.early': 'Startpreis für dich: {early} bis zum {date}, danach {price}.',
-  'pro.once': 'Eine Zahlung, kein Abo. Endpreis inkl. Steuern vor der Zahlung, über Paddle, unseren Wiederverkäufer.',
+  'pro.once': 'Für 5 Computer. Endpreis inkl. Steuern vor der Zahlung, über Paddle, unseren Wiederverkäufer.',
   'pro.restore': 'Ich habe schon gekauft',
   'pro.restore.hint': 'Gib die E-Mail-Adresse deines Kaufs ein: Du bekommst einen Code, um diesen PC freizuschalten.',
   'pro.restore.email': 'E-Mail-Adresse',
@@ -1558,14 +1818,12 @@ const de: Dict = {
   'clip.freeLimit': 'Kostenlose Version: die letzten {n} Texte. Flitdrop Pro zeigt den ganzen Verlauf, samt Bildern.',
   'err.deviceLimit': 'Pausiert: Die kostenlose Version behält ein Gerät jeder Art',
   'home.paused': 'Pausiert',
-  'ph.err.paused': 'Dieses Gerät ist pausiert',
-  'ph.err.pausedMsg': 'Die kostenlose Version von Flitdrop behält ein Gerät jeder Art. Entferne das andere am Computer oder hol dir dort Pro, um beide zu nutzen.',
+  
   'err.dailyLimit': 'Tageslimit erreicht',
-  'ph.limit.msg': 'Du hast heute deine {n} kostenlosen Dateien gesendet. Schalte Flitdrop Pro auf deinem Computer frei ({price} auf Lebenszeit), um den Rest jetzt zu senden, oder komm morgen wieder.',
-  'ph.limit.msgNoPrice': 'Du hast heute deine {n} kostenlosen Dateien gesendet. Schalte Flitdrop Pro auf deinem Computer frei, um den Rest jetzt zu senden, oder komm morgen wieder.',
-  'ph.limit.waiting.one': '{n} Datei wartet: Sie geht von selbst los, solange diese Seite offen bleibt.',
-  'ph.limit.waiting.other': '{n} Dateien warten: Sie gehen von selbst los, solange diese Seite offen bleibt.',
-  'ph.limit.row': 'Wartet',
+  
+  
+  
+  
   'srv.scDailyLimit': 'Tageslimit erreicht: {n} kostenlose Dateien. Schalte Flitdrop Pro auf {pc} frei, oder versuch es morgen nochmal.',
   'pro.card.used.title': 'Dieser Kauf wird schon auf 5 Computern genutzt',
   'pro.card.used.body': 'Ein Kauf von Flitdrop Pro gilt für höchstens 5 Computer. Um ihn auf diesem PC zu nutzen, geh über „Ich habe schon gekauft“ mit deiner E-Mail-Adresse.',

@@ -129,6 +129,7 @@ const USAGE = {
       'clip_send',
       'clip_open',
       'clip_synced',
+      'clip_undo',
       'folder_open',
       'folder_change',
       'help_seen',

@@ -88,7 +88,11 @@ test('config : réglages publics quand tout est là, aucun secret, prix de lance
     // pays inconnu : prix de secours, sans appel à Paddle
     price: { currency: 'EUR', display: '5,99 €', displayEarly: '3,00 €' },
     storeEnabled: false,
+    apps: { ios: null, android: null },
   })
+  // une app en vente : son adresse, et seulement celle d'un magasin officiel
+  const apps = await call(configRoute, null, { method: 'GET', env: sandboxEnv({ APP_IOS_URL: 'https://apps.apple.com/app/id1', APP_ANDROID_URL: 'https://exemple.com/app' }) })
+  assert.deepEqual(apps.body.apps, { ios: 'https://apps.apple.com/app/id1', android: null })
   assert.equal(paddleCalls().length, 0)
   assert.match(r.headers.get('cache-control'), /max-age=60/)
   assertNoSecretLeak(assert, r.text)

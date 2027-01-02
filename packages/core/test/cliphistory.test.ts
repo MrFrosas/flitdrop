@@ -26,6 +26,8 @@ function cfgWith(maxItems: number, maxDays: number): Config {
     clipHistoryEnabled: true,
     clipHistoryMaxItems: maxItems,
     clipHistoryMaxDays: maxDays,
+    clipMaskSecrets: true,
+    clipSkipSecrets: false,
     theme: 'system',
     skin: 'auto',
     lang: 'auto',
@@ -87,6 +89,42 @@ describe('ClipHistory', () => {
     expect(h.list()[0]!.text.length).toBe(4000)
     const huge = h.add('b'.repeat(3_000_000), 'pc', cfg)
     expect(h.get(huge!.id)?.text.length).toBe(1_000_000)
+  })
+
+  it('tout effacer s’annule : tout revient, dans l’ordre', () => {
+    const h = freshHistory()
+    const cfg = cfgWith(200, 7)
+    for (const t of ['un', 'deux', 'trois']) h.add(t, 'pc', cfg)
+    const before = h.list().map((e) => e.text)
+    expect(h.clear()).toBe(3)
+    expect(h.size()).toBe(0)
+    expect(h.restore()).toBe(3)
+    expect(h.list().map((e) => e.text)).toEqual(before)
+    // une seule fois
+    expect(h.restore()).toBe(0)
+    // effacé pour de bon : rien à rendre
+    h.clear(true)
+    expect(h.restore()).toBe(0)
+    expect(h.size()).toBe(0)
+  })
+
+  it('un texte copié après l’effacement reste, et reste devant', () => {
+    const h = freshHistory()
+    const cfg = cfgWith(200, 7)
+    h.add('ancien', 'pc', cfg)
+    h.clear()
+    h.add('nouveau', 'pc', cfg)
+    expect(h.restore()).toBe(1)
+    expect(h.list().map((e) => e.text).sort()).toEqual(['ancien', 'nouveau'])
+  })
+
+  it('retire les mots de passe déjà gardés, et eux seuls', () => {
+    const h = freshHistory()
+    const cfg = cfgWith(200, 7)
+    h.add('Chaton-Bleu42!', 'pc', cfg)
+    h.add('Liste de courses : pain, lait', 'pc', cfg)
+    expect(h.removeSecrets()).toBe(1)
+    expect(h.list().map((e) => e.text)).toEqual(['Liste de courses : pain, lait'])
   })
 
   it('applique la rétention par nombre d’éléments', () => {

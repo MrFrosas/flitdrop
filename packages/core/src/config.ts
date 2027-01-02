@@ -43,6 +43,10 @@ export interface Config {
   clipHistoryEnabled: boolean
   clipHistoryMaxItems: number
   clipHistoryMaxDays: number
+  // mots de passe, clés et codes copiés : affichés masqués (un oeil les montre)
+  clipMaskSecrets: boolean
+  // … ou pas gardés du tout, ni envoyés aux autres appareils (coupé par défaut)
+  clipSkipSecrets: boolean
   // apparence de l'interface PC : suit l'OS, ou forcée claire/sombre.
   theme: 'system' | 'light' | 'dark'
   // style de l'interface : 'auto' suit l'OS réel (Apple sur Mac, Windows sur
@@ -267,6 +271,8 @@ export function loadConfig(home: string): Config {
     clipHistoryEnabled: stored.clipHistoryEnabled !== false,
     clipHistoryMaxItems: clampInt(stored.clipHistoryMaxItems, 10, CLIP_MAX_ITEMS, 200),
     clipHistoryMaxDays: clampInt(stored.clipHistoryMaxDays, 1, 90, 7),
+    clipMaskSecrets: stored.clipMaskSecrets !== false,
+    clipSkipSecrets: stored.clipSkipSecrets === true,
     theme: stored.theme === 'light' || stored.theme === 'dark' ? stored.theme : 'system',
     skin: stored.skin === 'apple' || stored.skin === 'windows' ? stored.skin : 'auto',
     lang: stored.lang === 'fr' || stored.lang === 'en' || stored.lang === 'de' ? stored.lang : 'auto',

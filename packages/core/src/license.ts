@@ -135,7 +135,14 @@ export type CheckoutWhere = 'limit' | 'trial' | 'settings'
 // ---------- configuration du serveur ----------
 
 /** Configuration publique de /api/license/config, nettoyée. */
+export interface PhoneApps {
+  ios: string | null
+  android: string | null
+}
+
 export interface RemoteConfig {
+  /** apps pour téléphone en vente, sinon null */
+  apps: PhoneApps
   enabled: boolean
   launchedAt: string | null
   /** le serveur a une remise de lancement (earlyDiscountId) */
@@ -208,7 +215,15 @@ export function sanitizeRemoteConfig(raw: unknown): RemoteConfig | null {
     price: localPrice(r.price),
     storeEnabled: r.storeEnabled === true,
     playEnabled: r.playEnabled === true,
+    apps: phoneApps(r.apps),
   }
+}
+
+/** Pages des apps pour téléphone : seulement celles des deux magasins. */
+function phoneApps(raw: unknown): PhoneApps {
+  const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>
+  const url = (v: unknown, host: string) => (typeof v === 'string' && v.length <= 200 && v.startsWith(`https://${host}/`) ? v : null)
+  return { ios: url(r.ios, 'apps.apple.com'), android: url(r.android, 'play.google.com') }
 }
 
 /** Version « a.b.c » d'avant Flitdrop Pro ? « unknown » : config plus
@@ -1293,6 +1308,11 @@ export class License {
 
   private currency(): string {
     return currencyFor(this.o.systemLocale ?? Intl.DateTimeFormat().resolvedOptions().locale)
+  }
+
+  /** Apps pour téléphone en vente (proposées par la page du téléphone). */
+  phoneApps(): PhoneApps {
+    return this.remote()?.apps ?? { ios: null, android: null }
   }
 
   /** Prix affichés : ceux du serveur, sinon ceux de l'app. */

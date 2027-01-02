@@ -3,6 +3,7 @@ import path from 'node:path'
 import { randomToken } from './crypto.js'
 import { readJsonSafe } from './safefile.js'
 import type { Config } from './config.js'
+import { secretKind, type SecretKind } from './secrets.js'
 
 export interface ClipImage {
   /** fichier PNG complet sur le disque (~/.flitdrop/clipimg/<id>.png) */
@@ -34,7 +35,12 @@ export interface ClipEntry {
   source: string
   image?: ClipImage
 }
-export type ClipPublic = Omit<ClipEntry, 'image'> & { image?: { thumb: string; w: number; h: number } }
+/** `secret` : clé, mot de passe, code… à ne pas afficher en clair. Calculé à la
+ *  lecture (jamais écrit) : vaut aussi pour ce qui était déjà gardé. */
+export type ClipPublic = Omit<ClipEntry, 'image'> & { image?: { thumb: string; w: number; h: number }; secret?: SecretKind }
+
+/** Temps laissé pour revenir sur « Tout effacer » (le message en montre un peu moins). */
+export const UNDO_MS = 15_000
 
 /** Le plus d'éléments que l'on peut garder. */
 export const CLIP_MAX_ITEMS = 3000
@@ -58,6 +64,11 @@ export class ClipHistory {
   private timer: ReturnType<typeof setTimeout> | null = null
   private writing = false
   private dirty = false
+  // ce qui vient d'être effacé, encore récupérable quelques secondes : hors de la
+  // liste (et du disque, pour la liste), les fichiers partent à la fin du délai
+  private trash: ClipEntry[] = []
+  private trashTimer: ReturnType<typeof setTimeout> | null = null
+  private secrets = new WeakMap<ClipEntry, SecretKind | 'no'>()
   /** Augmente à chaque changement de la liste (ajout, remontée, retrait,
    *  purge) : le téléphone qui a déjà cette version reçoit « rien de neuf ». */
   version = 0
@@ -73,7 +84,34 @@ export class ClipHistory {
         .filter((e) => e && typeof e.text === 'string' && typeof e.id === 'string')
         .map((e) => ({ ...e, kind: e.kind === 'image' ? ('image' as const) : ('text' as const) }))
       this.slim()
+      this.sweep()
     }
+  }
+
+  /** Fichiers sans élément dans la liste : Flitdrop a été coupé pendant le délai
+   *  d'annulation. Ce qui a été effacé l'est pour de bon. */
+  private sweep(): void {
+    const known = new Set(this.entries.map((e) => e.id))
+    for (const dir of [this.imgDir, this.txtDir]) {
+      let names: string[] = []
+      try {
+        names = fs.readdirSync(dir)
+      } catch {
+        continue
+      }
+      for (const n of names) {
+        const id = /^([\w-]+)\.(?:png|mini|txt)$/.exec(n)?.[1]
+        if (id && !known.has(id)) fs.unlink(path.join(dir, n), () => {})
+      }
+    }
+  }
+
+  /** Clé, mot de passe, code ? Retenu par élément (le texte ne change jamais). */
+  private secretOf(e: ClipEntry): SecretKind | undefined {
+    if (e.kind !== 'text') return undefined
+    let k = this.secrets.get(e)
+    if (!k) this.secrets.set(e, (k = (e.long ? null : secretKind(e.text)) ?? 'no'))
+    return k === 'no' ? undefined : k
   }
 
   /** Historique d'une version d'avant : miniatures et textes longs sortent de
@@ -218,16 +256,54 @@ export class ClipHistory {
   remove(id: string): boolean {
     const entry = this.entries.find((e) => e.id === id)
     if (!entry) return false
-    this.entries = this.entries.filter((e) => e.id !== id)
-    this.deleteFiles(entry)
-    this.persist()
+    this.discard([entry])
     return true
   }
 
-  clear(): void {
-    for (const e of this.entries) this.deleteFiles(e)
-    this.entries = []
+  /** Efface tout. Récupérable quelques secondes (`restore`), sauf `now`. */
+  clear(now = false): number {
+    const n = this.entries.length
+    this.discard(this.entries)
+    if (now) this.emptyTrash()
+    return n
+  }
+
+  /** Retire les clés et mots de passe déjà gardés (option « ne pas garder »). */
+  removeSecrets(): number {
+    const gone = this.entries.filter((e) => this.secretOf(e))
+    if (gone.length > 0) this.discard(gone)
+    return gone.length
+  }
+
+  private discard(gone: ClipEntry[]): void {
+    this.emptyTrash()
+    const ids = new Set(gone)
+    this.trash = gone
+    this.entries = this.entries.filter((e) => !ids.has(e))
+    if (gone.length > 0) {
+      this.trashTimer = setTimeout(() => this.emptyTrash(), UNDO_MS)
+      this.trashTimer.unref?.()
+    }
     this.persist()
+  }
+
+  /** Annule le dernier effacement. Renvoie le nombre d'éléments revenus. */
+  restore(): number {
+    const back = this.trash
+    if (this.trashTimer) clearTimeout(this.trashTimer)
+    this.trashTimer = null
+    this.trash = []
+    if (back.length === 0) return 0
+    this.entries = [...this.entries, ...back].sort((a, b) => Date.parse(b.ts) - Date.parse(a.ts))
+    this.persist()
+    return back.length
+  }
+
+  private emptyTrash(): void {
+    if (this.trashTimer) clearTimeout(this.trashTimer)
+    this.trashTimer = null
+    for (const e of this.trash) this.deleteFiles(e)
+    this.trash = []
   }
 
   purge(cfg: Config): void {
@@ -274,8 +350,10 @@ export class ClipHistory {
     return this.entries.slice(0, n).map((e) => this.pub(e, thumbUrl))
   }
 
-  private pub({ image, ...e }: ClipEntry, thumbUrl?: (id: string) => string): ClipPublic {
-    if (e.kind !== 'image' || !image) return e
+  private pub(entry: ClipEntry, thumbUrl?: (id: string) => string): ClipPublic {
+    const { image, ...e } = entry
+    const secret = this.secretOf(entry)
+    if (e.kind !== 'image' || !image) return secret ? { ...e, secret } : e
     let thumb = thumbUrl?.(e.id)
     if (thumb === undefined) {
       const t = this.thumb(e.id)
@@ -341,6 +419,7 @@ export class ClipHistory {
 
   /** Fermeture : ce qui attendait est écrit tout de suite. */
   async flush(): Promise<void> {
+    this.emptyTrash()
     if (this.timer) clearTimeout(this.timer)
     this.timer = null
     while (this.writing) await new Promise((r) => setTimeout(r, 10))

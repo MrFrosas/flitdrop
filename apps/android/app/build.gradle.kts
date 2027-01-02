@@ -22,8 +22,8 @@ android {
         applicationId = "app.flitdrop.android"
         minSdk = 26
         targetSdk = 37
-        versionCode = 2
-        versionName = "0.8.1"
+        versionCode = 3
+        versionName = "0.8.3"
     }
     androidResources { localeFilters += listOf("en", "fr", "de") }
     signingConfigs {

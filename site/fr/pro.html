@@ -35,7 +35,7 @@
   <meta name="twitter:image" content="https://flitdrop.com/assets/og-fr.jpg">
 
   <link rel="stylesheet" href="/style.css?v=47452798f5">
-  <link rel="stylesheet" href="/home.css?v=40af807055">
+  <link rel="stylesheet" href="/home.css?v=b2c3b63a73">
 
   <script>
     // Page anglaise ouverte par un francophone ou un germanophone (lien de l'app
@@ -57,7 +57,7 @@
     })();
   </script>
   <!-- avant js/analytics.js : lit ?claim= puis le retire de l'adresse, avant toute mesure -->
-  <script src="/js/pro.js?v=c083987b13"></script>
+  <script src="/js/pro.js?v=5da34b537d"></script>
   <script async src="/js/analytics.js?v=78ffe4ce06"></script>
   <script defer src="/js/doc.js?v=cb56b2bdef"></script>
   <script defer src="/js/i18n-data.js?v=5945aba093"></script>
@@ -183,33 +183,35 @@
   </header>
 
   <main id="main">
-    <!-- OFFRE ET ACHAT -->
-    <section class="section sky pro-top" id="top">
-      <div class="section-head">
-        <p class="eyebrow">Flitdrop Pro</p>
-        <h1 class="display">Envoyez autant que vous voulez, à vie</h1>
-        <p class="section-sub">Flitdrop reste gratuit, tous les jours. Pro lève la limite quotidienne et ajoute quelques conforts, pour un seul paiement.</p>
+    <!-- OFFRE ET PAIEMENT : trois images, le prix, le formulaire. Venu de l'app
+         (html.pay, posé par js/pro.js), le reste de la page est caché et le
+         formulaire de Paddle s'ouvre tout seul. -->
+    <section class="section pay-room" id="top">
+      <div class="pay-top">
+      <div class="pay-see">
+        <h1 class="display">Tout, sans limite</h1>
+        <ul class="pay-perks">
+          <li><span class="pay-pic pay-files" aria-hidden="true"><img src="/assets/world/f-doc.webp" alt="" loading="eager"><img src="/assets/world/f-video.webp" alt="" loading="eager"><img src="/assets/world/f-photo.webp" alt="" loading="eager"><img src="/assets/world/f-zip.webp" alt="" loading="eager"><img src="/assets/world/f-pdf.webp" alt="" loading="eager"></span><span class="pay-say"><b>Fichiers illimités</b><small>au lieu de 10 par jour</small></span></li>
+          <li><span class="pay-pic pay-devices" aria-hidden="true"><img src="/assets/art/windows.webp" alt="" loading="eager"><img src="/assets/art/ios.webp" alt="" loading="eager"><img src="/assets/art/mac.webp" alt="" loading="eager"><img src="/assets/art/android.webp" alt="" loading="eager"></span><span class="pay-say"><b>Tous vos appareils</b><small>au lieu d’un de chaque</small></span></li>
+          <li><span class="pay-pic pay-copy" aria-hidden="true"><img src="/assets/art/mac.webp" alt="" loading="eager"><img src="/assets/world/f-text.webp" alt="" class="fly" loading="eager"><img src="/assets/art/windows.webp" alt="" loading="eager"></span><span class="pay-say"><b>Copiez ici, collez là-bas</b><small>tout seul</small></span></li>
+        </ul>
       </div>
 
-      <div class="pro-row" aria-hidden="true"><img src="/assets/art/ios.webp" alt="" width="640" height="640"><img class="pro-gem" src="/assets/world/gem-pro.webp" alt="" width="560" height="560"><img src="/assets/art/windows.webp" alt="" width="640" height="640"></div>
-
-      <div class="pro-buy" id="buy">
-        <p class="pro-price"><span class="pro-price-amount" id="proPrice"><span data-i18n="pro.price">5,99 €</span></span> <span class="pro-price-tax" id="proTax">TTC</span></p>
-        <p class="pro-price-note">Un seul paiement, à vie. Sans abonnement.</p>
-        <ul class="pro-checks">
-          <li>Toutes les futures mises à jour incluses</li>
-          <li>Jusqu'à 5 de vos ordinateurs</li>
-          <li>Remboursé sous 14 jours, sans question</li>
-        </ul>
+      <div class="pay-card" id="buy">
+        <div class="pay-head">
+          <img src="/assets/art/gem.webp" alt="" width="56" height="56">
+          <p><b>Flitdrop Pro</b><small>Un seul paiement, à vie</small></p>
+          <p class="pay-price"><strong id="proPrice"><span data-i18n="pro.price">5,99 €</span></strong><small id="proTax">TTC</small></p>
+        </div>
 
         <div class="pro-state" aria-live="polite">
-          <p class="pro-msg" id="proFromWeb">Le plus simple est d'acheter depuis l'application Flitdrop de votre ordinateur : après le paiement, elle se débloque toute seule.</p>
-          <p class="pro-msg" id="proFromApp" hidden>Après le paiement, retournez dans Flitdrop : il se débloque tout seul.</p>
           <p class="pro-msg pro-msg--soon" id="proSoon" hidden><strong>Bientôt disponible.</strong> Flitdrop Pro n'est pas encore en vente. D'ici là, tout Flitdrop reste gratuit.</p>
           <div class="pro-ready" id="proReady" hidden>
             <p class="pro-early" id="proEarly" hidden>Prix de lancement pour les premiers utilisateurs, jusqu'au {date}. Ensuite, Flitdrop Pro coûte {price}.</p>
+            <div class="pay-frame" id="payFrame" hidden></div>
+            <p class="pay-sum" id="paySum" hidden>Prix {a} + taxes {b} = {c}</p>
             <button type="button" class="btn btn-primary btn-lg pro-cta" id="proBuy">Débloquer à vie</button>
-            <p class="pro-after" id="proAfterWeb">Vous achetez ici ? Ensuite, dans Flitdrop, choisissez « J'ai déjà acheté » et entrez le même e-mail.</p>
+            <p class="pro-after" id="proAfterWeb">Ensuite, dans Flitdrop, choisissez « J’ai déjà acheté » et entrez le même e-mail.</p>
           </div>
           <div class="pro-msg pro-msg--ok" id="proDone" hidden tabindex="-1">
             <p class="pro-done-title">C'est fait !</p>
@@ -219,11 +221,8 @@
           <p class="pro-msg pro-msg--err" id="proError" hidden>La fenêtre de paiement ne s'est pas ouverte. Vérifiez votre connexion et réessayez. Si cela bloque encore, écrivez à <a href="mailto:contact@flitdrop.com">contact@flitdrop.com</a>.</p>
         </div>
 
-        <div class="pro-actions" id="proGet">
-          <a class="btn btn-ghost btn-lg" href="https://github.com/MrFrosas/flitdrop/releases/latest" target="_blank" rel="noopener" data-dl="auto">Télécharger Flitdrop</a>
-        </div>
-
-        <p class="pro-fine">Le paiement passe par Paddle, notre revendeur : c'est Paddle qui vous vend la licence, encaisse le paiement et envoie le reçu. Le prix final, taxes comprises, est affiché avant de payer. <a href="/fr/terms">Conditions de vente</a> · <a href="/fr/refund">Remboursement et rétractation</a> · <a href="/fr/refund#withdraw" data-i18n="withdraw.open">Renoncer au contrat ici</a></p>
+        <p class="pro-fine"><span>Remboursé sous 14 jours, sans question.</span> <a href="/fr/terms">Conditions de vente</a> · <a href="/fr/refund">Remboursement et rétractation</a> · <a href="/fr/refund#withdraw" data-i18n="withdraw.open">Renoncer au contrat ici</a></p>
+      </div>
       </div>
     </section>
 

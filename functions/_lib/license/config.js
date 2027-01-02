@@ -213,6 +213,17 @@ export function readLicenseEnv(env, request) {
 // = "1") ? Sinon l'app du Store reste gratuite et sans limite, tant que sa fiche ne
 // déclare pas l'achat intégré.
 // playEnabled : l'app Android peut-elle vendre Pro (compte de service Google réglé) ?
+// Apps pour téléphone, une fois en vente : l'adresse de leur page (APP_IOS_URL,
+// APP_ANDROID_URL dans Cloudflare). La page du téléphone les propose alors.
+// Seuls les deux magasins officiels sont acceptés.
+function phoneApps(env) {
+  const url = (name, host) => {
+    const v = str(env, name)
+    return v.startsWith(`https://${host}/`) && v.length <= 200 ? v : null
+  }
+  return { ios: url('APP_IOS_URL', 'apps.apple.com'), android: url('APP_ANDROID_URL', 'play.google.com') }
+}
+
 export function publicConfig(env, request, price) {
   const cfg = readLicenseEnv(env, request)
   const common = {
@@ -222,6 +233,7 @@ export function publicConfig(env, request, price) {
     displayPriceEarly: DISPLAY_PRICE_EARLY,
     price: price || fallbackPrice(countryOf(request)),
     storeEnabled: !!env && env.STORE_ENABLED === '1',
+    apps: phoneApps(env),
   }
   if (!cfg.enabled) {
     return {

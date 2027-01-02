@@ -33,6 +33,7 @@ import { NonceCache, openFreshJSON, sealJSON, randomToken } from './crypto.js'
 import { freePart, sealFromFile, stopSealPool } from './sealpool.js'
 import { createClipboardText, type ClipboardTextBackend } from './clip.js'
 import { ClipHistory, CLIP_MAX_ITEMS } from './cliphistory.js'
+import { secretKind } from './secrets.js'
 import { TransferActivity } from './activity.js'
 import { HOST_ACTIONS, type HostAction, type HostPatch, type HostState } from './host.js'
 import { repairProfiles, type FirewallStatus, type RepairResult } from './firewall.js'
@@ -94,6 +95,8 @@ const SETTINGS_KEYS = [
   'clipboardAutoPush',
   'clipHistoryEnabled',
   'clipHistoryMaxItems',
+  'clipMaskSecrets',
+  'clipSkipSecrets',
   'clipHistoryMaxDays',
   'theme',
   'skin',
@@ -662,6 +665,9 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
     const paused = pausedIds()
     return devices.listPublic().filter((d) => d.status === 'active' && !paused.has(d.id))
   }
+  // ce que ce téléphone a envoyé lui-même porte son nom dans le presse-papiers ;
+  // deux appareils du même nom : on ne peut pas trancher, la page montre tout
+  const soleName = (dev: { name: string }): string => (devices.listPublic().filter((d) => d.status === 'active' && d.name === dev.name).length === 1 ? dev.name : '')
   const activePhones = () => activeDevices().filter((d) => !d.computer)
   // Téléphone proposé par défaut pour un envoi du PC : le dernier choisi,
   // sinon le dernier téléphone vu. 'all' seulement si on l'a choisi.
@@ -927,7 +933,7 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
       try {
         await clientFor(d).client.sendText(text, mode)
         transferOk('pc_to_phone', mode === 'clip' ? 'clipboard' : 'text')
-        if (!quiet) history.add({ dir: 'out', kind: mode === 'clip' ? 'clip' : 'text', preview: text.slice(0, 160), deviceId: id, deviceName: d.name, status: 'ok' })
+        if (!quiet) history.add({ dir: 'out', kind: mode === 'clip' ? 'clip' : 'text', preview: cfg.clipSkipSecrets && secretKind(text) ? '' : text.slice(0, 160), deviceId: id, deviceName: d.name, status: 'ok' })
         hub.broadcast('history-changed', {})
         return true
       } catch {
@@ -1020,6 +1026,8 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
     // lien d'appairage ou adresse du Raccourci copiés depuis Flitdrop : ils
     // portent une clé, jamais gardés dans l'historique ni envoyés aux téléphones
     if (looksLikeFlitdropSecret(text)) return false
+    // « ne pas garder les mots de passe » : rien n'est noté, rien ne part
+    if (cfg.clipSkipSecrets && secretKind(text)) return false
     if (cfg.clipHistoryEnabled && clipHistory.add(text, 'pc', cfg)) {
       hub.broadcast('cliphistory-changed', {})
     }
@@ -1028,7 +1036,7 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
     if (to !== null) {
       outbox.addText(text, 'clipboard', to)
       hub.broadcast('outbox-changed', {})
-      hub.broadcast('clip-autopushed', { preview: text.slice(0, 120) })
+      hub.broadcast('clip-autopushed', { preview: cfg.clipMaskSecrets && secretKind(text) ? '••••••••' : text.slice(0, 120) })
     }
     const computers = clipComputers()
     for (const id of computers) void sendTextTo(id, text, 'clip', true)
@@ -1593,6 +1601,8 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
             `${os.hostname().split('.')[0]}.local:${actualPort}`,
           ],
           features: PHONE_FEATURES,
+          // l'app de ce téléphone, si elle est en vente
+          apps: license.phoneApps(),
         },
         aad(dev.id, 'hello:res')
       ),
@@ -1789,13 +1799,14 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
       )
       if (!copied && lastClip === text) lastClip = before
     }
-    if (cfg.clipHistoryEnabled && clipHistory.add(text, dev.name, cfg)) {
+    const unkept = cfg.clipSkipSecrets && secretKind(text) !== null
+    if (!unkept && cfg.clipHistoryEnabled && clipHistory.add(text, dev.name, cfg)) {
       hub.broadcast('cliphistory-changed', {})
     }
     history.add({
       dir: 'in',
       kind: mode === 'clip' ? 'clip' : 'text',
-      preview: text.slice(0, 160),
+      preview: unkept ? '' : text.slice(0, 160),
       deviceId: dev.id,
       deviceName: dev.name,
       status: 'ok',
@@ -1855,7 +1866,7 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
     }
     const v = outboxTag()
     const body: Record<string, unknown> =
-      payload.since === v ? { unchanged: true, v } : { desktopName: cfg.deviceName, items: outbox.listForPhone(dev.id), v }
+      payload.since === v ? { unchanged: true, v } : { desktopName: cfg.deviceName, items: outbox.listForPhone(dev.id), mask: cfg.clipMaskSecrets, v }
     // limite du jour (gratuit seulement) : le téléphone reprend tout seul ce
     // qui attend dès qu'elle se rouvre (Pro débloqué, lendemain)
     const quota = license.quota()
@@ -1876,7 +1887,7 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
     const on = cfg.clipHistoryEnabled && shared
     // `enabled` faux pour un téléphone sans partage : une page plus ancienne
     // affiche alors une liste vide, jamais l'historique
-    const body = payload.since === v ? { unchanged: true, v } : { enabled: on, shared, items: on ? clipView(200) : [], v }
+    const body = payload.since === v ? { unchanged: true, v } : { enabled: on, shared, items: on ? clipView(200) : [], mask: cfg.clipMaskSecrets, me: soleName(dev), v }
     res.json({ p: sealJSON(key, body, aad(dev.id, 'cliphistory:res')) })
   })
 
@@ -2285,8 +2296,9 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
     // comme depuis la page du téléphone : pas renvoyé aux téléphones comme une
     // copie faite sur le PC, et noté au nom de l'iPhone
     if (copied) lastClip = text
-    if (cfg.clipHistoryEnabled && clipHistory.add(text, dev.name, cfg)) hub.broadcast('cliphistory-changed', {})
-    history.add({ dir: 'in', kind: 'clip', preview: text.slice(0, 160), deviceId: dev.id, deviceName: dev.name, status: 'ok' })
+    const unkept = cfg.clipSkipSecrets && secretKind(text) !== null
+    if (!unkept && cfg.clipHistoryEnabled && clipHistory.add(text, dev.name, cfg)) hub.broadcast('cliphistory-changed', {})
+    history.add({ dir: 'in', kind: 'clip', preview: unkept ? '' : text.slice(0, 160), deviceId: dev.id, deviceName: dev.name, status: 'ok' })
     hub.broadcast('text-received', { deviceName: dev.name, mode: 'clip', copied, text: text.slice(0, 32_000) })
     devices.touch(dev.id)
     transferOk('phone_to_pc', 'clipboard')
@@ -2302,7 +2314,7 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
     // mot de passe marqué par un gestionnaire : rien ne part, rien n'est noté
     if (concealed()) return res.type('text/plain; charset=utf-8').send('')
     const text = await clip.read().catch(() => '')
-    history.add({ dir: 'out', kind: 'clip', preview: text.slice(0, 160), deviceId: dev.id, deviceName: dev.name, status: 'ok' })
+    history.add({ dir: 'out', kind: 'clip', preview: cfg.clipSkipSecrets && secretKind(text) ? '' : text.slice(0, 160), deviceId: dev.id, deviceName: dev.name, status: 'ok' })
     devices.touch(dev.id)
     if (text) transferOk('pc_to_phone', 'clipboard')
     res.type('text/plain; charset=utf-8').send(text)
@@ -2396,6 +2408,8 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
         clipAsk: !cfg.clipAutoAsked && license.fullFeatures() && activeDevices().length > 0 && (!cfg.clipboardAutoPush || devices.computers().some((d) => !d.clipShare)),
         clipHistoryEnabled: cfg.clipHistoryEnabled,
         clipHistoryMaxItems: cfg.clipHistoryMaxItems,
+        clipMaskSecrets: cfg.clipMaskSecrets,
+        clipSkipSecrets: cfg.clipSkipSecrets,
         clipHistoryMaxDays: cfg.clipHistoryMaxDays,
         theme: cfg.theme,
         skin: cfg.skin,
@@ -2544,10 +2558,17 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
     res.json({ ok: true })
   })
 
+  // récupérable quelques secondes : « Annuler », dans le message qui suit
   admin.post('/cliphistory/clear', (_req, res) => {
-    clipHistory.clear()
+    const removed = clipHistory.clear()
     hub.broadcast('cliphistory-changed', {})
-    res.json({ ok: true })
+    res.json({ ok: true, removed })
+  })
+  admin.post('/cliphistory/restore', (_req, res) => {
+    const restored = clipHistory.restore()
+    clipHistory.purge(cfg)
+    if (restored > 0) hub.broadcast('cliphistory-changed', {})
+    res.json({ ok: true, restored })
   })
 
   // « Réinitialiser ce PC » : oublie tous les appareils appairés, vide
@@ -2556,7 +2577,7 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
   // appairage restant). Pratique quand on prête / revend la machine.
   admin.post('/reset', (_req, res) => {
     const removed = devices.clear()
-    clipHistory.clear()
+    clipHistory.clear(true)
     outbox.clearAll()
     history.clear()
     cfg.instanceId = randomToken(12)
@@ -3086,6 +3107,7 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
     // instantané pour savoir quels réglages ont VRAIMENT changé (statistiques :
     // on n'envoie que le nom du réglage, jamais sa valeur)
     const before: Record<string, unknown> = { ...cfg }
+    let secretsRemoved = 0
     if (typeof body.deviceName === 'string' && body.deviceName.trim()) cfg.deviceName = body.deviceName.trim().slice(0, 40)
     if (typeof body.downloadDir === 'string' && body.downloadDir.trim()) {
       const dir = body.downloadDir.trim()
@@ -3113,6 +3135,13 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
     if (typeof body.clipHistoryEnabled === 'boolean') {
       cfg.clipHistoryEnabled = body.clipHistoryEnabled
       if (cfg.clipHistoryEnabled) clip.read().then((t) => (lastClip = t)).catch(() => {})
+    }
+    if (typeof body.clipMaskSecrets === 'boolean') cfg.clipMaskSecrets = body.clipMaskSecrets
+    if (typeof body.clipSkipSecrets === 'boolean') {
+      // ceux déjà gardés partent aussi (récupérables quelques secondes)
+      if (body.clipSkipSecrets && !cfg.clipSkipSecrets) secretsRemoved = clipHistory.removeSecrets()
+      cfg.clipSkipSecrets = body.clipSkipSecrets
+      if (secretsRemoved > 0) hub.broadcast('cliphistory-changed', {})
     }
     if (body.clipHistoryMaxItems !== undefined) {
       cfg.clipHistoryMaxItems = clampInt(body.clipHistoryMaxItems, 10, CLIP_MAX_ITEMS, cfg.clipHistoryMaxItems)
@@ -3148,7 +3177,7 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
     } catch {
       // non critique
     }
-    res.json({ ok: true })
+    res.json({ ok: true, secretsRemoved })
   })
 
   // Les deux niveaux sont liés : détaillé implique de base, couper la base

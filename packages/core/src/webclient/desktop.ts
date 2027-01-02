@@ -1,3 +1,4 @@
+import { secretKind, type SecretKind } from '../secrets.js'
 import { looksLikeCode, search, type Doc, type Sort } from './search.js'
 import { fileKind, isMute, isShot } from './files.js'
 import { CLIP_STEPS, DAY_STEPS, load, sizeSteps, type Machine } from './gauge.js'
@@ -61,6 +62,7 @@ interface ClipEntry {
   kind: 'text' | 'image'
   source: string
   image?: { thumb: string; w: number; h: number }
+  secret?: SecretKind
 }
 interface State {
   product: string
@@ -78,6 +80,8 @@ interface State {
     clipHistoryEnabled: boolean
     clipHistoryMaxItems: number
     clipHistoryMaxDays: number
+    clipMaskSecrets: boolean
+    clipSkipSecrets: boolean
     theme: 'system' | 'light' | 'dark'
     skin: 'auto' | 'apple' | 'windows'
     lang: 'auto' | 'fr' | 'en' | 'de'
@@ -236,7 +240,7 @@ function measure(what: string, v: number) {
   laterUse()
 }
 
-function toast(title: string, sub?: string) {
+function toast(title: string, sub?: string, action?: { label: string; run: () => void }) {
   const t = document.createElement('div')
   t.className = 'toastitem'
   const b = document.createElement('b')
@@ -247,8 +251,16 @@ function toast(title: string, sub?: string) {
     s.textContent = sub
     t.appendChild(s)
   }
+  if (action) {
+    const go = document.createElement('button')
+    go.type = 'button'
+    go.textContent = action.label
+    go.onclick = () => (t.remove(), action.run())
+    t.append(go)
+  }
   $('toasts').appendChild(t)
-  setTimeout(() => t.remove(), 4200)
+  // le temps de lire, et de cliquer s'il y a quelque chose à annuler
+  setTimeout(() => t.remove(), action ? 10_000 : 4200)
 }
 
 const rel = (ts?: string): string => rtf(lang, ts)
@@ -357,6 +369,7 @@ const ICON = {
   plus: svg('<path d="M12 5v14M5 12h14"/>'),
   eye: svg('<path d="M3 12c2.400-4.300 5.400-6.500 9-6.500s6.600 2.200 9 6.500c-2.400 4.300-5.400 6.500-9 6.500S5.400 16.300 3 12z"/><circle cx="12" cy="12" r="2.800"/>'),
   more: svg('<path d="M5.5 12h.01M12 12h.01M18.5 12h.01" stroke-width="2.6"/>'),
+  eyeOff: svg('<path d="M4 4l16 16M9.700 5.900A8.600 8.600 0 0 1 12 5.500c3.600 0 6.600 2.200 9 6.500a16 16 0 0 1-2.400 3.300M6.300 7.700A15.500 15.500 0 0 0 3 12c2.400 4.300 5.400 6.500 9 6.500 1.700 0 3.200-.5 4.600-1.400M10.100 10.100a2.800 2.800 0 0 0 3.900 3.900"/>'),
   close: svg('<path d="m7 7 10 10M17 7 7 17"/>'),
   copy: svg('<rect x="8.5" y="8.5" width="11" height="11" rx="2.5"/><path d="M15.5 8.5V7A2.5 2.5 0 0 0 13 4.500H7A2.500 2.500 0 0 0 4.500 7v6A2.500 2.500 0 0 0 7 15.500h1.500"/>'),
   open: svg('<path d="M9 6H7a2.500 2.500 0 0 0-2.500 2.500V17A2.500 2.500 0 0 0 7 19.500h8.500A2.500 2.500 0 0 0 18 17v-2M13 4.500h6.500V11M19 5l-8 8"/>'),
@@ -492,7 +505,7 @@ function renderDevices() {
       pick.append(b, st)
       pick.onclick = () => {
         // en pause (gratuit) : ce qui le réveille, c'est Pro
-        if (state?.devices.find((x) => x.id === id)?.paused) return openPro()
+        if (state?.devices.find((x) => x.id === id)?.paused) return void proCheckout('settings')
         if (sendChoice !== id) void play('tick')
         sendChoice = id
         renderDevices()
@@ -621,11 +634,12 @@ const KIND_SORTS: Record<string, Sort[]> = { photo: ['photo'], video: ['video'],
 const CLIP_SORTS: Record<string, Sort[]> = { youtube: ['youtube', 'video', 'link'], link: ['link'], image: ['photo', 'link'], email: ['email', 'text'], color: ['color'], code: ['code', 'text'], text: ['text'] }
 function searchDoc(of: object, kind: 'file' | 'image' | 'text', text: string, rest: Omit<Doc, 'text' | 'sorts'>): Doc {
   const video = kind === 'text' ? youtubeId(text) : undefined
-  const title = video ? (titleNow.get(video) ?? '') : ''
+  const secret = kind === 'text' ? hides(text) : null
+  const title = secret ? t('secret.' + secret) : video ? (titleNow.get(video) ?? '') : ''
   const hit = docs.get(of)
   if (hit && hit.title === title) return hit.doc
   const sorts = kind === 'file' ? [...(KIND_SORTS[fileKind(text).cls] ?? []), ...(isShot(text) ? (['shot'] as const) : [])] : kind === 'image' ? (['photo', 'shot'] as const) : (CLIP_SORTS[classifyClip(text).kind] ?? [])
-  const doc: Doc = { ...rest, text: title ? `${text} ${title}` : text, sorts }
+  const doc: Doc = { ...rest, text: secret ? title : title ? `${text} ${title}` : text, sorts }
   docs.set(of, { doc, title })
   return doc
 }
@@ -845,6 +859,7 @@ function historyTile(e: HistEntry): HTMLLIElement {
   const preview = e.clip?.kind === 'text' ? e.clip.text : (e.preview ?? '')
   const link = e.kind !== 'file' && e.clip?.kind !== 'image' && isLink(preview)
   const kind = fileKind(fname).cls
+  const secret = e.kind === 'file' ? null : e.clip ? hidesClip(e.clip) : hides(preview)
   const pic = e.clip?.image?.thumb ?? (canLook(e) && THUMBNAIL.test(fname) ? `/api/admin/thumb/${encodeURIComponent(e.id)}?s=480` : undefined)
   const video = link ? youtubeId(preview) : undefined
   const st = histStatus(e)
@@ -853,17 +868,17 @@ function historyTile(e: HistEntry): HTMLLIElement {
   b.className = 'tile-in'
   b.title = [fname, histFacts(e), st?.text].filter(Boolean).join('\n')
   const name = document.createElement('b')
-  name.textContent = e.kind === 'file' ? shownName(fname) : e.clip?.kind === 'image' ? t('clip.kind.image') : link ? domainOf(preview) : preview.slice(0, 400)
+  name.textContent = e.kind === 'file' ? shownName(fname) : e.clip?.kind === 'image' ? t('clip.kind.image') : link ? domainOf(preview) : secret ? DOTS : preview.slice(0, 400)
   const sub = document.createElement('small')
-  sub.textContent = st ? st.text : histFacts(e)
+  sub.textContent = st ? st.text : [secret ? t('secret.' + secret) : '', histFacts(e)].filter(Boolean).join(' · ')
   if (st?.bad) sub.className = 'bad'
   const cap = document.createElement('span')
   cap.className = 'cap'
   const card = () => {
-    li.className = 'note' + (e.kind !== 'file' && !link && e.clip?.kind !== 'image' ? ' said' : '')
+    li.className = 'note' + (e.kind !== 'file' && !link && !secret && e.clip?.kind !== 'image' ? ' said' : '')
     li.style.removeProperty('--r')
     cap.replaceChildren(name, sub)
-    b.replaceChildren(e.kind === 'file' ? fileBadge(fname) : e.clip?.kind === 'image' ? typeBadge('photo') : typeBadge(link ? 'link' : 'text'), cap)
+    b.replaceChildren(e.kind === 'file' ? fileBadge(fname) : e.clip?.kind === 'image' ? typeBadge('photo') : typeBadge(secret ? 'key' : link ? 'link' : 'text'), cap)
   }
   const src = pic ?? (video ? `https://i.ytimg.com/vi/${video}/mqdefault.jpg` : undefined)
   if (src) {
@@ -909,11 +924,44 @@ function historyTile(e: HistEntry): HTMLLIElement {
   else if (e.clip) b.onclick = () => copyClip(e.clip!.id)
   else if (e.kind !== 'file' && preview.length < 160) b.onclick = () => void copy(preview)
   else b.disabled = true
+  if (secret) acts.append(eyeFor(name, preview))
   if (e.clip) acts.append(iconButton(ICON.copy, t('clip.copy'), () => copyClip(e.clip!.id)))
   else if (e.kind !== 'file' && preview && preview.length < 160) acts.append(iconButton(ICON.copy, t('clip.copy'), () => void copy(preview)))
   li.append(b)
   if (acts.childElementCount) li.append(acts)
   return li
+}
+
+// ---------- mots de passe, clés et codes : masqués, un oeil pour les voir ----------
+
+const DOTS = '••••••••••'
+/** Ce que ce texte cache, si l'option est activée ; null : rien à masquer. */
+const hides = (text: string): SecretKind | null => (state?.config.clipMaskSecrets === false ? null : secretKind(text))
+const hidesClip = (c: ClipEntry): SecretKind | null => (state?.config.clipMaskSecrets === false ? null : (c.secret ?? null))
+/** Montre le texte 15 secondes dans `el`, puis le masque de nouveau. */
+function eyeFor(el: HTMLElement, text: string): HTMLButtonElement {
+  let timer = 0
+  const shut = () => {
+    clearTimeout(timer)
+    timer = 0
+    el.textContent = DOTS
+    eye.innerHTML = ICON.eye
+    label(t('secret.show'))
+  }
+  const eye = iconButton(ICON.eye, t('secret.show'), () => {
+    if (timer) return shut()
+    el.textContent = text.slice(0, 600)
+    eye.innerHTML = ICON.eyeOff
+    label(t('secret.hide'))
+    timer = window.setTimeout(shut, 15_000)
+  })
+  const label = (x: string) => {
+    eye.title = x
+    eye.setAttribute('aria-label', x)
+  }
+  el.textContent = DOTS
+  el.classList.add('dots')
+  return eye
 }
 
 function historyRow(e: HistEntry): HTMLLIElement {
@@ -922,6 +970,7 @@ function historyRow(e: HistEntry): HTMLLIElement {
   const fname = e.name ?? ''
   const preview = e.preview ?? ''
   const link = e.kind !== 'file' && isLink(preview)
+  const secret = e.kind === 'file' ? null : e.clip ? hidesClip(e.clip) : hides(preview)
   const main = document.createElement('div')
   main.className = 'hmain'
   const name = document.createElement('div')
@@ -929,7 +978,7 @@ function historyRow(e: HistEntry): HTMLLIElement {
   name.textContent = e.kind === 'file' ? shownName(fname) : e.clip?.kind === 'image' ? t('clip.kind.image') : link ? domainOf(preview) : preview || t('hist.text')
   const sub = document.createElement('div')
   sub.className = 'hsub'
-  sub.textContent = histFacts(e)
+  sub.textContent = [secret ? t('secret.' + secret) : '', histFacts(e)].filter(Boolean).join(' · ')
   if (e.kind === 'file') name.title = fname
   const st = histStatus(e)
   if (st) {
@@ -939,7 +988,7 @@ function historyRow(e: HistEntry): HTMLLIElement {
     sub.append(s)
   }
   main.append(name, sub)
-  let badge = e.kind === 'file' ? fileBadge(fname) : typeBadge(link ? 'link' : 'text')
+  let badge = e.kind === 'file' ? fileBadge(fname) : typeBadge(secret ? 'key' : link ? 'link' : 'text')
   if (e.status === 'error') {
     // le type reste visible, l'alerte posée dans le coin
     const both = document.createElement('span')
@@ -978,6 +1027,7 @@ function historyRow(e: HistEntry): HTMLLIElement {
   if (link) li.append(iconButton(ICON.open, t('clip.open'), () => openLink(preview)))
   // aperçu de 160 caractères : proposé à la copie seulement s'il est entier
   // (trouvé dans ce qui a été copié : l'élément complet est recopié)
+  if (secret) li.append(eyeFor(name, preview))
   const clip = e.clip
   if (clip) li.append(iconButton(ICON.copy, t('clip.copy'), () => copyClip(clip.id)))
   else if (e.kind !== 'file' && preview && preview.length < 160) li.append(iconButton(ICON.copy, t('clip.copy'), () => void copy(preview)))
@@ -1146,17 +1196,19 @@ function renderOutbox() {
   $('outboxBox').classList.toggle('hidden', state.outbox.length === 0)
   for (const item of state.outbox) {
     const li = document.createElement('li')
-    const icon = item.kind === 'text' ? typeBadge('text') : fileBadge(item.name ?? '')
+    const preview = item.preview ?? ''
+    const secret = item.kind === 'text' ? hides(preview) : null
+    const icon = item.kind === 'text' ? typeBadge(secret ? 'key' : isLink(preview) ? 'link' : 'text') : fileBadge(item.name ?? '')
     const main = document.createElement('div')
     main.className = 'hmain'
     const name = document.createElement('div')
     name.className = 'hname'
-    name.textContent = item.kind === 'text' ? (item.preview ?? t('hist.text')) : (item.name ?? t('hist.file'))
+    name.textContent = item.kind === 'text' ? (secret ? DOTS : preview || t('hist.text')) : (item.name ?? t('hist.file'))
     const sub = document.createElement('div')
     sub.className = 'hsub'
     const picked = Object.keys(item.downloads).length > 0
     const target = outboxTargetLabel(item)
-    sub.textContent = [item.kind === 'file' ? fmtSize(item.size ?? 0) : t('hist.text'), target, picked ? t('outbox.downloaded') : t('outbox.waiting'), rel(item.createdAt)]
+    sub.textContent = [item.kind === 'file' ? fmtSize(item.size ?? 0) : secret ? t('secret.' + secret) : t(isLink(preview) ? 'clip.kind.link' : 'hist.text'), target, picked ? t('outbox.downloaded') : t('outbox.waiting'), rel(item.createdAt)]
       .filter(Boolean)
       .join(' · ')
     main.append(name, sub)
@@ -1226,7 +1278,7 @@ function renderSettings() {
     row.querySelector('[data-pro-badge]')?.classList.toggle('hidden', free || (plan !== 'free' && plan !== 'trial'))
     row.title = rowLocked ? t('pro.only') : ''
     // réglage réservé à Pro : la ligne mène à la fiche, pas dans le vide
-    row.onclick = rowLocked ? () => openPro() : null
+    row.onclick = rowLocked ? () => void proCheckout('settings') : null
   }
   ;($('setShortcuts') as unknown as HTMLInputElement).checked = state.config.shortcutsEnabled
   ;($('setAutoUpdate') as unknown as HTMLInputElement).checked = state.config.autoUpdate
@@ -1241,6 +1293,8 @@ function renderSettings() {
   $('setShellMenuHint').textContent = t(hostOs === 'mac' ? 'set.shellMenuMac' : 'set.shellMenuWin')
   $('setClipboardRow').querySelector('small')!.textContent = clipLocked ? t('pro.only') : t('set.clipboardHint')
   ;($('setClipHistory') as unknown as HTMLInputElement).checked = state.config.clipHistoryEnabled
+  ;($('setClipMask') as unknown as HTMLInputElement).checked = state.config.clipMaskSecrets !== false
+  ;($('setClipSkip') as unknown as HTMLInputElement).checked = state.config.clipSkipSecrets === true
   ;($('setBasicStats') as unknown as HTMLInputElement).checked = state.config.basicStats || state.config.telemetryConsent
   ;($('setTelemetry') as unknown as HTMLInputElement).checked = state.config.telemetryConsent
   // réglage du système : seulement dans l'app de bureau
@@ -1295,9 +1349,15 @@ function showClipLoad() {
   if (!machine) return void ($('clipLoad').textContent = '')
   const l = load(n, state.config.clipHistoryMaxDays, machine)
   $('clipKeep').dataset.level = l.level
-  const word = document.createElement('b')
-  word.textContent = t('load.' + l.level)
-  $('clipLoad').replaceChildren(word, ` · ${t('load.disk', { size: fmtSize(l.bytes) })}`)
+  // la place prise, toujours ; un mot de plus seulement si c'est beaucoup pour
+  // CET ordinateur (mémoire, processeur, place libre)
+  const parts: (string | HTMLElement)[] = [t('load.disk', { size: fmtSize(l.bytes) })]
+  if (l.level !== 'light') {
+    const word = document.createElement('b')
+    word.textContent = t('load.' + l.level)
+    parts.push(' · ', word)
+  }
+  $('clipLoad').replaceChildren(...parts)
 }
 function renderMachine() {
   if (!state) return
@@ -1321,7 +1381,7 @@ function renderMachine() {
   // presse-papiers
   const items = sliderOf('setClipMax')
   if (held !== items) items.value = String(nearest(CLIP_STEPS, c.clipHistoryMaxItems))
-  for (const id of ['clipKeep', 'clipErase']) $(id).classList.toggle('hidden', !c.clipHistoryEnabled)
+  for (const id of ['clipKeep', 'clipErase', 'clipMaskRow']) $(id).classList.toggle('hidden', !c.clipHistoryEnabled)
   const days = $('setClipDays')
   days.innerHTML = ''
   for (const d of DAY_STEPS) {
@@ -1432,37 +1492,116 @@ const copyClip = (id: string) =>
     .catch(() => toast(t('common.copyFailed')))
 
 let clipFilter = ''
+type ClipGroup = 'all' | 'links' | 'images' | 'texts' | 'secrets'
+let clipKindWanted: ClipGroup = 'all'
+const clipGroup = (c: ClipEntry): ClipGroup => {
+  if (c.kind === 'image') return 'images'
+  if (c.secret) return 'secrets'
+  return classifyClip(c.text).domain ? 'links' : 'texts'
+}
+// liste ou galerie, pour les images et pour le reste : mêmes choix qu'Historique
+const clipLook = (): 'media' | 'other' => (clipKindWanted === 'images' ? 'media' : 'other')
+const undoClip = {
+  get label() {
+    return t('common.undo')
+  },
+  run: () =>
+    void postJSON('/cliphistory/restore', {})
+      .then((r) => {
+        use('clip_undo')
+        if (!(r as { restored?: number }).restored) toast(t('clip.undoLate'))
+      })
+      .catch((e) => toast((e as Error).message))
+      .then(refresh),
+}
 let clipMore: (() => void) | null = null
 let clipKey = ''
 let clipDone = 0
+/** Tout ce qui a été copié, du plus récent au plus ancien, jour par jour : l'ordre
+ *  de lecture est toujours l'ordre des copies. */
 function renderClipHistory() {
   if (!state) return
   // page cachée : rien à préparer, elle se dessine quand on y vient
   if (currentView !== 'clip') return void (clipKey = '')
-  const asked = `${lang}|${clipFilter}`
-  const key = `${asked}|${state.clipVersion}|${state.clipHistory.length}|${clipAll?.version}|${state.config.clipHistoryEnabled}|${proPlan()}|${sendTargetName()}|${Math.floor(Date.now() / 60_000)}`
+  const asked = [lang, clipFilter, clipKindWanted, looks.media, looks.other, new Date().toDateString(), state.config.clipMaskSecrets].join('|')
+  const key = `${asked}|${state.clipVersion}|${state.clipHistory.length}|${clipAll?.version}|${state.config.clipHistoryEnabled}|${proPlan()}|${sendTargetName()}`
   if (key === clipKey) return
   const again = clipKey.startsWith(asked + '|') ? clipDone : 0
   clipKey = key
-  const list = $('clipList')
-  list.innerHTML = ''
   const enabled = state.config.clipHistoryEnabled
+  const every = allClips()
   const q = clipFilter.trim()
-  const match = q ? search(q, allClips(), clipDoc) : null
-  const items = match ? match.items : allClips()
+  const match = q ? search(q, every, clipDoc) : null
+  // filtres : seulement ceux qui ont quelque chose à montrer
+  const present = new Set(every.map(clipGroup))
+  const offered = (['all', 'links', 'images', 'texts', 'secrets'] as const).filter((f) => f === 'all' || present.has(f))
+  if (!offered.includes(clipKindWanted)) clipKindWanted = 'all'
+  const box = $('clipFilters')
+  box.parentElement!.classList.toggle('hidden', !enabled || every.length === 0)
+  box.replaceChildren(
+    ...offered.map((f) => {
+      const b = document.createElement('button')
+      b.type = 'button'
+      b.className = 'chip' + (f === clipKindWanted ? ' on' : '')
+      b.setAttribute('role', 'radio')
+      b.setAttribute('aria-checked', String(f === clipKindWanted))
+      b.textContent = t('clip.f.' + f)
+      b.onclick = () => {
+        clipKindWanted = f
+        use('filter')
+        renderClipHistory()
+      }
+      return b
+    })
+  )
+  const grid = looks[clipLook()] === 'grid'
+  $('clipLook').replaceChildren(
+    ...(['grid', 'list'] as const).map((k) => {
+      const b = iconButton(LOOK_ICON[k], t(k === 'grid' ? 'hist.asGrid' : 'hist.asList'), () => {
+        looks[clipLook()] = k
+        localStorage.setItem('look.' + clipLook(), k)
+        use(k === 'grid' ? 'show_grid' : 'show_list')
+        renderClipHistory()
+      })
+      b.setAttribute('aria-pressed', String((k === 'grid') === grid))
+      return b
+    })
+  )
+  const items = (match ? match.items : every).filter((c) => clipKindWanted === 'all' || clipGroup(c) === clipKindWanted)
   $('clipNear').classList.toggle('hidden', !match || match.exact || items.length === 0)
   $('clipDisabled').classList.toggle('hidden', enabled)
-  $('clipEmpty').classList.toggle('hidden', !enabled || items.length > 0 || !!match)
-  $('clipNoMatch').classList.toggle('hidden', !enabled || items.length > 0 || !match)
-  $('clipNoMatchText').textContent = match ? t('hist.noResult', { q: q.slice(0, 60) }) : ''
+  $('clipEmpty').classList.toggle('hidden', !enabled || every.length > 0 || !!match)
+  $('clipNoMatch').classList.toggle('hidden', !enabled || items.length > 0 || (!match && every.length === 0))
+  $('clipNoMatchText').textContent = match ? t('hist.noResult', { q: q.slice(0, 60) }) : t('hist.noMatch')
+  ;($('btnClipClear') as unknown as HTMLButtonElement).classList.toggle('hidden', every.length === 0)
   // version gratuite : les 20 derniers textes, le reste est gardé
   const hint = $('clipFreeHint')
   const limited = enabled && proPlan() === 'free' && (state.clipHidden ?? 0) > 0
   hint.classList.toggle('hidden', !limited)
   if (limited) hint.textContent = t('clip.freeLimit', { n: 20 })
+  const out = $('clipList')
+  out.innerHTML = ''
+  const byDay = match?.order !== 'biggest'
+  let day = ''
+  let list: HTMLUListElement | null = null
   clipDone = 0
   clipMore = () => {
-    for (const e of items.slice(clipDone, clipDone + 60)) list.append(clipCard(e))
+    for (const c of items.slice(clipDone, clipDone + 60)) {
+      const label = byDay ? dayLabel(c.ts) : ''
+      if (label !== day || !list) {
+        day = label
+        list = document.createElement('ul')
+        list.className = grid ? 'wall' : 'hist'
+        if (label) {
+          const h = document.createElement('h3')
+          h.className = 'day'
+          h.textContent = label
+          out.append(h)
+        }
+        out.append(list)
+      }
+      list.append(grid ? clipTile(c) : clipRow(c))
+    }
     clipDone += 60
     if (clipDone >= items.length) clipMore = null
   }
@@ -1470,70 +1609,94 @@ function renderClipHistory() {
   while (clipDone < again && clipDone < items.length)
 }
 
-function clipCard(e: ClipEntry): HTMLLIElement {
-  const isImg = e.kind === 'image' && !!e.image
-  const c: ClipKind = isImg ? { kind: 'image', label: t('clip.kind.image') } : classifyClip(e.text)
-  const li = document.createElement('li')
-  // le contenu d'abord : un clic le recopie
-  const body = document.createElement('button')
-  body.type = 'button'
-  body.className = 'clip-body'
-  body.title = t('clip.copy')
-  const pic = isImg ? e.image?.thumb : c.thumb
-  if (pic) {
-    const img = document.createElement('img')
-    img.className = 'clip-pic' + (isImg ? '' : ' cover')
-    img.loading = 'lazy'
-    img.src = pic
-    img.alt = c.label
-    img.onerror = () => img.remove()
-    body.append(img)
-  }
-  if (c.kind === 'color') {
-    const sw = document.createElement('span')
-    sw.className = 'clip-swatch'
-    sw.style.background = e.text.trim()
-    body.append(sw)
-  }
-  if (c.domain) {
-    const dom = document.createElement('span')
-    dom.className = 'clip-domain'
-    const label = document.createElement('span')
-    label.textContent = c.domain
-    dom.append(typeBadge(c.kind === 'youtube' ? 'video' : 'link'), label)
-    body.append(dom)
-    const video = c.kind === 'youtube' ? youtubeId(e.text) : undefined
-    if (video)
-      void youtubeTitle(video).then((title) => {
-        if (title) label.textContent = title
-      })
-  }
-  if (!isImg) {
-    const txt = document.createElement('div')
-    txt.className = 'clip-text' + (c.kind === 'code' ? ' code' : c.domain ? ' link' : '')
-    txt.textContent = e.text.length > 600 ? e.text.slice(0, 600) + '…' : e.text
-    body.append(txt)
-  }
-  body.onclick = () => copyClip(e.id)
-  const foot = document.createElement('div')
-  foot.className = 'clip-foot'
-  const when = document.createElement('span')
-  when.textContent = [e.source === 'pc' ? '' : t('clip.received', { name: e.source }), rel(e.ts)].filter(Boolean).join(' · ')
-  const acts = document.createElement('div')
-  acts.className = 'clip-acts'
-  if (c.domain) acts.append(iconButton(ICON.open, t('clip.open'), () => openLink(e.text)))
-  const label = sendTargetName()
-  if (label)
-    acts.append(
-      iconButton(ICON.up, t('menu.sendTo', { name: label }), () =>
-        void postJSON(`/cliphistory/${e.id}/tophone`, { to: sendTarget() })
-          .then(() => (use('clip_send'), toast(t('toast.sentTo', { name: label }))))
+/** Envoyer, retirer : les mêmes gestes en liste et en galerie. */
+function clipActions(c: ClipEntry): HTMLButtonElement[] {
+  const out: HTMLButtonElement[] = []
+  const name = sendTargetName()
+  if (name)
+    out.push(
+      iconButton(ICON.up, t('menu.sendTo', { name }), () =>
+        void postJSON(`/cliphistory/${c.id}/tophone`, { to: sendTarget() })
+          .then(() => (use('clip_send'), toast(t('toast.sentTo', { name }))))
           .catch((err) => toast((err as Error).message))
       )
     )
-  acts.append(iconButton(ICON.close, t('common.remove'), () => void postJSON(`/cliphistory/${e.id}/remove`, {}).then(refresh)))
-  foot.append(when, acts)
-  li.append(body, foot)
+  out.push(
+    iconButton(ICON.close, t('common.remove'), () =>
+      void postJSON(`/cliphistory/${c.id}/remove`, {})
+        .then(() => toast(t('clip.removed'), undefined, undoClip))
+        .then(refresh)
+    )
+  )
+  return out
+}
+
+const clipAsHist = (c: ClipEntry): HistEntry => ({ id: 'clip-' + c.id, ts: c.ts, dir: 'in', kind: 'clip', preview: c.text.slice(0, 600), deviceName: c.source === 'pc' ? undefined : c.source, status: 'ok', clip: c })
+function clipTile(c: ClipEntry): HTMLLIElement {
+  const li = historyTile(clipAsHist(c))
+  let acts = li.querySelector('.acts')
+  if (!acts) li.append((acts = Object.assign(document.createElement('span'), { className: 'acts' })))
+  acts.append(...clipActions(c))
+  return li
+}
+
+/** Une copie : un clic la remet dans le presse-papiers. */
+function clipRow(c: ClipEntry): HTMLLIElement {
+  const li = document.createElement('li')
+  li.dataset.id = 'clip-' + c.id
+  const image = c.kind === 'image' && !!c.image
+  const kind: ClipKind = image ? { kind: 'image', label: t('clip.kind.image') } : classifyClip(c.text)
+  const secret = hidesClip(c)
+  const main = document.createElement('div')
+  main.className = 'hmain'
+  const name = document.createElement('div')
+  name.className = 'hname' + (image || kind.domain ? '' : ' soft') + (kind.kind === 'code' && !secret ? ' code' : '')
+  name.textContent = image ? t('clip.kind.image') : kind.domain ? kind.domain : c.text.trim().slice(0, 400)
+  const sub = document.createElement('div')
+  sub.className = 'hsub'
+  const time = new Date(c.ts).toLocaleTimeString(lang, { hour: '2-digit', minute: '2-digit' })
+  const facts = [
+    time,
+    secret ? t('secret.' + secret) : image ? `${c.image!.w} × ${c.image!.h}` : kind.domain ? c.text.trim().replace(/^https?:\/\/(?:www\.)?/i, '').slice(0, 160) : kind.kind === 'text' ? '' : kind.label,
+    c.source === 'pc' ? '' : t('hist.from', { name: c.source }),
+  ]
+  sub.textContent = facts.filter(Boolean).join(' · ')
+  main.append(name, sub)
+  let badge: HTMLElement
+  const video = kind.kind === 'youtube' ? youtubeId(c.text) : undefined
+  if (image) {
+    const img = document.createElement('img')
+    img.className = 'hthumb'
+    img.alt = ''
+    img.loading = 'lazy'
+    img.src = c.image!.thumb
+    badge = img
+  } else if (video) {
+    badge = youtubeThumb(video)
+    void youtubeTitle(video).then((title) => {
+      if (title) name.textContent = title
+    })
+  } else if (kind.kind === 'color') {
+    badge = document.createElement('span')
+    badge.className = 'swatch'
+    badge.style.background = c.text.trim()
+  } else badge = typeBadge(secret ? 'key' : kind.domain ? 'link' : 'text')
+  const eye = secret ? eyeFor(name, c.text) : null
+  const b = document.createElement('button')
+  b.type = 'button'
+  b.className = 'hopen'
+  b.title = t('clip.copy')
+  b.append(badge, main)
+  b.onclick = () => copyClip(c.id)
+  li.append(b)
+  if (eye) li.append(eye)
+  if (image) {
+    li.dataset.look = '1'
+    li.onpointerenter = () => markRow(li)
+    li.append(iconButton(ICON.eye, t('look.title'), () => void openLook('clip-' + c.id)))
+  }
+  if (kind.domain) li.append(iconButton(ICON.open, t('clip.open'), () => openLink(c.text)))
+  li.append(iconButton(ICON.copy, t('clip.copy'), () => copyClip(c.id)), ...clipActions(c))
   return li
 }
 
@@ -1922,11 +2085,18 @@ function feedText(d: { deviceName: string; mode: string; copied: boolean; text: 
   const txt = document.createElement('div')
   txt.className = 'ftext'
   txt.textContent = d.text
+  const eye = hides(d.text) ? eyeFor(txt, d.text) : null
   const btn = document.createElement('button')
   btn.className = 'hbtn'
   btn.textContent = t('feed.copyAgain')
   btn.onclick = () => void copy(d.text)
   li.append(head, sub, txt, btn)
+  if (eye) {
+    const both = document.createElement('div')
+    both.className = 'fhide'
+    btn.replaceWith(both)
+    both.append(btn, eye)
+  }
 }
 
 function connectWS() {
@@ -2397,7 +2567,7 @@ function initUI() {
     $('devModal').classList.add('hidden')
   })
   // clic à côté d'une fenêtre : elle se ferme (sauf une réception à valider)
-  for (const [id, close] of [['pairModal', closePairModal], ['proModal', closePro], ['devModal', () => $('devModal').classList.add('hidden')]] as const)
+  for (const [id, close] of [['pairModal', closePairModal], ['proModal', closePro], ['devModal', () => $('devModal').classList.add('hidden')], ['clearModal', () => $('clearModal').classList.add('hidden')]] as const)
     $(id).onpointerdown = (e) => {
       if (e.target === $(id)) close()
     }
@@ -2621,6 +2791,18 @@ function initUI() {
   auto('setClicks', 'clickSounds', on)
   auto('setMotion', 'motion', text)
   auto('setClipHistory', 'clipHistoryEnabled', on)
+  auto('setClipMask', 'clipMaskSecrets', on)
+  const skip = $('setClipSkip') as unknown as HTMLInputElement
+  skip.onchange = async () => {
+    try {
+      const r = (await postJSON('/settings', { clipSkipSecrets: skip.checked })) as { secretsRemoved?: number }
+      saved(skip)
+      if (r.secretsRemoved) toast(tp(lang, 'secret.removed', r.secretsRemoved), undefined, undoClip)
+    } catch (e) {
+      toast(t('set.saveFailed'), (e as Error).message)
+    }
+    void refresh()
+  }
   // curseurs : la valeur suit le doigt, le réglage part au relâché
   sliderOf('setMax').oninput = showSize
   auto('setMax', 'maxFileMB', (el) => sizes[num(el)] ?? 4096)
@@ -2765,9 +2947,21 @@ function initUI() {
         field.dispatchEvent(new Event('input'))
       } else if (e.key === 'Escape' || (e.key === 'ArrowDown' && field === histSearch)) field.blur()
     }
-  $('btnClipClear').onclick = async () => {
-    await postJSON('/cliphistory/clear', {})
-    toast(t('toast.histCleared'))
+  const askClear = $('clearModal')
+  $('btnClipClear').onclick = () => {
+    $('clearText').textContent = tp(lang, 'clip.clearAsk', (state?.clipTotal ?? 0) + (state?.clipHidden ?? 0))
+    askClear.classList.remove('hidden')
+    $('btnClearNo').focus()
+  }
+  $('btnClearNo').onclick = () => askClear.classList.add('hidden')
+  $('btnClearYes').onclick = async () => {
+    askClear.classList.add('hidden')
+    try {
+      const r = (await postJSON('/cliphistory/clear', {})) as { removed?: number }
+      toast(tp(lang, 'clip.cleared', r.removed ?? 0), undefined, undoClip)
+    } catch (e) {
+      toast((e as Error).message)
+    }
     void refresh()
   }
 
@@ -2860,8 +3054,7 @@ const fmtDay = (iso?: string): string => {
   }
 }
 
-// « J'ai déjà acheté » ouvert, et dernier message sous la restauration
-let restoreOpen = false
+// dernier message sous « J'ai déjà acheté »
 let thanked = false
 let restoreMsg: { text: string; err: boolean; code?: string } | null = null
 // message sous la carte d'attente du paiement
@@ -2872,7 +3065,9 @@ let claimTimer: ReturnType<typeof setTimeout> | undefined
 // invitations déjà signalées vues pendant ce chargement de la page
 const proSeen = new Set<string>()
 
-// la fiche Pro : ouverte par la personne, ou par un paiement qui aboutit
+// La fiche Pro ne propose jamais rien : un clic sur Pro ouvre tout de suite la
+// page de paiement (proCheckout). Elle sert à la suite d'un achat (attente,
+// merci) et à retrouver un achat déjà fait.
 let proOpen = false
 function openPro() {
   proOpen = true
@@ -2887,6 +3082,13 @@ function closePro() {
   if (state?.pro?.card === 'success') void proClose()
   else renderProCard()
 }
+/** « J'ai déjà acheté » : l'adresse de l'achat, puis le code reçu. */
+function openRestore() {
+  restoreMsg = null
+  openPro()
+  const email = $('proRestoreEmail') as unknown as HTMLInputElement
+  if (email.offsetParent) email.focus()
+}
 
 function renderProSection() {
   const pro = state?.pro
@@ -2894,28 +3096,18 @@ function renderProSection() {
   $('proSection').classList.toggle('hidden', plan === 'off')
   $('btnProChip').classList.toggle('hidden', plan !== 'trial' && plan !== 'free')
   if (!pro || plan === 'off') return
-  $('proStatus').textContent =
-    plan === 'pro'
+  const early = plan !== 'pro' && !!pro.earlyPrice && !!pro.price
+  $('proStatus').textContent = early
+    ? t('pro.early', { early: pro.earlyPrice!, price: pro.price!, date: fmtDay(pro.earlyUntil) })
+    : plan === 'pro'
       ? t('pro.status.pro')
       : plan === 'trial'
         ? tp(lang, 'pro.status.trial', pro.trialDaysLeft ?? 0)
         : t('pro.status.free', { used: pro.used ?? 0, limit: pro.limit ?? 30 })
-  $('proSee').classList.toggle('hidden', plan === 'pro')
+  $('proGo').classList.toggle('hidden', plan === 'pro')
+  $('btnProBuy').textContent = t('pro.buy', { price: proPrice() })
   $('proChipText').textContent = plan === 'trial' ? tp(lang, 'pro.chip.trial', pro.trialDaysLeft ?? 0) : t('pro.badge')
-  // gratuit et Pro côte à côte : seulement ce qui change pour cette personne
-  $('proFreeFiles').textContent = String(pro.limit ?? 30)
-  $('proFreeClips').textContent = '20'
-  $('proAllClips').textContent = String(state?.config.clipHistoryMaxItems ?? 200)
-  $('proRowDevices').classList.toggle('hidden', !pro.oneOfEach)
-  $('proRowPush').classList.toggle('hidden', pro.legacy === true)
-  $('proRowClips').classList.toggle('hidden', pro.legacy === true)
-  $('proBuyBox').classList.toggle('hidden', plan === 'pro')
-  $('proHave').classList.toggle('hidden', plan !== 'pro')
-  const early = $('proEarly')
-  early.classList.toggle('hidden', plan === 'pro' || !pro.earlyPrice || !pro.price)
-  if (pro.earlyPrice && pro.price) early.textContent = t('pro.early', { early: pro.earlyPrice, price: pro.price, date: fmtDay(pro.earlyUntil) })
-  const buy = $('btnProBuy') as unknown as HTMLButtonElement
-  buy.textContent = t('pro.buy', { price: proPrice() })
+  $('btnProChip').title = t('pro.buy', { price: proPrice() })
   renderRestore()
 }
 
@@ -2925,7 +3117,6 @@ const restoreErrText = (e: unknown): string =>
 
 function renderRestore() {
   const email = state?.pro?.restoreEmail ?? null
-  $('proRestore').classList.toggle('hidden', !restoreOpen && !email)
   $('proRestoreEmailRow').classList.toggle('hidden', !!email)
   $('proRestoreCodeRow').classList.toggle('hidden', !email)
   $('btnProRestoreBack').classList.toggle('hidden', !email)
@@ -2958,12 +3149,12 @@ function renderProCard() {
     thanked = true
     void play('linked')
   }
-  // dans la fiche ouverte, la suite de l'achat remplace l'offre ; ailleurs, la
+  // dans la fiche ouverte, la suite de l'achat prend toute la place ; ailleurs, la
   // carte se pose en haut des appareils
   const inSheet = proOpen && (kind === 'waiting' || kind === 'success' || kind === 'used' || kind === 'devices')
   const home = inSheet ? $('proSlot') : $('cards')
   if (card.parentElement !== home) home.append(card)
-  $('proOffer').classList.toggle('hidden', inSheet)
+  $('proRestoreBox').classList.toggle('hidden', inSheet)
   const hidden = !kind || (welcomeOpen && kind !== 'waiting') || (proOpen && !inSheet)
   card.classList.toggle('hidden', hidden)
   if (kind !== 'waiting') {
@@ -3025,12 +3216,7 @@ function renderProCard() {
     title = t('pro.card.used.title')
     body = t('pro.card.used.body')
     button(t('pro.restore'), true, () => {
-      restoreOpen = true
-      restoreMsg = null
-      void proClose().then(() => {
-        openPro()
-        ;($('proRestoreEmail') as unknown as HTMLInputElement).focus()
-      })
+      void proClose().then(openRestore)
     })
     button(t('pro.card.used.ok'), false, () => void proClose())
   } else if (kind === 'devices') {
@@ -3089,7 +3275,7 @@ async function proCheckout(where: 'limit' | 'trial' | 'settings') {
   try {
     await postJSON('/pro/checkout', { where })
   } catch (e) {
-    toast((e as Error).message)
+    return toast((e as Error).message)
   }
   proOpen = true
   $('proModal').classList.remove('hidden')
@@ -3116,15 +3302,9 @@ async function proClose() {
 
 function initProUI() {
   $('btnProBuy').onclick = () => void proCheckout('settings')
-  $('btnProChip').onclick = openPro
-  $('proSection').onclick = openPro
+  $('btnProChip').onclick = () => void proCheckout('settings')
   $('btnProClose').onclick = closePro
-  $('btnProRestore').onclick = () => {
-    restoreOpen = !restoreOpen
-    restoreMsg = null
-    renderRestore()
-    if (restoreOpen) ($('proRestoreEmail') as unknown as HTMLInputElement).focus()
-  }
+  $('btnProRestore').onclick = openRestore
   const send = async () => {
     const email = ($('proRestoreEmail') as unknown as HTMLInputElement).value.trim()
     const btn = $('btnProRestoreSend') as unknown as HTMLButtonElement
@@ -3146,11 +3326,12 @@ function initProUI() {
     const r = (await postJSON('/pro/restore/verify', { code }).catch(() => ({ error: 'offline' }))) as { ok?: boolean; error?: string }
     btn.disabled = false
     if (r.ok) {
-      restoreOpen = false
+      // le merci s'affiche dans cette même fenêtre ; déjà Pro avant : rien à dire, on ferme
       restoreMsg = null
       ;($('proRestoreCode') as unknown as HTMLInputElement).value = ''
     } else restoreMsg = { text: restoreErrText(r.error), err: true, code: r.error }
     await refresh()
+    if (r.ok && proOpen && state?.pro?.card !== 'success') closePro()
   }
   $('btnProRestoreVerify').onclick = () => void verify()
   $('btnProRestoreContact').onclick = proContact

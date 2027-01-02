@@ -35,7 +35,7 @@
   <meta name="twitter:image" content="https://flitdrop.com/assets/og-de.jpg">
 
   <link rel="stylesheet" href="/style.css?v=47452798f5">
-  <link rel="stylesheet" href="/home.css?v=40af807055">
+  <link rel="stylesheet" href="/home.css?v=b2c3b63a73">
 
   <script>
     // Page anglaise ouverte par un francophone ou un germanophone (lien de l'app
@@ -57,7 +57,7 @@
     })();
   </script>
   <!-- avant js/analytics.js : lit ?claim= puis le retire de l'adresse, avant toute mesure -->
-  <script src="/js/pro.js?v=c083987b13"></script>
+  <script src="/js/pro.js?v=5da34b537d"></script>
   <script async src="/js/analytics.js?v=78ffe4ce06"></script>
   <script defer src="/js/doc.js?v=cb56b2bdef"></script>
   <script defer src="/js/i18n-data.js?v=5945aba093"></script>
@@ -183,33 +183,35 @@
   </header>
 
   <main id="main">
-    <!-- OFFRE ET ACHAT -->
-    <section class="section sky pro-top" id="top">
-      <div class="section-head">
-        <p class="eyebrow">Flitdrop Pro</p>
-        <h1 class="display">Sende so viel du willst, für immer</h1>
-        <p class="section-sub">Flitdrop bleibt kostenlos, jeden Tag. Pro hebt das Tageslimit auf und bringt ein paar Extras, für eine einzige Zahlung.</p>
+    <!-- OFFRE ET PAIEMENT : trois images, le prix, le formulaire. Venu de l'app
+         (html.pay, posé par js/pro.js), le reste de la page est caché et le
+         formulaire de Paddle s'ouvre tout seul. -->
+    <section class="section pay-room" id="top">
+      <div class="pay-top">
+      <div class="pay-see">
+        <h1 class="display">Alles, ohne Limit</h1>
+        <ul class="pay-perks">
+          <li><span class="pay-pic pay-files" aria-hidden="true"><img src="/assets/world/f-doc.webp" alt="" loading="eager"><img src="/assets/world/f-video.webp" alt="" loading="eager"><img src="/assets/world/f-photo.webp" alt="" loading="eager"><img src="/assets/world/f-zip.webp" alt="" loading="eager"><img src="/assets/world/f-pdf.webp" alt="" loading="eager"></span><span class="pay-say"><b>Unbegrenzte Dateien</b><small>statt 10 am Tag</small></span></li>
+          <li><span class="pay-pic pay-devices" aria-hidden="true"><img src="/assets/art/windows.webp" alt="" loading="eager"><img src="/assets/art/ios.webp" alt="" loading="eager"><img src="/assets/art/mac.webp" alt="" loading="eager"><img src="/assets/art/android.webp" alt="" loading="eager"></span><span class="pay-say"><b>Alle deine Geräte</b><small>statt eins von jeder Art</small></span></li>
+          <li><span class="pay-pic pay-copy" aria-hidden="true"><img src="/assets/art/mac.webp" alt="" loading="eager"><img src="/assets/world/f-text.webp" alt="" class="fly" loading="eager"><img src="/assets/art/windows.webp" alt="" loading="eager"></span><span class="pay-say"><b>Hier kopieren, dort einfügen</b><small>ganz von selbst</small></span></li>
+        </ul>
       </div>
 
-      <div class="pro-row" aria-hidden="true"><img src="/assets/art/ios.webp" alt="" width="640" height="640"><img class="pro-gem" src="/assets/world/gem-pro.webp" alt="" width="560" height="560"><img src="/assets/art/windows.webp" alt="" width="640" height="640"></div>
-
-      <div class="pro-buy" id="buy">
-        <p class="pro-price"><span class="pro-price-amount" id="proPrice"><span data-i18n="pro.price">5,99 €</span></span> <span class="pro-price-tax" id="proTax">inkl. MwSt.</span></p>
-        <p class="pro-price-note">Einmal zahlen, für immer. Kein Abo.</p>
-        <ul class="pro-checks">
-          <li>Alle künftigen Updates inklusive</li>
-          <li>Bis zu 5 deiner Computer</li>
-          <li>Geld zurück innerhalb von 14 Tagen, ohne Fragen</li>
-        </ul>
+      <div class="pay-card" id="buy">
+        <div class="pay-head">
+          <img src="/assets/art/gem.webp" alt="" width="56" height="56">
+          <p><b>Flitdrop Pro</b><small>Eine Zahlung, für immer</small></p>
+          <p class="pay-price"><strong id="proPrice"><span data-i18n="pro.price">5,99 €</span></strong><small id="proTax">inkl. MwSt.</small></p>
+        </div>
 
         <div class="pro-state" aria-live="polite">
-          <p class="pro-msg" id="proFromWeb">Am einfachsten kaufst du in der Flitdrop-App auf deinem Computer: Nach der Zahlung schaltet sie sich von selbst frei.</p>
-          <p class="pro-msg" id="proFromApp" hidden>Geh nach der Zahlung zurück zu Flitdrop: Es schaltet sich von selbst frei.</p>
           <p class="pro-msg pro-msg--soon" id="proSoon" hidden><strong>Bald verfügbar.</strong> Flitdrop Pro ist noch nicht erhältlich. Bis dahin bleibt alles in Flitdrop kostenlos.</p>
           <div class="pro-ready" id="proReady" hidden>
             <p class="pro-early" id="proEarly" hidden>Startpreis für frühe Nutzer, bis zum {date}. Danach kostet Flitdrop Pro {price}.</p>
+            <div class="pay-frame" id="payFrame" hidden></div>
+            <p class="pay-sum" id="paySum" hidden>Preis {a} + Steuern {b} = {c}</p>
             <button type="button" class="btn btn-primary btn-lg pro-cta" id="proBuy">Für immer freischalten</button>
-            <p class="pro-after" id="proAfterWeb">Du kaufst hier? Wähle danach in Flitdrop „Ich habe schon gekauft“ und gib dieselbe E-Mail-Adresse ein.</p>
+            <p class="pro-after" id="proAfterWeb">Danach in Flitdrop „Ich habe schon gekauft“ wählen und dieselbe E-Mail eingeben.</p>
           </div>
           <div class="pro-msg pro-msg--ok" id="proDone" hidden tabindex="-1">
             <p class="pro-done-title">Geschafft!</p>
@@ -219,11 +221,8 @@
           <p class="pro-msg pro-msg--err" id="proError" hidden>Das Zahlungsfenster hat sich nicht geöffnet. Prüf deine Verbindung und versuch es noch einmal. Wenn es weiter nicht klappt, schreib an <a href="mailto:contact@flitdrop.com">contact@flitdrop.com</a>.</p>
         </div>
 
-        <div class="pro-actions" id="proGet">
-          <a class="btn btn-ghost btn-lg" href="https://github.com/MrFrosas/flitdrop/releases/latest" target="_blank" rel="noopener" data-dl="auto">Flitdrop herunterladen</a>
-        </div>
-
-        <p class="pro-fine">Die Zahlung läuft über Paddle, unseren Wiederverkäufer: Paddle verkauft dir die Lizenz, kassiert die Zahlung und schickt die Quittung. Der Endpreis inklusive Steuern wird vor dem Bezahlen angezeigt. <a href="/de/terms">Verkaufsbedingungen</a> · <a href="/de/refund">Rückerstattung und Widerruf</a> · <a href="/de/refund#withdraw" data-i18n="withdraw.open">Vertrag hier widerrufen</a></p>
+        <p class="pro-fine"><span>14 Tage Geld zurück, ohne Rückfragen.</span> <a href="/de/terms">Verkaufsbedingungen</a> · <a href="/de/refund">Rückerstattung und Widerruf</a> · <a href="/de/refund#withdraw" data-i18n="withdraw.open">Vertrag hier widerrufen</a></p>
+      </div>
       </div>
     </section>
 

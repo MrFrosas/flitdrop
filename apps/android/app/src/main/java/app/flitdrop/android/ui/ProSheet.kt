@@ -39,24 +39,24 @@ import app.flitdrop.android.R
 import app.flitdrop.android.Step
 import app.flitdrop.android.app
 
-// L'ambre est la couleur de Pro, et de rien d'autre (comme sur l'ordinateur).
-private val Amber = Brush.linearGradient(listOf(Color(0xFFFFB224), Color(0xFFFF8F4D)))
-private val OnAmber = Color(0xFF2A1500)
+// Pro est bleu, comme tout Flitdrop et comme sur l'ordinateur.
+private val ProFill = Brush.linearGradient(listOf(Color(0xFF1458F5), Color(0xFF2478F0)))
+private val OnPro = Color.White
 
 /** Petite entrée vers Pro : présente, jamais insistante. */
 @Composable
 fun ProPill(text: String, modifier: Modifier = Modifier, onClick: () -> Unit) =
     Box(modifier.press(onClick = onClick).heightIn(min = 48.dp), Alignment.Center) {
-        Box(Modifier.clip(CircleShape).background(Amber).padding(horizontal = 16.dp, vertical = 8.dp)) { T(text, Type.strong.copy(fontSize = 14.sp, lineHeight = 18.sp), color = OnAmber, lines = 1) }
+        Box(Modifier.clip(CircleShape).background(ProFill).padding(horizontal = 16.dp, vertical = 8.dp)) { T(text, Type.strong.copy(fontSize = 14.sp, lineHeight = 18.sp), color = OnPro, lines = 1) }
     }
 
 @Composable
 private fun ProButton(text: String, enabled: Boolean, onClick: () -> Unit) =
     Box(
         Modifier.widthIn(max = 420.dp).fillMaxWidth().alpha(if (enabled) 1f else .6f).press(enabled = enabled, onClick = onClick)
-            .clip(CircleShape).background(Amber).heightIn(min = 60.dp).padding(horizontal = 24.dp, vertical = 14.dp),
+            .clip(CircleShape).background(ProFill).heightIn(min = 60.dp).padding(horizontal = 24.dp, vertical = 14.dp),
         Alignment.Center,
-    ) { T(text, Type.strong.copy(fontSize = 18.sp, lineHeight = 24.sp), color = OnAmber, align = TextAlign.Center) }
+    ) { T(text, Type.strong.copy(fontSize = 18.sp, lineHeight = 24.sp), color = OnPro, align = TextAlign.Center) }
 
 /** Ce que Pro donne, le prix, un bouton. */
 @Composable
@@ -93,9 +93,9 @@ fun ProSheet(c: Computer, onBuy: () -> Unit, onClose: () -> Unit) {
 
 @Composable
 private fun Gain(text: String) = Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
-    Box(Modifier.size(24.dp).clip(CircleShape).background(Amber).drawBehind {
+    Box(Modifier.size(24.dp).clip(CircleShape).background(ProFill).drawBehind {
         val p = Path().apply { moveTo(size.width * .3f, size.height * .52f); lineTo(size.width * .45f, size.height * .66f); lineTo(size.width * .71f, size.height * .37f) }
-        drawPath(p, OnAmber, style = Stroke(2.2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+        drawPath(p, OnPro, style = Stroke(2.2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
     })
     T(text, Type.strong, Modifier.weight(1f))
 }
