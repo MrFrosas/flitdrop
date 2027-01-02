@@ -15,6 +15,10 @@
       var src = img.getAttribute('src').replace(/^\/assets\/app\/[a-z]{2}\//, '/assets/app/' + lang + '/');
       if (src !== img.getAttribute('src')) img.setAttribute('src', src);
     });
+    document.querySelectorAll('[srcset*="/assets/app/"]').forEach(function (el) {
+      var set = el.getAttribute('srcset'), to = set.replace(/\/assets\/app\/[a-z]{2}\//g, '/assets/app/' + lang + '/');
+      if (to !== set) el.setAttribute('srcset', to);
+    });
   }
 
   /* apparitions : un IntersectionObserver, rien à chaque image */
@@ -40,11 +44,29 @@
   }
 
 
-  /* la photo qui voyage : arrêtée dès que la scène sort de l'écran */
+  /* la vraie application, filmée : chargée après la page, jouée seulement à l'écran */
+  function setupFilm() {
+    var v = document.getElementById('film');
+    var save = navigator.connection && navigator.connection.saveData;
+    if (!v || reduce || save || !('IntersectionObserver' in window)) return;
+    var lang = (window.FDI18N && window.FDI18N.lang) || 'en';
+    if (['en', 'fr', 'de'].indexOf(lang) === -1) lang = 'en';
+    v.muted = true;
+    v.addEventListener('playing', function () { v.classList.add('on'); }, { once: true });
+    function load() {
+      v.src = '/assets/app/' + lang + (matchMedia('(max-width: 760px)').matches ? '/film-m.mp4' : '/film.mp4');
+      new IntersectionObserver(function (e) {
+        if (e[e.length - 1].isIntersecting) { var p = v.play(); if (p && p.catch) p.catch(function () {}); } else v.pause();
+      }, { threshold: 0.1 }).observe(v);
+    }
+    if (document.readyState === 'complete') load(); else window.addEventListener('load', load);
+  }
+
+  /* les objets qui voyagent sur le fil : arrêtée dès que la scène sort de l'écran */
   function setupScene() {
     var svg = document.getElementById('scene');
     if (!svg || !svg.pauseAnimations || !('IntersectionObserver' in window)) return;
-    if (reduce) { svg.pauseAnimations(); return; }
+    if (reduce) { svg.setCurrentTime(9); svg.pauseAnimations(); return; }
     new IntersectionObserver(function (e) {
       if (e[e.length - 1].isIntersecting) svg.unpauseAnimations(); else svg.pauseAnimations();
     }).observe(svg);
@@ -85,7 +107,7 @@
         buttons.innerHTML = '';
         var copy = document.createElement('button');
         copy.type = 'button';
-        copy.className = 'btn btn-primary btn-lg';
+        copy.className = 'btn btn-light btn-lg';
         copy.setAttribute('data-i18n', 'download.copylink');
         copy.textContent = t('download.copylink');
         copy.addEventListener('click', function () {
@@ -109,8 +131,8 @@
     var os = osOf();
     if (os) {
       var other = os === 'windows' ? 'mac' : 'windows';
-      var primary = document.querySelector('.dl-buttons .btn-primary');
-      var secondary = document.querySelector('.dl-buttons .btn-ghost');
+      var primary = document.querySelector('.dl-buttons .btn-light');
+      var secondary = document.querySelector('.dl-buttons .btn-glass');
       [[primary, os], [secondary, other]].forEach(function (pair) {
         var btn = pair[0], o = pair[1];
         if (!btn) return;
@@ -210,6 +232,7 @@
   function start() {
     localizeShots();
     setupScene();
+    setupFilm();
     setupReveals();
     setupNav();
     setupOS();
