@@ -84,7 +84,7 @@ END
   return "$tmp\$nom.res"
 }
 # CRT statique (/MT) : rien à installer chez la personne
-$cl = @('/nologo', '/O1', '/W4', '/MT', '/GS', '/guard:cf', '/std:c++17', '/permissive-', '/EHsc', '/utf-8', '/DUNICODE', '/D_UNICODE', '/DNDEBUG', "/Fo$tmp\")
+$cl = @('/nologo', '/O1', '/W4', '/wd4324', '/MT', '/GS', '/guard:cf', '/std:c++20', '/permissive-', '/EHsc', '/utf-8', '/DUNICODE', '/D_UNICODE', '/DNDEBUG', "/Fo$tmp\")
 $lien = @('/link', '/NOLOGO', '/INCREMENTAL:NO', '/guard:cf', '/DYNAMICBASE', '/NXCOMPAT', '/MACHINE:X64')
 $libs = @('shell32.lib', 'shlwapi.lib', 'ole32.lib', 'user32.lib', 'runtimeobject.lib')
 $dll = Join-Path $out 'flitdrop-menu.dll'
