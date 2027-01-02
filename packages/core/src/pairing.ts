@@ -68,7 +68,8 @@ export interface Device {
   clipShare?: boolean
   // d'où ce téléphone s'est déjà connecté : icône de l'écran d'accueil,
   // navigateur. Une icône a sa propre mémoire sur iPhone (voir iconTwin).
-  from?: { icon?: true; browser?: true }
+  // « app » : l'application Flitdrop du téléphone, qui n'a pas de page à perdre.
+  from?: { icon?: true; browser?: true; app?: true }
   // code affiché pour rouvrir la page d'un téléphone déjà relié (« Ouvrir sur
   // iPhone ») : sa fiche, à lui rendre au lieu d'en créer une deuxième
   reopenOf?: string
@@ -284,10 +285,11 @@ export class DeviceStore {
     return silent >= DAY_MS && (!o.hw || !d.hw || screen(o.hw) === screen(d.hw))
   }
 
-  /** La page s'est ouverte depuis l'icône ou depuis le navigateur. */
-  noteFrom(id: string, icon: boolean): void {
+  /** La page s'est ouverte depuis l'icône ou depuis le navigateur ; sans
+   *  `icon`, c'est l'application, qui ne le dit pas. */
+  noteFrom(id: string, icon?: boolean): void {
     const d = this.devices.get(id)
-    const k = icon ? 'icon' : 'browser'
+    const k = icon === undefined ? 'app' : icon ? 'icon' : 'browser'
     if (!d || d.from?.[k]) return
     d.from = { ...d.from, [k]: true }
     this.save()
@@ -543,6 +545,8 @@ export class DeviceStore {
       shortcutToken: d.shortcutToken,
       clipShare: d.clipShare === true,
       computer: !!d.link,
+      // que l'application : jamais de page à rouvrir
+      app: !!d.hw?.startsWith('app-') || (!!d.from?.app && !d.from.browser && !d.from.icon),
     }))
   }
 }

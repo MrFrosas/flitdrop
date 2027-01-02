@@ -294,4 +294,13 @@ describe('« Ouvrir Flitdrop sur iPhone » : la page rouverte avec le code de l�
     expect((await raw(c.id, c.key, { icon: false, platform: 'android' })).sameAs).toBeUndefined()
     expect(await ids()).toEqual(expect.arrayContaining([a.id, b.id, c.id]))
   })
+
+  it('un téléphone relié par l’application n’a pas de page à rouvrir ; par la page, si', async () => {
+    const app = async (id: string) => (await devicesNow()).find((d) => d.id === id) as unknown as { app: boolean }
+    const a = await newPairing()
+    const key = b64u.dec((await raw(a.id, a.key, { hw: '375x812@3|26.1' })).newKey!)
+    expect((await app(a.id)).app).toBe(true)
+    await raw(a.id, key, { hw: '375x812@3|26.1', icon: false })
+    expect((await app(a.id)).app).toBe(false)
+  })
 })

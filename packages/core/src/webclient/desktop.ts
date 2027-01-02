@@ -26,6 +26,8 @@ interface DevicePub {
   clipShare?: boolean
   /** un autre ordinateur Flitdrop */
   computer?: boolean
+  /** relié par l'application du téléphone, pas par la page web */
+  app?: boolean
   /** gratuit : un appareil de chaque sorte, celui-ci attend */
   paused?: boolean
 }
@@ -404,7 +406,7 @@ function deviceArt(look: Look, tablet = false): string {
 const isOnline = (d: DevicePub): boolean => !!d.lastSeenAt && Date.now() - Date.parse(d.lastSeenAt) < (d.computer ? 90_000 : 30_000)
 
 /** Téléphone relié dont la page n'est pas ouverte en ce moment. */
-const canReopen = (d: DevicePub): boolean => !d.computer && !d.paused && !isOnline(d)
+const canReopen = (d: DevicePub): boolean => !d.computer && !d.app && !d.paused && !isOnline(d)
 
 // envois en cours vers un appareil : une barre sous son nom (une réception a
 // déjà la sienne, dans sa ligne)

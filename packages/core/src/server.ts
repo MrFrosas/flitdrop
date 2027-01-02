@@ -1563,6 +1563,7 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
     // l'ancienne fiche ne part qu'une fois l'échange confirmé par l'icône.
     const ip = String(req.socket.remoteAddress ?? '').replace(/^::ffff:/, '')
     let sameAs: { id: string; key: string } | undefined
+    if (!isComputer && !dev.link && typeof payload.icon !== 'boolean') devices.noteFrom(dev.id)
     if (!isComputer && !dev.link && typeof payload.icon === 'boolean') {
       devices.noteFrom(dev.id, payload.icon)
       phoneIps.set(dev.id, { ip, at: Date.now() })
