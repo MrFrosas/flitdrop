@@ -109,7 +109,10 @@ $icone = Join-Path $bureau 'build\icon.png'
 if (-not (Test-Path $icone)) { Executer 'node' @((Join-Path $bureau 'gen-icon.mjs')) }
 Add-Type -AssemblyName System.Drawing
 $source = [Drawing.Image]::FromFile($icone)
-foreach ($i in @(@('StoreLogo', 50), @('Square44x44Logo', 44), @('Square150x150Logo', 150))) {
+# « targetsize » : les petites icônes des menus et de « Partager »
+$images = @(@('StoreLogo', 50), @('Square44x44Logo', 44), @('Square150x150Logo', 150))
+foreach ($t in 16, 20, 24, 32, 48, 256) { $images += , @("Square44x44Logo.targetsize-$t", $t); $images += , @("Square44x44Logo.targetsize-${t}_altform-unplated", $t) }
+foreach ($i in $images) {
   $b = [Drawing.Bitmap]::new($i[1], $i[1])
   $g = [Drawing.Graphics]::FromImage($b)
   $g.InterpolationMode = 'HighQualityBicubic'
@@ -119,6 +122,9 @@ foreach ($i in @(@('StoreLogo', 50), @('Square44x44Logo', 44), @('Square150x150L
   $g.Dispose(); $b.Dispose()
 }
 $source.Dispose()
+$makepri = Join-Path $env:WindowsSdkVerBinPath 'x64\makepri.exe'
+Executer $makepri @('createconfig', '/o', '/cf', "$tmp\pri.xml", '/dq', 'en-US')
+Executer $makepri @('new', '/o', '/pr', "$tmp\msix", '/cf', "$tmp\pri.xml", '/mn', "$tmp\msix\AppxManifest.xml", '/of', "$tmp\msix\resources.pri")
 $msix = Join-Path $out 'flitdrop-menu.msix'
 # /nv : la DLL et le programme ne sont pas dans le paquet, makeappx les
 # chercherait ; Windows vérifie le manifeste à l'inscription

@@ -40,7 +40,7 @@ describe('clic droit Windows', () => {
 describe('premier niveau du clic droit, Windows 11', () => {
   it('un appareil : le texte complet ; plusieurs : les noms, jamais sur deux lignes', () => {
     expect(windowsMenuList([iphone], label)).toBe('Flitdrop\nAb_c-1234\tEnvoyer vers iPhone de Léa\n')
-    expect(windowsMenuList([iphone, { id: 'bbbb', name: 'a\nany-device\tb' }, { id: 'x y', name: 'non' }], label)).toBe('Flitdrop\nAb_c-1234\tiPhone de Léa\nbbbb\ta any-device b\n')
+    expect(windowsMenuList([iphone, { id: 'bbbb', name: 'a\nany-device\tb & c' }, { id: 'x y', name: 'non' }], label)).toBe('Flitdrop\nAb_c-1234\tiPhone de Léa\nbbbb\ta any-device b && c\n')
   })
   it('inscrit une seule fois, réinscrit si le paquet change, retiré si le réglage est coupé', async () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'wd-w11-'))

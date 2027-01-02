@@ -101,10 +101,11 @@ const PS_REMOVE = `Get-AppxPackage -Name ${WIN_PACKAGE} | Remove-AppxPackage`
 const PS_ADD = `${PS_REMOVE}; Add-AppxPackage -Path $env:FLITDROP_MSIX -ExternalLocation $env:FLITDROP_MENU; if (-not (Get-AppxPackage -Name ${WIN_PACKAGE})) { exit 1 }`
 
 /** Liste lue par la DLL à chaque clic droit : le titre, puis une ligne
- *  « identifiant, tabulation, texte » par appareil. */
+ *  « identifiant, tabulation, texte » par appareil. « & » est doublé : seul,
+ *  l'Explorateur l'avale. */
 export function windowsMenuList(targets: MenuTarget[], label: (name: string) => string): string {
   const list = usable(targets)
-  const text = (n: string) => n.replace(/[\u0000-\u001f\u007f\u2028\u2029]/g, ' ').trim().slice(0, 200) || 'Flitdrop'
+  const text = (n: string) => n.replace(/[\u0000-\u001f\u007f\u2028\u2029]/g, ' ').trim().slice(0, 200).replace(/&/g, '&&') || 'Flitdrop'
   return ['Flitdrop', ...list.map((t) => `${t.id}\t${text(list.length === 1 ? label(t.name) : t.name)}`), ''].join('\n')
 }
 

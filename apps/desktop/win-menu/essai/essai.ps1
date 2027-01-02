@@ -55,7 +55,7 @@ if ($Partie -eq 'faux') {
     return $r
   }
   function Liste([string[]]$lignes) { [IO.File]::WriteAllText($liste, (($lignes -join "`n") + "`n")) }
-  $deux = @('Flitdrop', "Ab_c-1234`tiPhone de Léa", "pc_5678`tPC « Tom & Jerry »", "a b`tidentifiant refusé")
+  $deux = @('Flitdrop', "Ab_c-1234`tiPhone de Léa", "pc_5678`tPC « Tom && Jerry »", "a b`tidentifiant refusé")
 
   Write-Host '== inscription du paquet =='
   PS5 "Add-AppxPackage -Path '$menu\flitdrop-menu.msix' -ExternalLocation '$menu'"
@@ -72,7 +72,7 @@ if ($Partie -eq 'faux') {
     Liste $deux
     $r = Essai (@('menu', $source, '1') + $fichiers)
     Exiger ($r -contains 'titre=Flitdrop' -and $r -contains 'drapeaux=1') 'plusieurs appareils : sous-menu'
-    Exiger ((@($r | Where-Object { $_ -like 'sous=*' }) -join '|') -eq 'sous=iPhone de Léa|sous=PC « Tom & Jerry »') 'une ligne par appareil, identifiant douteux refusé'
+    Exiger ((@($r | Where-Object { $_ -like 'sous=*' }) -join '|') -eq 'sous=iPhone de Léa|sous=PC « Tom && Jerry »') 'une ligne par appareil, identifiant douteux refusé'
     $a = @(Recu 'Flitdrop.exe lancé')
     Exiger ($a[0] -eq 'aucune') 'Flitdrop tourne sans identité de paquet'
     Exiger ((($a | Select-Object -Skip 1) -join '|') -ceq ((@('--to=pc_5678') + $fichiers) -join '|')) 'bon appareil et bons chemins'
@@ -107,13 +107,13 @@ if ($Partie -eq 'faux') {
   Write-Host "== Afficher plus d'options (pour information) =="
   & $essai classique $fichiers[0]
 
-  Write-Host '== vrai Explorateur (pour information : dépend du bureau du serveur) =='
+  Write-Host '== vrai Explorateur  =='
   Liste $deux
   # l'ancien menu (registre) à côté du nouveau, comme chez une vraie personne
   $reg = 'HKCU\Software\Classes\*\shell\Flitdrop'
   reg.exe add $reg /v MUIVerb /d 'Ancien Flitdrop' /f | Out-Null
   reg.exe add "$reg\command" /ve /d "`"$racine\Flitdrop.exe`" `"%1`"" /f | Out-Null
-  try { & "$PSScriptRoot\explorateur.ps1" -Fichier $fichiers[1] -Images (Join-Path $ici 'obj\captures') -Recu $recu } catch { Write-Host "    explorateur : $_" }
+  & "$PSScriptRoot\explorateur.ps1" -Fichier $fichiers[1] -Images (Join-Path $ici 'obj\captures') -Recu $recu
   reg.exe delete $reg /f | Out-Null
 
   Write-Host '== retrait =='
