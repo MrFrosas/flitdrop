@@ -85,9 +85,17 @@ struct HomeView: View {
             if let f = UserDefaults.standard.string(forKey: "essaiPartager") {
                 try? await Task.sleep(for: .seconds(1))
                 let w = UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow }.first
+                let host = UIViewController(), photo = UIImageView(image: UIImage(contentsOfFile: f))
+                photo.contentMode = .scaleAspectFill
+                photo.frame = w?.bounds ?? .zero
+                host.view = photo
+                host.modalPresentationStyle = .fullScreen
+                w?.rootViewController?.present(host, animated: false)
                 let v = UIActivityViewController(activityItems: [URL(fileURLWithPath: f)], applicationActivities: nil)
-                v.popoverPresentationController?.sourceView = w
-                w?.rootViewController?.present(v, animated: false)
+                v.popoverPresentationController?.sourceView = photo
+                v.popoverPresentationController?.sourceRect = CGRect(x: photo.bounds.midX, y: photo.bounds.maxY - 60, width: 1, height: 1)
+                try? await Task.sleep(for: .seconds(0.5))
+                host.present(v, animated: true)
             }
         }
         .task { if let f = UserDefaults.standard.string(forKey: "essaiEnvoyer") { send(urls: f.split(separator: "|").map { URL(fileURLWithPath: String($0)) }) } }

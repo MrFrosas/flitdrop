@@ -16,10 +16,10 @@ export const USED = [
   'preview', 'open_file', 'reveal_file', 'show_grid', 'show_list', 'filter',
   'search', 'search_closest', 'search_empty',
   'clip_copy', 'clip_send', 'clip_open', 'clip_synced',
-  'folder_open', 'folder_change', 'help_seen', 'notif_click', 'update_installed',
+  'folder_open', 'folder_change', 'help_seen', 'notif_click',
 ] as const
 /** Durées (la pire de la journée) et mesures. */
-export const MEASURED = ['start_ms', 'page_ms', 'search_ms', 'memory_mb', 'clip_items', 'speed_mbs'] as const
+export const MEASURED = ['start_ms', 'page_ms', 'search_ms', 'memory_mb', 'clip_items'] as const
 export const MACHINE = ['ram_gb', 'cores', 'disk_free_gb', 'os_major', 'screen'] as const
 
 export type Use = (typeof USED)[number]

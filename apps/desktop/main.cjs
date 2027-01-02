@@ -186,6 +186,7 @@ function showArrival(a) {
   const done = () => shownNotices.delete(note)
   note.on('click', () => {
     done()
+    if (core) core.telemetry.use('notif_click')
     const last = a.files[n - 1]
     if (last && fs.existsSync(last.path)) shell.showItemInFolder(last.path)
     else showWindow()
@@ -414,6 +415,7 @@ async function shareFiles(paths, to) {
     return
   }
   const n = await core.addLocalFiles(paths, to)
+  if (n > 0) core.telemetry.use('send_menu')
   // rien de relié : la fenêtre d'ajout s'ouvre, et les fichiers partent dès
   // que le téléphone est là
   if (core.sendTargets().length === 0 && win) {
@@ -733,6 +735,9 @@ if (!gotLock) {
             }
           : undefined,
     })
+    core.telemetry.measure('start_ms', process.uptime() * 1000)
+    // mémoire de toute l'application, relevée une fois par heure
+    setInterval(() => core.telemetry.measure('memory_mb', app.getAppMetrics().reduce((a, m) => a + m.memory.workingSetSize, 0) / 1024), 3600_000).unref()
     syncContextMenu()
     watchClipboard(ClipboardWatcher)
     watchTransfers()

@@ -284,7 +284,10 @@ function switchView(view: string) {
   if (view === 'activity') uiEvent('history_opened')
   use('view_' + view)
   if (view === 'settings') void loadMachine()
-  if (view === 'clip') renderClipHistory()
+  if (view === 'clip') {
+    renderClipHistory()
+    measure('clip_items', state?.clipHistory.length ?? 0)
+  }
   document.body.dataset.view = view
   placePill(true)
   // la page Appareils parle d'elle-même : pas de titre
@@ -560,6 +563,7 @@ const OPEN_DIRECTLY = /\.(jpe?g|png|gif|webp|hei[cf]|avif|bmp|tiff?|dng|mp4|mov|
 const THUMBNAIL = /\.(jpe?g|png|gif|webp|hei[cf]|avif|bmp|tiff?|dng|mp4|mov|m4v|avi|mkv|webm|3gp)$/i
 
 function openReceived(historyId: string | undefined, name: string, reveal: boolean) {
+  use(historyId && !reveal && OPEN_DIRECTLY.test(name) ? 'open_file' : 'reveal_file')
   const done = historyId
     ? postJSON('/open-received', { id: historyId, reveal: reveal || !OPEN_DIRECTLY.test(name) })
     : postJSON('/open-folder', {})
@@ -827,7 +831,10 @@ function histFacts(e: HistEntry): string {
   return [who, kind, time].filter(Boolean).join(' · ')
 }
 const canLook = (e: HistEntry) => e.clip?.kind === 'image' || (e.dir === 'in' && e.kind === 'file' && e.status === 'ok')
-const openLink = (url: string) => void postJSON('/open-url', { url: url.trim() }).catch((err) => toast((err as Error).message))
+const openLink = (url: string) => {
+  use('clip_open')
+  void postJSON('/open-url', { url: url.trim() }).catch((err) => toast((err as Error).message))
+}
 
 /** Galerie : une photo garde sa forme, le reste tient dans une carte de la
  *  même hauteur. Un clic agrandit, ouvre le lien ou recopie le texte. */
@@ -1421,7 +1428,7 @@ function classifyShort(text: string): ClipKind {
 
 const copyClip = (id: string) =>
   void postJSON(`/cliphistory/${id}/copy`, {})
-    .then(() => (void play('copy'), toast(t('common.copied'))))
+    .then(() => (use('clip_copy'), void play('copy'), toast(t('common.copied'))))
     .catch(() => toast(t('common.copyFailed')))
 
 let clipFilter = ''
@@ -1514,13 +1521,13 @@ function clipCard(e: ClipEntry): HTMLLIElement {
   when.textContent = [e.source === 'pc' ? '' : t('clip.received', { name: e.source }), rel(e.ts)].filter(Boolean).join(' · ')
   const acts = document.createElement('div')
   acts.className = 'clip-acts'
-  if (c.domain) acts.append(iconButton(ICON.open, t('clip.open'), () => void postJSON('/open-url', { url: e.text.trim() }).catch((err) => toast((err as Error).message))))
+  if (c.domain) acts.append(iconButton(ICON.open, t('clip.open'), () => openLink(e.text)))
   const label = sendTargetName()
   if (label)
     acts.append(
       iconButton(ICON.up, t('menu.sendTo', { name: label }), () =>
         void postJSON(`/cliphistory/${e.id}/tophone`, { to: sendTarget() })
-          .then(() => toast(t('toast.sentTo', { name: label })))
+          .then(() => (use('clip_send'), toast(t('toast.sentTo', { name: label }))))
           .catch((err) => toast((err as Error).message))
       )
     )
@@ -2151,6 +2158,7 @@ function nextApproval() {
 function openDeviceModal(id: string) {
   const dev = state?.devices.find((d) => d.id === id)
   if (!dev) return
+  use('device_open')
   currentDeviceId = id
   $('devTitle').textContent = dev.name
   $('devSeen').textContent = t('device.pairedSeen', { paired: rel(dev.createdAt), seen: rel(dev.lastSeenAt) })
@@ -2312,6 +2320,7 @@ function tickPair() {
 }
 
 async function openPairModal() {
+  use('device_add')
   pairIds = new Set()
   pairPaired = false
   pairVisibleMs = 0
@@ -2496,6 +2505,7 @@ function initUI() {
   fileInput.onchange = () => {
     if (fileInput.files?.length) {
       flitTo($('btnFiles'), [...fileInput.files].slice(0, 3).map(flyerOf))
+      use('send_button')
       void sendFiles([...fileInput.files], [])
     }
     fileInput.value = ''
@@ -2540,6 +2550,7 @@ function initUI() {
     renderDevices()
     const folders = [...e.dataTransfer.items].map((i) => i.webkitGetAsEntry?.()).filter((x) => x?.isDirectory).map((x) => x!.name)
     flitTo({ x: e.clientX, y: e.clientY }, [...e.dataTransfer.files].slice(0, 3).map((f) => (folders.includes(f.name) ? artOf('zip') : flyerOf(f))))
+    use('send_drop')
     void sendFiles([...e.dataTransfer.files], folders)
   })
 
@@ -2551,14 +2562,19 @@ function initUI() {
     const name = sendTargetName()
     if (!name) return
     e.preventDefault()
+    use('send_paste')
     const files = [...(e.clipboardData?.files ?? [])]
     if (files.length > 0) {
       flitTo($('btnPushClip'), files.slice(0, 3).map(flyerOf))
       return void sendFiles(files, [])
     }
-    $('btnPushClip').click()
+    void pushClip()
   })
-  $('btnPushClip').onclick = async () => {
+  $('btnPushClip').onclick = () => {
+    use('send_clipboard')
+    void pushClip()
+  }
+  const pushClip = async () => {
     const name = sendTargetName()
     if (!name) return
     try {
@@ -2727,9 +2743,18 @@ function initUI() {
     renderClipHistory()
   }
   const histSearch = $('histSearch') as unknown as HTMLInputElement
+  let searchTold = 0
   histSearch.oninput = () => {
     histQuery = histSearch.value
     renderHistory()
+    // comptée une fois la phrase finie, pas à chaque lettre
+    clearTimeout(searchTold)
+    if (histQuery.trim())
+      searchTold = window.setTimeout(() => {
+        use('search')
+        if (!$('histNoMatch').classList.contains('hidden')) use('search_empty')
+        else if (!$('histNear').classList.contains('hidden')) use('search_closest')
+      }, 2000)
   }
   for (const field of [clipSearch, histSearch])
     field.onkeydown = (e) => {
@@ -3227,6 +3252,7 @@ initUI()
 switchView('home')
 history.replaceState(null, '', location.pathname)
 void refresh().then(() => {
+  measure('page_ms', performance.now())
   connectWS()
   maybeWelcome()
 })

@@ -171,8 +171,10 @@ describe('recherche en phrases', () => {
   it('reste immédiate sur 3 000 éléments', () => {
     const lot = Array.from({ length: 3000 }, (_, i) => D(`note ${i} ` + 'quelques mots ordinaires '.repeat(30), ['text'], i % 300, { copied: true }))
     search('préparation', lot, (x) => x, now)
-    const t0 = performance.now()
+    // temps de calcul, pas temps passé à attendre son tour sur une machine chargée
+    const t0 = process.cpuUsage()
     for (const q of ['un lien youtube il y a 3 jours', 'facture edf', 'ordinaire', 'photo hier soir', 'introuvable']) search(q, lot, (x) => x, now)
-    expect((performance.now() - t0) / 5).toBeLessThan(120)
+    const spent = process.cpuUsage(t0)
+    expect((spent.user + spent.system) / 1000 / 5).toBeLessThan(120)
   })
 })
