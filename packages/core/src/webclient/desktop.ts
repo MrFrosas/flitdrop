@@ -1,4 +1,6 @@
-import { looksLikeCode, query, type Doc, type Sort } from './search.js'
+import { looksLikeCode, search, type Doc, type Sort } from './search.js'
+import { fileKind, isMute, isShot } from './files.js'
+import { CLIP_STEPS, DAY_STEPS, load, sizeSteps, type Machine } from './gauge.js'
 import { calm, fly, play, setMotion, setSounds } from './stage.js'
 import { t as tr, sayMac, tp, rtf, fmtBytes, resolveLang, langFrom, type Lang } from '../i18n.js'
 import { applyI18n } from '../i18n-dom.js'
@@ -69,6 +71,10 @@ interface State {
     maxFileMB: number
     requireApproval: boolean
     clipboardAutoPush: boolean
+    /** proposer la synchro du presse-papiers (une seule fois) */
+    clipAsk?: boolean
+    /** dossier choisi mais introuvable : les fichiers arrivent ailleurs */
+    lostDir?: string
     clipHistoryEnabled: boolean
     clipHistoryMaxItems: number
     clipHistoryMaxDays: number
@@ -129,6 +135,9 @@ interface State {
   history: HistEntry[]
   outbox: OutboxEntry[]
   clipHistory: ClipEntry[]
+  /** nombre de copies gardées, et numéro qui change avec elles */
+  clipTotal?: number
+  clipVersion?: number
 }
 
 /** État Flitdrop Pro envoyé par le PC (license.ts, ProState). */
@@ -205,6 +214,28 @@ function uiEvent(event: string) {
   void postJSON('/telemetry/event', { event }).catch(() => {})
 }
 
+// Gestes et durées comptés (usage.ts) : gardés ici, envoyés au serveur local par
+// petits lots. Lui seul décide s'ils comptent (accord donné ou non).
+const used: Record<string, number> = {}
+const measured: Record<string, number> = {}
+let usedLater = 0
+function tellUse() {
+  clearTimeout(usedLater)
+  usedLater = 0
+  const body = { n: { ...used }, m: { ...measured }, screen: [innerWidth, innerHeight] }
+  for (const o of [used, measured]) for (const k of Object.keys(o)) delete o[k]
+  if (state?.config.telemetryConsent) void postJSON('/telemetry/use', body).catch(() => {})
+}
+const laterUse = () => (usedLater ||= window.setTimeout(tellUse, 20_000))
+function use(what: string) {
+  used[what] = (used[what] ?? 0) + 1
+  laterUse()
+}
+function measure(what: string, v: number) {
+  measured[what] = Math.max(measured[what] ?? 0, Math.round(v))
+  laterUse()
+}
+
 function toast(title: string, sub?: string) {
   const t = document.createElement('div')
   t.className = 'toastitem'
@@ -251,6 +282,9 @@ function switchView(view: string) {
   })
   for (const v of Object.keys(VIEW_KEYS)) $(`view-${v}`).classList.toggle('hidden', v !== view)
   if (view === 'activity') uiEvent('history_opened')
+  use('view_' + view)
+  if (view === 'settings') void loadMachine()
+  if (view === 'clip') renderClipHistory()
   document.body.dataset.view = view
   placePill(true)
   // la page Appareils parle d'elle-même : pas de titre
@@ -497,34 +531,9 @@ function renderDevices() {
   }
   // rien encore reçu de ce téléphone : la ligne d'aide dit le premier geste
   $('homeHint').textContent = t(state.config.firstTransferDone === false && activePhones().length > 0 ? 'guide.title' : 'home.hint')
-  // la zone d'envoi dit à qui elle parle
-  const who = to === 'all' ? undefined : active.find((d) => d.id === to)?.name
-  ;($('outText') as unknown as HTMLTextAreaElement).placeholder = who ? t('home.phTo', { name: who }) : t('home.phAll')
 }
 
 /** Famille d'un fichier d'après son extension : vignette et filtres. */
-function fileKind(name: string): { cls: string; ext: string } {
-  const ext = /\.([a-z0-9]{1,8})$/i.exec(name)?.[1]?.toLowerCase() ?? ''
-  const is = (l: string) => l.split(' ').includes(ext)
-  const cls = is('jpg jpeg png gif webp heic heif avif bmp tif tiff dng svg')
-    ? 'photo'
-    : is('mp4 mov m4v avi mkv webm 3gp')
-      ? 'video'
-      : is('mp3 m4a aac wav flac ogg opus')
-        ? 'audio'
-        : is('pdf')
-          ? 'pdf'
-          : is('doc docx odt rtf txt md pages ppt pptx odp key')
-            ? 'doc'
-            : is('xls xlsx csv ods numbers')
-              ? 'sheet'
-              : is('zip rar 7z tar gz tgz bz2 xz')
-                ? 'zip'
-                : is('exe msi dmg pkg app apk ipa bat cmd ps1 sh deb appimage iso')
-                  ? 'app'
-                  : 'file'
-  return { cls, ext }
-}
 /** Objet 3D du type de contenu. */
 function typeBadge(cls: string): HTMLElement {
   const el = document.createElement('img')
@@ -575,14 +584,14 @@ function revealButton(historyId: string | undefined, name: string): HTMLButtonEl
 }
 
 /** Miniature d'une photo ou d'une vidéo reçue (sinon l'icône donnée). */
-function receivedThumb(historyId: string | undefined, name: string, fallback: HTMLElement): HTMLElement {
+function receivedThumb(historyId: string | undefined, name: string, fallback: HTMLElement, big = false): HTMLElement {
   if (!historyId || !THUMBNAIL.test(name)) return fallback
   const img = document.createElement('img')
   img.className = 'hthumb'
   img.alt = ''
   img.loading = 'lazy'
   img.decoding = 'async'
-  img.src = `/api/admin/thumb/${encodeURIComponent(historyId)}`
+  img.src = `/api/admin/thumb/${encodeURIComponent(historyId)}${big ? '?s=480' : ''}`
   img.onerror = () => img.replaceWith(fallback)
   return img
 }
@@ -606,31 +615,99 @@ let histQuery = ''
 const docs = new WeakMap<object, { doc: Doc; title: string }>()
 const KIND_SORTS: Record<string, Sort[]> = { photo: ['photo'], video: ['video'], audio: ['sound'], pdf: ['pdf', 'doc'], doc: ['doc'], sheet: ['sheet', 'doc'], zip: ['archive'], app: ['app'] }
 const CLIP_SORTS: Record<string, Sort[]> = { youtube: ['youtube', 'video', 'link'], link: ['link'], image: ['photo', 'link'], email: ['email', 'text'], color: ['color'], code: ['code', 'text'], text: ['text'] }
-function searchDoc(of: object, kind: 'file' | 'image' | 'text', text: string, rest: Pick<Doc, 'ts' | 'dir' | 'device'>): Doc {
+function searchDoc(of: object, kind: 'file' | 'image' | 'text', text: string, rest: Omit<Doc, 'text' | 'sorts'>): Doc {
   const video = kind === 'text' ? youtubeId(text) : undefined
   const title = video ? (titleNow.get(video) ?? '') : ''
   const hit = docs.get(of)
   if (hit && hit.title === title) return hit.doc
-  const sorts = kind === 'file' ? (KIND_SORTS[fileKind(text).cls] ?? []) : kind === 'image' ? (['photo'] as const) : (CLIP_SORTS[classifyClip(text).kind] ?? [])
+  const sorts = kind === 'file' ? [...(KIND_SORTS[fileKind(text).cls] ?? []), ...(isShot(text) ? (['shot'] as const) : [])] : kind === 'image' ? (['photo', 'shot'] as const) : (CLIP_SORTS[classifyClip(text).kind] ?? [])
   const doc: Doc = { ...rest, text: title ? `${text} ${title}` : text, sorts }
   docs.set(of, { doc, title })
   return doc
 }
-const histDoc = (e: HistEntry): Doc => searchDoc(e, e.kind === 'file' ? 'file' : 'text', (e.kind === 'file' ? e.name : e.preview) ?? '', { ts: e.ts, dir: e.dir, device: e.deviceName })
-const clipDoc = (c: ClipEntry): Doc => searchDoc(c, c.kind, c.text, { ts: c.ts, device: c.source === 'pc' ? undefined : c.source })
-
-/** Ce qui répond à la recherche : les échanges, puis ce qui a été copié sans
- *  être déjà dans les échanges, du plus récent au plus ancien. */
-function searchAll(all: HistEntry[], match: (d: Doc) => boolean): HistEntry[] {
-  const found = all.filter((e) => match(histDoc(e)))
-  const seen = new Set(found.filter((e) => e.kind !== 'file').map((e) => (e.preview ?? '').slice(0, 150)))
-  for (const c of state?.clipHistory ?? []) {
-    if ((c.kind === 'text' && seen.has(c.text.slice(0, 150))) || !match(clipDoc(c))) continue
-    found.push({ id: 'clip-' + c.id, ts: c.ts, dir: 'in', kind: 'clip', preview: c.text.slice(0, 160), deviceName: c.source === 'pc' ? undefined : c.source, status: 'ok', clip: c })
-  }
-  return found.sort((a, b) => Date.parse(b.ts) - Date.parse(a.ts))
+/** « phone » ou « computer », d'après le nom de l'appareil ; « here » : ici. */
+const placeOf = (name: string | undefined): Doc['place'] => {
+  if (!name) return 'here'
+  return state?.devices.find((d) => d.name === name)?.computer ? 'computer' : 'phone'
 }
-const histGroup = (e: HistEntry): 'media' | 'files' | 'texts' => (e.clip?.kind === 'image' ? 'media' : e.kind !== 'file' ? 'texts' : /^(photo|video)$/.test(fileKind(e.name ?? '').cls) ? 'media' : 'files')
+const histDoc = (e: HistEntry): Doc =>
+  searchDoc(e, e.kind === 'file' ? 'file' : 'text', (e.kind === 'file' ? e.name : e.preview) ?? '', { ts: e.ts, dir: e.dir, device: e.deviceName, size: e.kind === 'file' ? e.size : undefined, place: placeOf(e.deviceName), copied: e.kind === 'clip' })
+const clipDoc = (c: ClipEntry): Doc => {
+  const from = c.source === 'pc' ? undefined : c.source
+  return searchDoc(c, c.kind, c.text, { ts: c.ts, device: from, place: placeOf(from), copied: true })
+}
+
+// L'état ne porte que les dernières copies : tout le reste est demandé une fois,
+// quand une recherche ou la page Presse-papiers en a besoin.
+let clipAll: { version: number; items: ClipEntry[] } | null = null
+let clipLoading = false
+function allClips(): ClipEntry[] {
+  if (!state) return []
+  if ((state.clipTotal ?? 0) <= state.clipHistory.length) return state.clipHistory
+  if (clipAll && clipAll.version === state.clipVersion) return clipAll.items
+  if (!clipLoading) {
+    clipLoading = true
+    void api<{ version: number; items: ClipEntry[] }>('/cliphistory')
+      .then((r) => {
+        clipAll = r
+        clipLoading = false
+        // l'état est peut-être plus ancien que la réponse : on se fie à elle
+        if (state) state.clipVersion = r.version
+        if (currentView === 'clip') renderClipHistory()
+        else if (histQuery) renderHistory()
+      })
+      .catch(() => (clipLoading = false))
+  }
+  // en attendant : la liste d'avant, avec les nouvelles copies en tête
+  if (!clipAll) return state.clipHistory
+  const fresh = new Set(state.clipHistory.map((c) => c.id))
+  return [...state.clipHistory, ...clipAll.items.filter((c) => !fresh.has(c.id))]
+}
+
+/** Les échanges, puis ce qui a été copié sans être déjà dans les échanges. */
+function everything(all: HistEntry[]): HistEntry[] {
+  const seen = new Set(all.filter((e) => e.kind !== 'file').map((e) => (e.preview ?? '').slice(0, 150)))
+  const copied = allClips()
+    .filter((c) => c.kind === 'image' || !seen.has(c.text.slice(0, 150)))
+    .map((c): HistEntry => ({ id: 'clip-' + c.id, ts: c.ts, dir: 'in', kind: 'clip', preview: c.text.slice(0, 160), deviceName: c.source === 'pc' ? undefined : c.source, status: 'ok', clip: c }))
+  return [...all, ...copied]
+}
+const docOf = (e: HistEntry): Doc => (e.clip ? clipDoc(e.clip) : histDoc(e))
+type Group = 'media' | 'files' | 'texts'
+const histGroup = (e: HistEntry): Group => (e.clip?.kind === 'image' ? 'media' : e.kind !== 'file' ? 'texts' : /^(photo|video)$/.test(fileKind(e.name ?? '').cls) ? 'media' : 'files')
+
+// Galerie ou liste : un choix pour les photos et vidéos, un pour le reste.
+const looks: Record<'media' | 'other', 'grid' | 'list'> = { media: 'grid', other: 'list' }
+for (const k of ['media', 'other'] as const) {
+  const kept = localStorage.getItem('look.' + k)
+  if (kept === 'grid' || kept === 'list') looks[k] = kept
+}
+const lookKey = (): 'media' | 'other' => (histFilter === 'media' ? 'media' : 'other')
+
+// Forme de chaque photo (largeur / hauteur), apprise au premier affichage :
+// la galerie garde sa place dès le départ, rien ne saute.
+const RATIOS = 'photo.ratios'
+const ratios = new Map<string, number>()
+try {
+  for (const [k, v] of JSON.parse(localStorage.getItem(RATIOS) ?? '[]') as [string, number][]) if (v > 0.1 && v < 10) ratios.set(k, v)
+} catch {
+  // jamais bloquant
+}
+let ratiosLater = 0
+function learnRatio(id: string, v: number) {
+  ratios.delete(id)
+  ratios.set(id, Math.round(v * 1000) / 1000)
+  clearTimeout(ratiosLater)
+  ratiosLater = window.setTimeout(() => localStorage.setItem(RATIOS, JSON.stringify([...ratios].slice(-600))), 500)
+}
+
+/** Nom montré : « Photo » plutôt que « IMG_4821.HEIC » ; le vrai nom reste au
+ *  survol et dans la recherche. */
+function shownName(name: string): string {
+  if (!name) return t('hist.file')
+  if (isShot(name)) return t('hist.shot')
+  return isMute(name) ? t(fileKind(name).cls === 'video' ? 'hist.video' : 'hist.photo') : name
+}
 
 function dayLabel(ts: string): string {
   const d = new Date(ts)
@@ -638,7 +715,7 @@ function dayLabel(ts: string): string {
   const days = Math.round((start(new Date()) - start(d)) / 86_400_000)
   if (days <= 0) return t('hist.today')
   if (days === 1) return t('hist.yesterday')
-  return d.toLocaleDateString(lang, { weekday: 'long', day: 'numeric', month: 'long' })
+  return d.toLocaleDateString(lang, { weekday: 'long', day: 'numeric', month: 'long', ...(d.getFullYear() === new Date().getFullYear() ? {} : { year: 'numeric' }) })
 }
 
 /** Ce qu'une erreur veut dire, en clair ; une raison inconnue est montrée telle quelle. */
@@ -650,17 +727,34 @@ function histStatus(e: HistEntry): { text: string; bad: boolean } | null {
   return { text: known !== key ? known : e.error || t('err.internal'), bad: e.error !== 'paused' }
 }
 
+const LOOK_ICON = {
+  list: '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7.500 5h9M7.500 10h9M7.500 15h9" fill="none" stroke="currentColor" stroke-width="1.700" stroke-linecap="round"/><path d="M3.700 5h.01M3.700 10h.01M3.700 15h.01" fill="none" stroke="currentColor" stroke-width="2.400" stroke-linecap="round"/></svg>',
+  grid: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.600" aria-hidden="true"><rect x="3" y="3.500" width="8" height="6" rx="1.800"/><rect x="13.500" y="3.500" width="3.500" height="6" rx="1.500"/><rect x="3" y="12" width="3.500" height="5" rx="1.500"/><rect x="9" y="12" width="8" height="5" rx="1.800"/></svg>',
+}
+
+// ce qui reste à montrer, ajouté quand on arrive en bas
+let histMore: (() => void) | null = null
+let histKey = ''
+let histDone = 0
 function renderHistory() {
   if (!state) return
+  // rien de neuf : la page reste telle quelle (images, défilement)
+  const asked = [lang, histFilter, histQuery, looks.media, looks.other, new Date().toDateString()].join('|')
+  const key = `${asked}|${histQuery ? `${state.clipVersion}|${clipAll?.version}` : state.clipHistory.length > 0}|${state.history.map((e) => `${e.id}${e.status}${e.error ?? ''}${e.deviceName ?? ''}`).join()}`
+  if (key === histKey) return
+  const again = histKey.startsWith(asked + '|') ? histDone : 0
+  histKey = key
   const all = state.history
-  const match = query(histQuery)
+  const began = performance.now()
+  const q = histQuery.trim()
+  const found = q ? search(q, everything(all), docOf) : null
+  if (found) measure('search_ms', performance.now() - began)
   // rien échangé, mais des choses copiées : la recherche sert déjà
-  const nothing = all.length === 0 && !match
+  const nothing = all.length === 0 && !found
   $('histEmpty').classList.toggle('hidden', !nothing)
   $('histSearchBox').classList.toggle('hidden', all.length === 0 && state.clipHistory.length === 0)
   const filters = $('histFilters')
   filters.parentElement!.classList.toggle('hidden', nothing)
-  $('histTip').classList.toggle('hidden', !all.some((e) => e.dir === 'in' && e.kind === 'file' && e.status === 'ok'))
   filters.innerHTML = ''
   for (const f of ['all', 'media', 'files', 'texts'] as const) {
     const b = document.createElement('button')
@@ -671,30 +765,148 @@ function renderHistory() {
     b.textContent = t('hist.f.' + f)
     b.onclick = () => {
       histFilter = f
+      use('filter')
       renderHistory()
     }
     filters.append(b)
   }
-  const shown = (match ? searchAll(all, match) : all).filter((e) => histFilter === 'all' || histGroup(e) === histFilter).slice(0, 120)
+  const grid = looks[lookKey()] === 'grid'
+  const sides = $('histLook')
+  sides.innerHTML = ''
+  for (const k of ['grid', 'list'] as const) {
+    const b = iconButton(LOOK_ICON[k], t(k === 'grid' ? 'hist.asGrid' : 'hist.asList'), () => {
+      looks[lookKey()] = k
+      localStorage.setItem('look.' + lookKey(), k)
+      use(k === 'grid' ? 'show_grid' : 'show_list')
+      renderHistory()
+    })
+    b.setAttribute('aria-pressed', String((k === 'grid') === grid))
+    sides.append(b)
+  }
+  const shown = (found ? found.items : all).filter((e) => histFilter === 'all' || histGroup(e) === histFilter)
+  $('histNear').classList.toggle('hidden', !found || found.exact || shown.length === 0)
   $('histNoMatch').classList.toggle('hidden', nothing || shown.length > 0)
-  $('histNoMatchText').textContent = match ? t('hist.noResult', { q: histQuery.trim().slice(0, 60) }) : t('hist.noMatch')
+  $('histNoMatchText').textContent = found ? t('hist.noResult', { q: q.slice(0, 60) }) : t('hist.noMatch')
   const box = $('historyList')
   box.innerHTML = ''
   let day = ''
   let list: HTMLUListElement | null = null
-  for (const e of shown) {
-    const label = dayLabel(e.ts)
-    if (label !== day || !list) {
-      day = label
-      const h = document.createElement('h3')
-      h.className = 'day'
-      h.textContent = label
-      list = document.createElement('ul')
-      list.className = 'hist'
-      box.append(h, list)
+  // trié par taille : les jours n'y veulent plus rien dire
+  const byDay = found?.order !== 'biggest'
+  histDone = 0
+  histMore = () => {
+    for (const e of shown.slice(histDone, histDone + 90)) {
+      const label = byDay ? dayLabel(e.ts) : ''
+      if (label !== day || !list) {
+        day = label
+        list = document.createElement('ul')
+        list.className = grid ? 'wall' : 'hist'
+        if (label) {
+          const h = document.createElement('h3')
+          h.className = 'day'
+          h.textContent = label
+          box.append(h)
+        }
+        box.append(list)
+      }
+      list.append(grid ? historyTile(e) : historyRow(e))
     }
-    list.append(historyRow(e))
+    histDone += 90
+    if (histDone >= shown.length) histMore = null
   }
+  // arrivée d'un fichier : autant de lignes qu'avant
+  do histMore()
+  while (histDone < again && histDone < shown.length)
+}
+
+/** D'où vient l'élément, sa taille, l'heure. */
+function histFacts(e: HistEntry): string {
+  const who = e.clip && !e.deviceName ? t('clip.copiedHere') : e.deviceName ? t(e.dir === 'in' ? 'hist.from' : 'hist.to', { name: e.deviceName }) : ''
+  const time = new Date(e.ts).toLocaleTimeString(lang, { hour: '2-digit', minute: '2-digit' })
+  const kind = e.kind === 'file' ? [fileKind(e.name ?? '').cls === 'app' ? t('hist.program') : '', fmtSize(e.size ?? 0)].filter(Boolean).join(' · ') : ''
+  return [who, kind, time].filter(Boolean).join(' · ')
+}
+const canLook = (e: HistEntry) => e.clip?.kind === 'image' || (e.dir === 'in' && e.kind === 'file' && e.status === 'ok')
+const openLink = (url: string) => void postJSON('/open-url', { url: url.trim() }).catch((err) => toast((err as Error).message))
+
+/** Galerie : une photo garde sa forme, le reste tient dans une carte de la
+ *  même hauteur. Un clic agrandit, ouvre le lien ou recopie le texte. */
+function historyTile(e: HistEntry): HTMLLIElement {
+  const li = document.createElement('li')
+  li.dataset.id = e.id
+  const fname = e.name ?? ''
+  const preview = e.clip?.kind === 'text' ? e.clip.text : (e.preview ?? '')
+  const link = e.kind !== 'file' && e.clip?.kind !== 'image' && isLink(preview)
+  const kind = fileKind(fname).cls
+  const pic = e.clip?.image?.thumb ?? (canLook(e) && THUMBNAIL.test(fname) ? `/api/admin/thumb/${encodeURIComponent(e.id)}?s=480` : undefined)
+  const video = link ? youtubeId(preview) : undefined
+  const st = histStatus(e)
+  const b = document.createElement('button')
+  b.type = 'button'
+  b.className = 'tile-in'
+  b.title = [fname, histFacts(e), st?.text].filter(Boolean).join('\n')
+  const name = document.createElement('b')
+  name.textContent = e.kind === 'file' ? shownName(fname) : e.clip?.kind === 'image' ? t('clip.kind.image') : link ? domainOf(preview) : preview.slice(0, 400)
+  const sub = document.createElement('small')
+  sub.textContent = st ? st.text : histFacts(e)
+  if (st?.bad) sub.className = 'bad'
+  const cap = document.createElement('span')
+  cap.className = 'cap'
+  const card = () => {
+    li.className = 'note' + (e.kind !== 'file' && !link && e.clip?.kind !== 'image' ? ' said' : '')
+    li.style.removeProperty('--r')
+    cap.replaceChildren(name, sub)
+    b.replaceChildren(e.kind === 'file' ? fileBadge(fname) : e.clip?.kind === 'image' ? typeBadge('photo') : typeBadge(link ? 'link' : 'text'), cap)
+  }
+  const src = pic ?? (video ? `https://i.ytimg.com/vi/${video}/mqdefault.jpg` : undefined)
+  if (src) {
+    li.className = 'shot'
+    const known = e.clip?.image ? e.clip.image.w / Math.max(1, e.clip.image.h) : video ? 16 / 9 : ratios.get(e.id)
+    const shape = (v: number) => li.style.setProperty('--r', String(Math.max(0.5, Math.min(3, v))))
+    shape(known ?? (kind === 'video' ? 16 / 9 : 3 / 4))
+    const img = document.createElement('img')
+    img.alt = name.textContent
+    img.loading = 'lazy'
+    img.decoding = 'async'
+    img.onload = () => {
+      li.classList.add('in')
+      if (known !== undefined || !img.naturalHeight) return
+      const v = img.naturalWidth / img.naturalHeight
+      learnRatio(e.id, v)
+      shape(v)
+    }
+    img.onerror = card
+    img.src = src
+    cap.append(name, sub)
+    b.append(img, cap)
+    if (kind === 'video' || video) {
+      const play = document.createElement('span')
+      play.className = 'play'
+      play.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.500 6.300v11.400a.8.8 0 0 0 1.200.7l9.300-5.700a.8.8 0 0 0 0-1.400L9.700 5.600a.8.8 0 0 0-1.200.7z" fill="currentColor"/></svg>'
+      b.append(play)
+    }
+  } else card()
+  if (video)
+    void youtubeTitle(video).then((title) => {
+      if (title) name.textContent = title
+    })
+  const look = canLook(e)
+  const acts = document.createElement('span')
+  acts.className = 'acts'
+  if (look) {
+    li.dataset.look = '1'
+    li.onpointerenter = () => markRow(li)
+    b.onclick = () => void openLook(e.id)
+    if (!e.clip) acts.append(revealButton(e.id, fname))
+  } else if (link) b.onclick = () => openLink(preview)
+  else if (e.clip) b.onclick = () => copyClip(e.clip!.id)
+  else if (e.kind !== 'file' && preview.length < 160) b.onclick = () => void copy(preview)
+  else b.disabled = true
+  if (e.clip) acts.append(iconButton(ICON.copy, t('clip.copy'), () => copyClip(e.clip!.id)))
+  else if (e.kind !== 'file' && preview && preview.length < 160) acts.append(iconButton(ICON.copy, t('clip.copy'), () => void copy(preview)))
+  li.append(b)
+  if (acts.childElementCount) li.append(acts)
+  return li
 }
 
 function historyRow(e: HistEntry): HTMLLIElement {
@@ -707,13 +919,11 @@ function historyRow(e: HistEntry): HTMLLIElement {
   main.className = 'hmain'
   const name = document.createElement('div')
   name.className = 'hname' + (e.kind === 'file' || link ? '' : ' soft')
-  name.textContent = e.kind === 'file' ? fname || t('hist.file') : e.clip?.kind === 'image' ? t('clip.kind.image') : link ? domainOf(preview) : preview || t('hist.text')
+  name.textContent = e.kind === 'file' ? shownName(fname) : e.clip?.kind === 'image' ? t('clip.kind.image') : link ? domainOf(preview) : preview || t('hist.text')
   const sub = document.createElement('div')
   sub.className = 'hsub'
-  const who = e.clip && !e.deviceName ? t('clip.copiedHere') : e.deviceName ? t(e.dir === 'in' ? 'hist.from' : 'hist.to', { name: e.deviceName }) : ''
-  const time = new Date(e.ts).toLocaleTimeString(lang, { hour: '2-digit', minute: '2-digit' })
-  const kind = e.kind === 'file' ? [fileKind(fname).cls === 'app' ? t('hist.program') : '', fmtSize(e.size ?? 0)].filter(Boolean).join(' · ') : ''
-  sub.textContent = [who, kind, time].filter(Boolean).join(' · ')
+  sub.textContent = histFacts(e)
+  if (e.kind === 'file') name.title = fname
   const st = histStatus(e)
   if (st) {
     const s = document.createElement('span')
@@ -734,7 +944,7 @@ function historyRow(e: HistEntry): HTMLLIElement {
     // fichier reçu : la ligne l'ouvre, le bouton dossier le montre
     li.dataset.look = '1'
     li.onpointerenter = () => markRow(li)
-    li.append(receivedOpener(e.id, fname, receivedThumb(e.id, fname, badge), main), iconButton(ICON.eye, t('look.title'), () => void openLook(e.id)), revealButton(e.id, fname))
+    li.append(receivedOpener(e.id, fname, receivedThumb(e.id, fname, badge, true), main), iconButton(ICON.eye, t('look.title'), () => void openLook(e.id)), revealButton(e.id, fname))
     return li
   }
   const video = link ? youtubeId(preview) : undefined
@@ -753,7 +963,12 @@ function historyRow(e: HistEntry): HTMLLIElement {
     badge = img
   }
   li.append(badge, main)
-  if (link) li.append(iconButton(ICON.open, t('clip.open'), () => void postJSON('/open-url', { url: preview.trim() }).catch((err) => toast((err as Error).message))))
+  if (canLook(e)) {
+    li.dataset.look = '1'
+    li.onpointerenter = () => markRow(li)
+    li.append(iconButton(ICON.eye, t('look.title'), () => void openLook(e.id)))
+  }
+  if (link) li.append(iconButton(ICON.open, t('clip.open'), () => openLink(preview)))
   // aperçu de 160 caractères : proposé à la copie seulement s'il est entier
   // (trouvé dans ce qui a été copié : l'élément complet est recopié)
   const clip = e.clip
@@ -803,52 +1018,34 @@ const lookOpen = () => !$('look').classList.contains('hidden')
 function closeLook() {
   $('look').classList.add('hidden')
   // vidéo et son s'arrêtent, le fichier est rendu au système
-  $('lookStage').innerHTML = ''
+  $('look').innerHTML = ''
+  window.focus()
 }
-let lookTurn = 0
+/** Mac : le Coup d'œil du système. Windows et Linux : une grande fenêtre à
+ *  part. Dans un navigateur : la même page, par-dessus celle-ci. */
 async function openLook(id: string) {
   lookId = id
-  const turn = ++lookTurn
-  let r: { view: string; name?: string; size?: number }
+  let r: { view: string }
   try {
     r = (await postJSON('/preview', { id })) as unknown as typeof r
   } catch {
     return toast(t('toast.fileGone'))
   }
-  // Mac : le Coup d'œil du système vient de s'ouvrir
-  if (r.view === 'system' || turn !== lookTurn) return
-  const name = r.name ?? ''
-  const src = `/api/admin/received/${encodeURIComponent(id)}`
-  const stage = $('lookStage')
-  stage.innerHTML = ''
-  const el = <K extends keyof HTMLElementTagNameMap>(tag: K, set: Partial<HTMLElementTagNameMap[K]>) => Object.assign(document.createElement(tag), set)
-  const none = () => {
-    const box = el('div', { className: 'look-none' })
-    box.append(fileBadge(name), el('b', { textContent: name }), el('small', { textContent: t('look.none') }))
-    stage.replaceChildren(box)
-  }
-  if (r.view === 'image') stage.append(el('img', { src, alt: name, onerror: none }))
-  else if (r.view === 'thumb') stage.append(el('img', { src: `/api/admin/thumb/${encodeURIComponent(id)}?big=1`, alt: name, onerror: none }))
-  else if (r.view === 'video') stage.append(el('video', { src, controls: true, autoplay: true, onerror: none }))
-  else if (r.view === 'audio') stage.append(el('audio', { src, controls: true, autoplay: true, onerror: none }))
-  else if (r.view === 'pdf') stage.append(el('iframe', { src: `${src}#toolbar=0&navpanes=0`, title: name }))
-  else if (r.view === 'text') {
-    const text = await fetch(src).then((x) => (x.ok ? x.text() : Promise.reject(new Error()))).catch(() => null)
-    if (turn !== lookTurn) return
-    if (text === null) none()
-    else stage.append(el('pre', { textContent: text }))
-  } else none()
-  $('lookName').textContent = name
-  $('lookSub').textContent = fmtSize(r.size ?? 0)
-  $('lookOpen').onclick = () => openReceived(id, name, false)
-  $('lookReveal').onclick = () => openReceived(id, name, true)
+  if (r.view === 'system' || r.view === 'window') return
+  const page = document.createElement('iframe')
+  page.title = t('look.title')
+  page.src = `/app/viewer.html?id=${encodeURIComponent(id)}&os=${hostOs}`
+  page.onload = () => page.contentWindow?.focus()
+  $('look').replaceChildren(page)
   $('look').classList.remove('hidden')
 }
+window.addEventListener('message', (e) => {
+  if (e.origin === location.origin && e.data === 'flitdrop-viewer-close') closeLook()
+})
 /** Espace, flèches et Échap dans l'historique, comme dans le Finder. */
 function lookKeys(e: KeyboardEvent): boolean {
   if (e.metaKey || e.ctrlKey || e.altKey) return false
   if (lookOpen() && (e.key === 'Escape' || e.key === ' ')) {
-    if (e.key === ' ' && (e.target as HTMLElement).closest?.('video, audio')) return false
     closeLook()
     return true
   }
@@ -861,10 +1058,20 @@ function lookKeys(e: KeyboardEvent): boolean {
     void openLook(lookId!)
     return true
   }
-  if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return false
-  const to = rows[Math.max(0, Math.min(rows.length - 1, at + (e.key === 'ArrowDown' ? 1 : -1)))]
+  const wall = !!document.querySelector('#historyList .wall')
+  const step = { ArrowDown: 1, ArrowUp: -1, ...(wall ? { ArrowRight: 1, ArrowLeft: -1 } : {}) }[e.key]
+  if (!step || rows.length === 0) return false
+  let to = rows[Math.max(0, Math.min(rows.length - 1, at + step))]
+  // galerie : haut et bas vont à la photo la plus proche de la rangée voisine
+  if (wall && at >= 0 && /Down|Up/.test(e.key)) {
+    const mid = (x: HTMLElement) => x.offsetLeft + x.offsetWidth / 2
+    const from = rows[at]!
+    const y = rows.map((x) => x.getBoundingClientRect().top)
+    const line = (step > 0 ? y.slice(at) : y.slice(0, at).reverse()).find((v) => Math.abs(v - y[at]!) > 20)
+    if (line === undefined) return true
+    to = rows.filter((_, i) => Math.abs(y[i]! - line) < 20).sort((a, b) => Math.abs(mid(a) - mid(from)) - Math.abs(mid(b) - mid(from)))[0]
+  }
   markRow(to, true)
-  if (lookOpen() && to?.dataset.id) void openLook(to.dataset.id)
   return true
 }
 
@@ -987,7 +1194,7 @@ function renderSettings() {
   ;($('setLang') as unknown as HTMLSelectElement).value = state.config.lang
   fill('setName', state.config.deviceName)
   fill('setDir', state.config.downloadDir)
-  ;($('setMax') as unknown as HTMLSelectElement).value = String(state.config.maxFileMB)
+  renderMachine()
   ;($('setApproval') as unknown as HTMLInputElement).checked = state.config.requireApproval
   // Flitdrop Pro : synchro automatique du presse-papiers réservée à Pro en
   // gratuit (grisée ; toujours ouverte pour une installation d'avant Flitdrop
@@ -1025,9 +1232,8 @@ function renderSettings() {
   applyMotion(state.config.motion)
   ;($('setShellMenu') as unknown as HTMLInputElement).checked = state.config.shellMenu !== false
   $('setShellMenuHint').textContent = t(hostOs === 'mac' ? 'set.shellMenuMac' : 'set.shellMenuWin')
+  $('setClipboardRow').querySelector('small')!.textContent = clipLocked ? t('pro.only') : t('set.clipboardHint')
   ;($('setClipHistory') as unknown as HTMLInputElement).checked = state.config.clipHistoryEnabled
-  ;($('setClipMax') as unknown as HTMLSelectElement).value = String(state.config.clipHistoryMaxItems)
-  ;($('setClipDays') as unknown as HTMLSelectElement).value = String(state.config.clipHistoryMaxDays)
   ;($('setBasicStats') as unknown as HTMLInputElement).checked = state.config.basicStats || state.config.telemetryConsent
   ;($('setTelemetry') as unknown as HTMLInputElement).checked = state.config.telemetryConsent
   // réglage du système : seulement dans l'app de bureau
@@ -1035,6 +1241,139 @@ function renderSettings() {
   $('setAutostartRow').classList.toggle('hidden', typeof autostart !== 'boolean')
   ;($('setAutostart') as unknown as HTMLInputElement).checked = autostart === true
   renderShortcutSection()
+}
+
+// ---------- ce que l'ordinateur supporte ----------
+
+interface MachineInfo extends Machine {
+  folder: { path: string; standard: string; home: string }
+  canPick: boolean
+}
+let machine: MachineInfo | null = null
+async function loadMachine() {
+  machine = await api<MachineInfo>('/machine').catch(() => machine)
+  renderMachine()
+}
+/** « Téléchargements › Flitdrop » plutôt que « C:\Users\… ». */
+function friendlyPath(dir: string): string {
+  const home = machine?.folder.home ?? ''
+  const inside = home && dir.toLowerCase().startsWith(home.toLowerCase()) ? dir.slice(home.length) : dir
+  const parts = inside.split(/[\\/]+/).filter(Boolean)
+  // long chemin : le début (le disque) et la fin suffisent, tout est au survol
+  if (parts.length > 4) parts.splice(1, parts.length - 3, '…')
+  return parts
+    .map((x) => (inside !== dir && /^(Downloads|Desktop|Documents|Pictures)$/.test(x) ? t('dir.' + x) : x))
+    .join(' › ')
+}
+const sliderOf = (id: string) => $(id) as unknown as HTMLInputElement
+function slide(el: HTMLInputElement) {
+  const max = Number(el.max) || 1
+  // le milieu du bouton, pas son bord
+  el.style.setProperty('--at', `calc(${Number(el.value) / max} * (100% - 24px) + 12px)`)
+}
+let sizes: number[] = []
+const sizeLabel = (mb: number) => (mb < 1024 ? t('sz.mb', { n: mb }) : t('sz.gb', { n: mb / 1024 }))
+const nearest = (list: number[], v: number) => list.reduce((best, x, i) => (Math.abs(x - v) < Math.abs(list[best]! - v) ? i : best), 0)
+function showSize() {
+  const el = sliderOf('setMax')
+  $('maxValue').textContent = sizeLabel(sizes[Number(el.value)] ?? 4096)
+  slide(el)
+}
+function showClipLoad() {
+  if (!state) return
+  const el = sliderOf('setClipMax')
+  const n = CLIP_STEPS[Number(el.value)] ?? 200
+  $('clipValue').textContent = n.toLocaleString(lang)
+  slide(el)
+  if (!machine) return void ($('clipLoad').textContent = '')
+  const l = load(n, state.config.clipHistoryMaxDays, machine)
+  $('clipKeep').dataset.level = l.level
+  const word = document.createElement('b')
+  word.textContent = t('load.' + l.level)
+  $('clipLoad').replaceChildren(word, ` · ${t('load.disk', { size: fmtSize(l.bytes) })}`)
+}
+function renderMachine() {
+  if (!state) return
+  const c = state.config
+  const held = document.activeElement
+  // dossier
+  const free = machine?.disk ? t('dir.free', { size: fmtSize(machine.disk.free) }) : ''
+  $('dirPath').textContent = [friendlyPath(c.downloadDir), free].filter(Boolean).join(' · ')
+  $('dirPath').title = c.downloadDir
+  // sans app de bureau (ligne de commande) : pas de sélecteur, le chemin se tape
+  $('btnDirPick').classList.toggle('hidden', !machine?.canPick)
+  $('setDir').classList.toggle('hidden', !machine || machine.canPick)
+  $('dirLost').classList.toggle('hidden', !c.lostDir)
+  if (c.lostDir) $('dirLostText').textContent = t('dir.lost', { dir: friendlyPath(c.lostDir) })
+  // taille maximale
+  sizes = sizeSteps(machine?.disk ?? null, c.maxFileMB)
+  const max = sliderOf('setMax')
+  max.max = String(sizes.length - 1)
+  if (held !== max) max.value = String(nearest(sizes, c.maxFileMB))
+  showSize()
+  // presse-papiers
+  const items = sliderOf('setClipMax')
+  if (held !== items) items.value = String(nearest(CLIP_STEPS, c.clipHistoryMaxItems))
+  for (const id of ['clipKeep', 'clipErase']) $(id).classList.toggle('hidden', !c.clipHistoryEnabled)
+  const days = $('setClipDays')
+  days.innerHTML = ''
+  for (const d of DAY_STEPS) {
+    const b = document.createElement('button')
+    b.type = 'button'
+    b.className = 'chip' + (d === c.clipHistoryMaxDays ? ' on' : '')
+    b.setAttribute('role', 'radio')
+    b.setAttribute('aria-checked', String(d === c.clipHistoryMaxDays))
+    b.textContent = t(d === 1 ? 'opt.h24' : 'opt.d' + d)
+    b.onclick = () => {
+      c.clipHistoryMaxDays = d
+      renderMachine()
+      void postJSON('/settings', { clipHistoryMaxDays: d }).then(() => saved(days)).catch((e) => toast(t('set.saveFailed'), (e as Error).message))
+    }
+    days.append(b)
+  }
+  showClipLoad()
+}
+
+// ---------- démonstrations animées ----------
+
+const CURSOR = '<svg class="s-cur" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 2.500v13l3.500-3.100 2.300 5 2.200-1-2.300-4.900 4.700-.4z" fill="#fff" stroke="#0d1b3e" stroke-width="1.200" stroke-linejoin="round"/></svg>'
+/** Scène du clic droit, ou du copier-coller, avec les vrais appareils. */
+function demoScene(kind: string): string {
+  const safe = (x: string) => x.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`)
+  const to = activeDevices().find((d) => kind !== 'clip' || d.computer) ?? activeDevices()[0]
+  const mine = hostOs === 'mac' ? 'mac' : hostOs === 'linux' ? 'linux' : 'windows'
+  const art = to ? lookOf(to) : 'ios'
+  const name = safe((to?.name ?? 'iPhone').slice(0, 14))
+  if (kind === 'clip') {
+    const mod = (x: string) => (x === 'mac' ? '⌘' : 'Ctrl')
+    return `<div class="s-dev from"><img src="/assets/art/${mine}.webp" alt=""></div><div class="s-dev to"><img src="/assets/art/${art}.webp" alt="">${name}</div><img class="s-note" src="/assets/art/f-text.webp" alt=""><span class="s-key c">${mod(mine)} C</span><span class="s-key v">${mod(art)} V</span>`
+  }
+  const first = hostOs === 'mac' ? t('demo.quick') : 'Flitdrop'
+  return `<div class="s-file"><img src="/assets/art/f-photo.webp" alt="">Photo.jpg</div><img class="s-go" src="/assets/art/f-photo.webp" alt=""><div class="s-menu one"><span class="dim"></span><span class="hot"><img src="/assets/icon.svg" alt="">${first}<i>›</i></span><span class="dim"></span></div><div class="s-menu two"><span class="hot"><img src="/assets/art/${art}.webp" alt="">${name}</span><span class="dim"></span></div>${CURSOR}`
+}
+let demoOf: HTMLElement | null = null
+function closeDemo() {
+  demoOf?.setAttribute('aria-expanded', 'false')
+  demoOf = null
+  $('demo').classList.add('hidden')
+  // plus rien ne tourne une fois fermée
+  $('demo').innerHTML = ''
+}
+function openDemo(b: HTMLElement) {
+  if (demoOf === b) return
+  closeDemo()
+  demoOf = b
+  use('help_seen')
+  b.setAttribute('aria-expanded', 'true')
+  const kind = b.dataset.demo!
+  const box = $('demo')
+  box.innerHTML = `<div class="scene" data-demo-run="${kind}">${demoScene(kind)}</div><p></p>`
+  box.querySelector('p')!.textContent = t(kind === 'clip' ? 'demo.clip' : hostOs === 'mac' ? 'demo.menuMac' : 'demo.menuWin')
+  box.classList.remove('hidden')
+  const r = b.getBoundingClientRect()
+  const [w, h] = [box.offsetWidth, box.offsetHeight]
+  box.style.left = `${Math.max(12, Math.min(innerWidth - w - 12, r.left + r.width / 2 - w / 2))}px`
+  box.style.top = `${r.bottom + h + 16 < innerHeight ? r.bottom + 8 : Math.max(12, r.top - h - 8)}px`
 }
 
 /** Classe un texte du presse-papiers pour un affichage riche façon Paste :
@@ -1086,88 +1425,109 @@ const copyClip = (id: string) =>
     .catch(() => toast(t('common.copyFailed')))
 
 let clipFilter = ''
+let clipMore: (() => void) | null = null
+let clipKey = ''
+let clipDone = 0
 function renderClipHistory() {
   if (!state) return
+  // page cachée : rien à préparer, elle se dessine quand on y vient
+  if (currentView !== 'clip') return void (clipKey = '')
+  const asked = `${lang}|${clipFilter}`
+  const key = `${asked}|${state.clipVersion}|${state.clipHistory.length}|${clipAll?.version}|${state.config.clipHistoryEnabled}|${proPlan()}|${sendTargetName()}|${Math.floor(Date.now() / 60_000)}`
+  if (key === clipKey) return
+  const again = clipKey.startsWith(asked + '|') ? clipDone : 0
+  clipKey = key
   const list = $('clipList')
   list.innerHTML = ''
   const enabled = state.config.clipHistoryEnabled
-  const match = query(clipFilter)
-  const items = state.clipHistory.filter((e) => !match || match(clipDoc(e)))
+  const q = clipFilter.trim()
+  const match = q ? search(q, allClips(), clipDoc) : null
+  const items = match ? match.items : allClips()
+  $('clipNear').classList.toggle('hidden', !match || match.exact || items.length === 0)
   $('clipDisabled').classList.toggle('hidden', enabled)
   $('clipEmpty').classList.toggle('hidden', !enabled || items.length > 0 || !!match)
   $('clipNoMatch').classList.toggle('hidden', !enabled || items.length > 0 || !match)
-  $('clipNoMatchText').textContent = match ? t('hist.noResult', { q: clipFilter.trim().slice(0, 60) }) : ''
+  $('clipNoMatchText').textContent = match ? t('hist.noResult', { q: q.slice(0, 60) }) : ''
   // version gratuite : les 20 derniers textes, le reste est gardé
   const hint = $('clipFreeHint')
   const limited = enabled && proPlan() === 'free' && (state.clipHidden ?? 0) > 0
   hint.classList.toggle('hidden', !limited)
   if (limited) hint.textContent = t('clip.freeLimit', { n: 20 })
-  for (const e of items.slice(0, 200)) {
-    const isImg = e.kind === 'image' && !!e.image
-    const c: ClipKind = isImg ? { kind: 'image', label: t('clip.kind.image') } : classifyClip(e.text)
-    const li = document.createElement('li')
-    // le contenu d'abord : un clic le recopie
-    const body = document.createElement('button')
-    body.type = 'button'
-    body.className = 'clip-body'
-    body.title = t('clip.copy')
-    const pic = isImg ? e.image?.thumb : c.thumb
-    if (pic) {
-      const img = document.createElement('img')
-      img.className = 'clip-pic' + (isImg ? '' : ' cover')
-      img.loading = 'lazy'
-      img.src = pic
-      img.alt = c.label
-      img.onerror = () => img.remove()
-      body.append(img)
-    }
-    if (c.kind === 'color') {
-      const sw = document.createElement('span')
-      sw.className = 'clip-swatch'
-      sw.style.background = e.text.trim()
-      body.append(sw)
-    }
-    if (c.domain) {
-      const dom = document.createElement('span')
-      dom.className = 'clip-domain'
-      const label = document.createElement('span')
-      label.textContent = c.domain
-      dom.append(typeBadge(c.kind === 'youtube' ? 'video' : 'link'), label)
-      body.append(dom)
-      const video = c.kind === 'youtube' ? youtubeId(e.text) : undefined
-      if (video)
-        void youtubeTitle(video).then((title) => {
-          if (title) label.textContent = title
-        })
-    }
-    if (!isImg) {
-      const txt = document.createElement('div')
-      txt.className = 'clip-text' + (c.kind === 'code' ? ' code' : c.domain ? ' link' : '')
-      txt.textContent = e.text.length > 600 ? e.text.slice(0, 600) + '…' : e.text
-      body.append(txt)
-    }
-    body.onclick = () => copyClip(e.id)
-    const foot = document.createElement('div')
-    foot.className = 'clip-foot'
-    const when = document.createElement('span')
-    when.textContent = [e.source === 'pc' ? '' : t('clip.received', { name: e.source }), rel(e.ts)].filter(Boolean).join(' · ')
-    const acts = document.createElement('div')
-    acts.className = 'clip-acts'
-    if (c.domain) acts.append(iconButton(ICON.open, t('clip.open'), () => void postJSON('/open-url', { url: e.text.trim() }).catch((err) => toast((err as Error).message))))
-    const label = sendTargetName()
-    if (label)
-      acts.append(
-        iconButton(ICON.up, t('menu.sendTo', { name: label }), () =>
-          void postJSON(`/cliphistory/${e.id}/tophone`, { to: sendTarget() })
-            .then(() => toast(t('toast.sentTo', { name: label })))
-            .catch((err) => toast((err as Error).message))
-        )
-      )
-    acts.append(iconButton(ICON.close, t('common.remove'), () => void postJSON(`/cliphistory/${e.id}/remove`, {}).then(refresh)))
-    foot.append(when, acts)
-    li.append(body, foot)
-    list.appendChild(li)
+  clipDone = 0
+  clipMore = () => {
+    for (const e of items.slice(clipDone, clipDone + 60)) list.append(clipCard(e))
+    clipDone += 60
+    if (clipDone >= items.length) clipMore = null
   }
+  do clipMore()
+  while (clipDone < again && clipDone < items.length)
+}
+
+function clipCard(e: ClipEntry): HTMLLIElement {
+  const isImg = e.kind === 'image' && !!e.image
+  const c: ClipKind = isImg ? { kind: 'image', label: t('clip.kind.image') } : classifyClip(e.text)
+  const li = document.createElement('li')
+  // le contenu d'abord : un clic le recopie
+  const body = document.createElement('button')
+  body.type = 'button'
+  body.className = 'clip-body'
+  body.title = t('clip.copy')
+  const pic = isImg ? e.image?.thumb : c.thumb
+  if (pic) {
+    const img = document.createElement('img')
+    img.className = 'clip-pic' + (isImg ? '' : ' cover')
+    img.loading = 'lazy'
+    img.src = pic
+    img.alt = c.label
+    img.onerror = () => img.remove()
+    body.append(img)
+  }
+  if (c.kind === 'color') {
+    const sw = document.createElement('span')
+    sw.className = 'clip-swatch'
+    sw.style.background = e.text.trim()
+    body.append(sw)
+  }
+  if (c.domain) {
+    const dom = document.createElement('span')
+    dom.className = 'clip-domain'
+    const label = document.createElement('span')
+    label.textContent = c.domain
+    dom.append(typeBadge(c.kind === 'youtube' ? 'video' : 'link'), label)
+    body.append(dom)
+    const video = c.kind === 'youtube' ? youtubeId(e.text) : undefined
+    if (video)
+      void youtubeTitle(video).then((title) => {
+        if (title) label.textContent = title
+      })
+  }
+  if (!isImg) {
+    const txt = document.createElement('div')
+    txt.className = 'clip-text' + (c.kind === 'code' ? ' code' : c.domain ? ' link' : '')
+    txt.textContent = e.text.length > 600 ? e.text.slice(0, 600) + '…' : e.text
+    body.append(txt)
+  }
+  body.onclick = () => copyClip(e.id)
+  const foot = document.createElement('div')
+  foot.className = 'clip-foot'
+  const when = document.createElement('span')
+  when.textContent = [e.source === 'pc' ? '' : t('clip.received', { name: e.source }), rel(e.ts)].filter(Boolean).join(' · ')
+  const acts = document.createElement('div')
+  acts.className = 'clip-acts'
+  if (c.domain) acts.append(iconButton(ICON.open, t('clip.open'), () => void postJSON('/open-url', { url: e.text.trim() }).catch((err) => toast((err as Error).message))))
+  const label = sendTargetName()
+  if (label)
+    acts.append(
+      iconButton(ICON.up, t('menu.sendTo', { name: label }), () =>
+        void postJSON(`/cliphistory/${e.id}/tophone`, { to: sendTarget() })
+          .then(() => toast(t('toast.sentTo', { name: label })))
+          .catch((err) => toast((err as Error).message))
+      )
+    )
+  acts.append(iconButton(ICON.close, t('common.remove'), () => void postJSON(`/cliphistory/${e.id}/remove`, {}).then(refresh)))
+  foot.append(when, acts)
+  li.append(body, foot)
+  return li
 }
 
 function renderShortcutSection() {
@@ -1282,6 +1642,8 @@ async function refresh() {
   renderAll()
   renderConsentCard()
   renderRate()
+  // une seule demande à la fois
+  $('clipAskCard').classList.toggle('hidden', !state.config.clipAsk || ['consentCard', 'rateCard', 'proCard', 'fwCard', 'macUpdateCard'].some((id) => !$(id).classList.contains('hidden')))
 }
 
 // ---------- état du système (app de bureau) ----------
@@ -1473,7 +1835,7 @@ function feedCardBase(): HTMLLIElement {
   li.className = 'fcard'
   const box = $('feedBox')
   const list = $('feedList')
-  const moved = ['tiles', 'composer', 'homeHint'].map($)
+  const moved = ['tiles', 'sendBar', 'homeHint'].map($)
   const before = box.classList.contains('hidden') ? moved[1]!.getBoundingClientRect().top : undefined
   box.classList.remove('hidden')
   list.prepend(li)
@@ -2020,6 +2382,7 @@ function initUI() {
       return
     }
     if (e.key !== 'Escape') return
+    closeDemo()
     if (isPairOpen()) closePairModal()
     if (proOpen) closePro()
     $('devModal').classList.add('hidden')
@@ -2029,10 +2392,6 @@ function initUI() {
     $(id).onpointerdown = (e) => {
       if (e.target === $(id)) close()
     }
-  $('lookClose').onclick = closeLook
-  $('lookStage').onclick = (e) => {
-    if (e.target === $('lookStage')) closeLook()
-  }
   new ResizeObserver(() => placePill(false)).observe(document.querySelector('.tabs')!)
   $('btnPairCancel').onclick = () => {
     closePairModal()
@@ -2184,28 +2543,21 @@ function initUI() {
     void sendFiles([...e.dataTransfer.files], folders)
   })
 
-  const ta = $('outText') as unknown as HTMLTextAreaElement
-  const sendBtn = $('btnQueueText') as unknown as HTMLButtonElement
-  ta.oninput = () => (sendBtn.disabled = !ta.value.trim())
-  ta.onkeydown = (e) => {
-    if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) sendBtn.click()
-  }
-  sendBtn.onclick = async () => {
-    const text = ta.value.trim()
+  // coller (Ctrl+V, ⌘V) sur l'accueil : ce qui est copié part vers l'appareil
+  // choisi, fichiers, images et textes
+  window.addEventListener('paste', (e) => {
+    if (currentView !== 'home' || document.querySelector('.modal:not(.hidden), .welcome:not(.hidden)')) return
+    if (/^(input|textarea)$/i.test((e.target as HTMLElement).tagName ?? '')) return
     const name = sendTargetName()
-    if (!text || !name) return
-    sendBtn.disabled = true
-    flitTo(sendBtn, [artOf(isLink(text) ? 'link' : 'text')])
-    try {
-      await postJSON('/outbox/text', { text, to: sendTarget() })
-      ta.value = ''
-      toast(t('toast.sentTo', { name }))
-    } catch (e) {
-      sendBtn.disabled = false
-      toast(t('toast.notSent', { name }), (e as Error).message)
+    if (!name) return
+    e.preventDefault()
+    const files = [...(e.clipboardData?.files ?? [])]
+    if (files.length > 0) {
+      flitTo($('btnPushClip'), files.slice(0, 3).map(flyerOf))
+      return void sendFiles(files, [])
     }
-    void refresh()
-  }
+    $('btnPushClip').click()
+  })
   $('btnPushClip').onclick = async () => {
     const name = sendTargetName()
     if (!name) return
@@ -2242,7 +2594,6 @@ function initUI() {
   auto('setName', 'deviceName', text)
   auto('setDir', 'downloadDir', text)
   auto('setTheme', 'theme', text)
-  auto('setMax', 'maxFileMB', num)
   auto('setApproval', 'requireApproval', on)
   auto('setClipboard', 'clipboardAutoPush', on)
   auto('setMonthFolders', 'sortPhotosByMonth', on)
@@ -2254,8 +2605,45 @@ function initUI() {
   auto('setClicks', 'clickSounds', on)
   auto('setMotion', 'motion', text)
   auto('setClipHistory', 'clipHistoryEnabled', on)
-  auto('setClipMax', 'clipHistoryMaxItems', num)
-  auto('setClipDays', 'clipHistoryMaxDays', num)
+  // curseurs : la valeur suit le doigt, le réglage part au relâché
+  sliderOf('setMax').oninput = showSize
+  auto('setMax', 'maxFileMB', (el) => sizes[num(el)] ?? 4096)
+  sliderOf('setClipMax').oninput = showClipLoad
+  auto('setClipMax', 'clipHistoryMaxItems', (el) => CLIP_STEPS[num(el)] ?? 200)
+  $('btnDirOpen').onclick = () => void postJSON('/open-folder', {}).catch((e) => toast((e as Error).message))
+  $('btnDirPick').onclick = async () => {
+    try {
+      const r = (await postJSON('/pick-folder', {})) as { changed?: boolean }
+      if (r.changed) saved($('btnDirPick'))
+    } catch (e) {
+      toast(t('set.saveFailed'), (e as Error).message)
+    }
+    await refresh()
+    void loadMachine()
+  }
+  // démonstration : au survol, au clavier, ou d'un clic (écran tactile)
+  for (const b of document.querySelectorAll<HTMLElement>('[data-demo]')) {
+    b.onpointerenter = (e) => e.pointerType === 'mouse' && openDemo(b)
+    b.onpointerleave = (e) => e.pointerType === 'mouse' && closeDemo()
+    b.onfocus = () => b.matches(':focus-visible') && openDemo(b)
+    b.onblur = closeDemo
+    b.onclick = (e) => (e.preventDefault(), demoOf === b && !b.matches(':hover') ? closeDemo() : openDemo(b))
+  }
+  const answerClip = (on: boolean) => async () => {
+    $('clipAskCard').classList.add('hidden')
+    await postJSON('/settings', { clipboardAutoPush: on }).catch((e) => toast(t('set.saveFailed'), (e as Error).message))
+    void refresh()
+  }
+  $('btnClipAsk').onclick = answerClip(true)
+  $('btnClipAskNo').onclick = answerClip(false)
+  // la suite d'une longue liste arrive avant qu'on touche le bas
+  document.querySelector('.main')!.addEventListener('scroll', (e) => {
+    const m = e.target as HTMLElement
+    if (demoOf) closeDemo()
+    if (m.scrollHeight - m.scrollTop - m.clientHeight > 900) return
+    if (currentView === 'activity') histMore?.()
+    else if (currentView === 'clip') clipMore?.()
+  }, { passive: true })
   ;($('shortcutDevice') as unknown as HTMLSelectElement).onchange = () => {
     currentDeviceId = ($('shortcutDevice') as unknown as HTMLSelectElement).value
     renderShortcutSection()

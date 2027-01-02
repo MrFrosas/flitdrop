@@ -13,6 +13,8 @@ const webTargets = [
   // Web Worker de chiffrement du téléphone (WebAssembly), servi en /s/cw.js
   { entry: 'src/webclient/cryptoworker.ts', out: 'public/phone/cw.js' },
   { entry: 'src/webclient/desktop.ts', out: 'public/desktop/app.js' },
+  // aperçu d'un fichier reçu, dans sa propre fenêtre
+  { entry: 'src/webclient/viewer.ts', out: 'public/desktop/viewer.js' },
 ]
 
 async function buildWeb() {

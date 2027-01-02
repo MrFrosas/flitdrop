@@ -100,6 +100,7 @@ Sur chaque évènement, PostHog reçoit aussi : `source: "desktop-app"`, `app_ve
 | `phone_connect` | `platform` (`ios`, `android`, `other`) |
 | `settings_changed` | `key` (nom du réglage, jamais sa valeur) |
 | `history_opened` | aucune |
+| `usage_day` | Une fois par jour, pour la veille : combien de fois chaque partie de Flitdrop a servi (pages ouvertes, boutons d'envoi, aperçu, recherche avec ou sans résultat, galerie ou liste...), la pire durée (`start_ms`, `page_ms`, `search_ms`), `memory_mb`, `clip_items`, `speed_mbs`, et l'ordinateur en tranches larges : `ram_gb`, `cores`, `disk_free_gb`, `os_major`, `screen`. Liste fermée dans `packages/core/src/usage.ts`. Jamais ce qui est cherché, copié ou envoyé |
 | `telemetry_choice` | `choice` (`full`, `basic_only`, `none`), `where` (`welcome`, `prompt`, `settings`) |
 | `$exception` | `$exception_type`, `$exception_message` (300 car.), `$exception_stack_trace_raw` (4000 car.), `source` (`main`, `server`, `desktop`, `phone`), `handled` (booléen) |
 

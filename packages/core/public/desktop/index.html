@@ -70,6 +70,15 @@
       </details>
     </div>
 
+    <!-- installation d'avant la synchro d'office : proposée une seule fois -->
+    <div class="card consent-card slim hidden" id="clipAskCard">
+      <div class="slim-text"><b class="consent-title" data-i18n="clipask.title">Copier ici, coller là-bas</b><p class="cardhint" data-i18n="clipask.body"></p></div>
+      <div class="consent-actions">
+        <button class="btn primary" id="btnClipAsk" data-i18n="clipask.yes">Activer</button>
+        <button class="btn ghost" id="btnClipAskNo" data-i18n="clipask.no">Non merci</button>
+      </div>
+    </div>
+
     <!-- demande de note, après 3 transferts réussis -->
     <div class="card consent-card slim hidden" id="rateCard">
       <div class="slim-text"><b class="consent-title" data-i18n="rate.title">Flitdrop t’aide ? Laisse une note</b><p class="cardhint" data-i18n="rate.body"></p></div>
@@ -104,18 +113,12 @@
       </div>
       <div id="homeMain" class="home-main">
         <div class="tiles" id="tiles" role="radiogroup" data-i18n-aria="home.title"></div>
-        <div class="composer" id="composer">
-          <div class="composer-in">
-            <textarea id="outText" rows="1" data-i18n-aria="home.ph" placeholder="Écris ou colle un texte, un lien…"></textarea>
-            <div class="composer-row">
-              <button class="btn" id="btnFiles" data-i18n-title="home.files"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span data-i18n="home.filesShort">Fichiers</span></button>
-              <button class="btn" id="btnPushClip" data-i18n-title="home.clip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5.5" y="5" width="13" height="15.5" rx="2.5"/><path d="M9.5 5a2.5 2.5 0 0 1 5 0"/></svg><span data-i18n="home.clipShort">Ce que j’ai copié</span></button>
-            </div>
-            <div class="upbar hidden" id="upBar"><span id="upProgress"></span></div>
-          </div>
-          <button class="send" id="btnQueueText" data-i18n-aria="home.send" data-i18n-title="home.send" aria-label="Envoyer" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5.500M6 11.500l6-6 6 6"/></svg></button>
+        <div class="sendbar" id="sendBar">
+          <button class="btn primary big" id="btnFiles" data-i18n="home.files">Choisir des fichiers</button>
+          <button class="btn big quiet" id="btnPushClip" data-i18n="home.clip">Envoyer ce que j’ai copié</button>
         </div>
-        <p class="home-hint" id="homeHint" data-i18n="home.hint">Dépose des fichiers ou un dossier sur un appareil.</p>
+        <div class="upbar hidden" id="upBar"><span id="upProgress"></span></div>
+        <p class="home-hint" id="homeHint" data-i18n="home.hint">Ou dépose-les sur un appareil.</p>
         <div class="lists">
           <div class="hidden" id="feedBox"><h3 class="listtitle" data-i18n="home.recent">À l’instant</h3><ul class="feed" id="feedList"></ul></div>
           <div class="hidden" id="outboxBox"><h3 class="listtitle" data-i18n="home.waitingTitle">En attente sur le téléphone</h3><ul class="hist" id="outboxList"></ul></div>
@@ -126,7 +129,8 @@
     <!-- HISTORIQUE -->
     <section class="view hidden" id="view-activity">
       <label class="search hidden" id="histSearchBox"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.500 4.500"/></svg><input id="histSearch" type="search" autocomplete="off" spellcheck="false" maxlength="200" data-i18n-ph="hist.search" data-i18n-aria="hist.search" placeholder="Photo, facture, YouTube, hier…"></label>
-      <div class="filters"><div class="chips" id="histFilters" role="radiogroup"></div><small id="histTip" data-i18n="hist.tip">Barre d’espace : aperçu</small></div>
+      <div class="filters"><div class="chips" id="histFilters" role="radiogroup"></div><div class="looks" id="histLook" role="group"></div></div>
+      <p class="near hidden" id="histNear" data-i18n="hist.closest">Rien d’exact. Voici le plus proche :</p>
       <div id="historyList"></div>
       <div class="empty hidden" id="histNoMatch"><p id="histNoMatchText">Rien de ce type pour l’instant</p></div>
       <div class="empty hidden" id="histEmpty"><img src="/assets/art/clock.webp" alt=""><p data-i18n="hist.empty">Encore rien ici</p><small data-i18n="hist.emptyHint"></small></div>
@@ -139,6 +143,7 @@
         <button class="btn" id="btnClipClear" data-i18n="clip.clear">Tout effacer</button>
       </div>
       <p class="cardhint clip-free hidden" id="clipFreeHint"></p>
+      <p class="near hidden" id="clipNear" data-i18n="hist.closest">Rien d’exact. Voici le plus proche :</p>
       <ul class="clips" id="clipList"></ul>
       <div class="empty hidden" id="clipNoMatch"><p id="clipNoMatchText"></p></div>
       <div class="empty hidden" id="clipEmpty"><img src="/assets/art/clipboard.webp" alt=""><p data-i18n="clip.empty">Historique vide</p><small data-i18n="clip.emptyHint"></small></div>
@@ -165,21 +170,22 @@
       <section class="group-set">
         <h2 data-i18n="set.g.receive">Réception</h2>
         <div class="card lines">
-        <label class="line"><span class="line-text"><b data-i18n="set.dir">Dossier de réception</b></span><input id="setDir" spellcheck="false"></label>
+        <div class="line" id="setDirRow"><span class="line-text"><b data-i18n="set.dir">Dossier de réception</b><small id="dirPath"></small></span><input class="hidden" id="setDir" spellcheck="false" data-i18n-aria="set.dir"><button class="btn ghost" id="btnDirPick" type="button" data-i18n="set.change">Changer</button><button class="btn" id="btnDirOpen" type="button" data-i18n="file.open">Ouvrir</button></div>
+        <div class="host-note hidden" id="dirLost"><p class="cardhint" id="dirLostText"></p></div>
         <label class="line hidden" id="setMonthRow"><span class="line-text"><b data-i18n="set.monthT">Ranger les photos par mois</b><small data-i18n="set.monthHint">Un dossier par mois pour les photos et les vidéos.</small></span><span class="pro-badge hidden" data-pro-badge data-i18n="pro.badge">Pro</span><input type="checkbox" class="switch" id="setMonthFolders"></label>
         <label class="line"><span class="line-text"><b data-i18n="set.approval">Me demander avant chaque réception</b></span><input type="checkbox" class="switch" id="setApproval"></label>
-        <label class="line"><span class="line-text"><b data-i18n="set.maxFile">Taille max par fichier</b></span><select id="setMax"><option value="512" data-i18n="sz.512mb">512 Mo</option><option value="1024" data-i18n="sz.1gb">1 Go</option><option value="4096" data-i18n="sz.4gb">4 Go</option><option value="8192" data-i18n="sz.8gb">8 Go</option><option value="16384" data-i18n="sz.16gb">16 Go</option></select></label>
+        <div class="line tall"><span class="line-text"><b data-i18n="set.maxFile">Taille max par fichier</b><small id="maxHint"></small></span><span class="slide"><output id="maxValue"></output><input class="slider" type="range" id="setMax" min="0" max="8" step="1" data-i18n-aria="set.maxFile"></span></div>
         </div>
       </section>
 
       <section class="group-set">
         <h2 data-i18n="set.g.send">Envoi et presse-papiers</h2>
         <div class="card lines">
-        <label class="line hidden" id="setShellMenuRow"><span class="line-text"><b data-i18n="set.shellMenu">Flitdrop au clic droit sur un fichier</b><small id="setShellMenuHint"></small></span><input type="checkbox" class="switch" id="setShellMenu"></label>
-        <label class="line" id="setClipboardRow"><span class="line-text"><b data-i18n="set.clipboardT">Partager tout seul ce que je copie</b><small data-i18n="set.clipboardHint">Copie ici, colle sur le téléphone.</small></span><span class="pro-badge hidden" data-pro-badge data-i18n="pro.badge">Pro</span><input type="checkbox" class="switch" id="setClipboard"></label>
+        <div class="line hidden" id="setShellMenuRow"><label class="line-text" for="setShellMenu"><b data-i18n="set.shellMenu">Flitdrop au clic droit sur un fichier</b><small id="setShellMenuHint"></small></label><button class="info" type="button" data-demo="menu" data-i18n-aria="demo.see"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7.200v9.600a.7.7 0 0 0 1.100.6l7.400-4.800a.7.7 0 0 0 0-1.200l-7.400-4.800a.7.7 0 0 0-1.100.6z" fill="currentColor"/></svg></button><input type="checkbox" class="switch" id="setShellMenu"></div>
+        <div class="line" id="setClipboardRow"><label class="line-text" for="setClipboard"><b data-i18n="set.clipboardT">Copier ici, coller sur mes autres appareils</b><small data-i18n="set.clipboardHint"></small></label><span class="pro-badge hidden" data-pro-badge data-i18n="pro.badge">Pro</span><button class="info" type="button" data-demo="clip" data-i18n-aria="demo.see"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7.200v9.600a.7.7 0 0 0 1.100.6l7.400-4.800a.7.7 0 0 0 0-1.200l-7.400-4.800a.7.7 0 0 0-1.100.6z" fill="currentColor"/></svg></button><input type="checkbox" class="switch" id="setClipboard"></div>
         <label class="line"><span class="line-text"><b data-i18n="set.clipHistoryT">Garder un historique de ce que je copie</b><small data-i18n="set.clipHistoryHint">Sur cet ordinateur seulement.</small></span><input type="checkbox" class="switch" id="setClipHistory"></label>
-        <label class="line sub"><span class="line-text"><b data-i18n="set.keepMax">Garder au maximum</b></span><select id="setClipMax"><option value="50" data-i18n="opt.items50">50 éléments</option><option value="200" data-i18n="opt.items200">200 éléments</option><option value="500" data-i18n="opt.items500">500 éléments</option></select></label>
-        <label class="line sub"><span class="line-text"><b data-i18n="set.eraseAfter">Effacer après</b></span><select id="setClipDays"><option value="1" data-i18n="opt.h24">24 heures</option><option value="7" data-i18n="opt.d7">7 jours</option><option value="30" data-i18n="opt.d30">30 jours</option></select></label>
+        <div class="line tall sub" id="clipKeep"><span class="line-text"><b data-i18n="set.keepMax">Garder au maximum</b><small id="clipLoad"></small></span><span class="slide"><output id="clipValue"></output><input class="slider" type="range" id="setClipMax" min="0" max="7" step="1" data-i18n-aria="set.keepMax"></span></div>
+        <div class="line sub" id="clipErase"><span class="line-text"><b data-i18n="set.eraseAfter">Effacer après</b></span><div class="chips" id="setClipDays" role="radiogroup" data-i18n-aria="set.eraseAfter"></div></div>
         </div>
       </section>
 
@@ -365,10 +371,10 @@
   </div>
 
   <!-- Aperçu (barre d'espace) -->
-  <div class="look hidden" id="look" role="dialog" aria-modal="true" aria-labelledby="lookName">
-    <div class="look-bar"><b id="lookName"></b><span id="lookSub"></span><span class="grow"></span><button class="btn" id="lookReveal" data-i18n="file.reveal">Afficher dans le dossier</button><button class="btn primary" id="lookOpen" data-i18n="file.open">Ouvrir</button><button class="x in" id="lookClose" data-i18n-aria="common.close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m7 7 10 10M17 7 7 17"/></svg></button></div>
-    <div class="look-stage" id="lookStage"></div>
-  </div>
+  <div class="look hidden" id="look" role="dialog" aria-modal="true" data-i18n-aria="look.title"></div>
+
+  <!-- Petite démonstration animée (bouton lecture des réglages) -->
+  <div class="demo hidden" id="demo" role="tooltip"></div>
 
   <div id="toasts" aria-live="polite"></div>
   <div id="fx" aria-hidden="true"></div>

@@ -428,3 +428,19 @@ test('aucune trace de l\'ancien projet PostHog US', async () => {
   assert.ok(!src.includes('us.i.' + 'posthog.com'))
   assert.ok(!/[\u2013\u2014]/.test(src))
 })
+
+test('usage_day : niveau full seulement, même liste que l’app, rien d’autre', async () => {
+  const { readFileSync } = await import('node:fs')
+  const src = readFileSync(new URL('../packages/core/src/usage.ts', import.meta.url), 'utf8')
+  const list = (name) => [...new RegExp(`export const ${name} = \\[([^\\]]*)\\]`).exec(src)[1].matchAll(/'([a-z_]+)'/g)].map((m) => m[1])
+  const numbers = [...list('USED'), ...list('MEASURED'), 'ram_gb', 'cores', 'disk_free_gb']
+  const props = { ...COMMON, ...Object.fromEntries(numbers.map((k, i) => [k, i + 1])), os_major: '11', screen: '1920x1080', texte: 'secret' }
+  await call(env('basic', 'usage_day', props))
+  assert.equal(sent.length, 0)
+  await call(env('full', 'usage_day', props, { iid: 'abcd-1234' }))
+  const p = sent[0].body.properties
+  for (const [i, k] of numbers.entries()) assert.equal(p[k], i + 1, k)
+  assert.equal(p.os_major, '11')
+  assert.equal(p.screen, '1920x1080')
+  assert.equal(p.texte, undefined)
+})

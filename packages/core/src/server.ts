@@ -22,7 +22,7 @@ import {
   DEFAULT_PORT,
   FIREWALL_CHECK_AFTER_MS,
 } from './constants.js'
-import { loadConfig, saveConfig, flitdropHome, clampInt, type Config } from './config.js'
+import { loadConfig, saveConfig, flitdropHome, clampInt, defaultDownloadDir, existing, receptionFolder, tryFolder, type Config } from './config.js'
 import { DeviceStore, type Device } from './pairing.js'
 import { PairCodes, pcHandshake, normalizeCode, formatCode, CODEPAIR_AAD } from './codepair.js'
 import { History } from './history.js'
@@ -32,7 +32,7 @@ import { TransferManager, ApiError } from './transfers.js'
 import { NonceCache, openFreshJSON, sealJSON, randomToken } from './crypto.js'
 import { freePart, sealFromFile, stopSealPool } from './sealpool.js'
 import { createClipboardText, type ClipboardTextBackend } from './clip.js'
-import { ClipHistory } from './cliphistory.js'
+import { ClipHistory, CLIP_MAX_ITEMS } from './cliphistory.js'
 import { TransferActivity } from './activity.js'
 import { HOST_ACTIONS, type HostAction, type HostPatch, type HostState } from './host.js'
 import { repairProfiles, type FirewallStatus, type RepairResult } from './firewall.js'
@@ -212,6 +212,9 @@ const CSP_ADMIN = CSP.replace("img-src 'self' data: blob:", "img-src 'self' data
   "connect-src 'self' ws://127.0.0.1:* ws://localhost:*"
 ).replace('media-src blob:', "media-src 'self' blob:")
 
+// La page d'aperçu : par-dessus la fenêtre quand il n'y a pas d'app de bureau
+const CSP_VIEWER = CSP_ADMIN.replace("frame-ancestors 'none'", "frame-ancestors 'self'")
+
 // Aperçu d'un fichier reçu, servi à la seule page du PC : rien ne s'y exécute
 // et rien n'en sort, quel que soit son contenu.
 const CSP_PREVIEW = "default-src 'none'; img-src 'self'; media-src 'self'; style-src 'unsafe-inline'; object-src 'self'; frame-ancestors 'self'"
@@ -223,6 +226,10 @@ const PREVIEW_TYPES: Record<string, string> = {
 }
 const PREVIEW_TEXT = /\.(txt|md|csv|log|json|xml|ya?ml|ini|srt|html?|css|js|ts|tsx|jsx|py|sh|c|h|cpp|java|kt|swift|go|rs|php|rb|sql)$/i
 const PREVIEW_TEXT_MAX = 256 * 1024
+// copies envoyées avec l'état à chaque rafraîchissement ; le reste à part
+const CLIP_IN_STATE = 60
+// image copiée qui se colle sur un autre ordinateur : une capture 4K tient
+const MAX_CLIP_IMAGE = 16 * 1024 * 1024
 
 // Le Worker de chiffrement du téléphone (cw.js) compile son module
 // WebAssembly : lui seul reçoit 'wasm-unsafe-eval' (compiler du WebAssembly,
@@ -235,7 +242,8 @@ const CSP_WORKER = CSP.replace("script-src 'self'", "script-src 'self' 'wasm-uns
 // propose pas à un PC qui ne les annonce pas.
 // 'resume' : un envoi coupé reprend, même après un redémarrage du PC (meta.resume).
 // 'dlresume' : un téléchargement reprend à la trame `from`, vérifié par `tag`.
-const PHONE_FEATURES = ['speedtest', 'peer', 'resume', 'dlresume']
+// 'clipimg' : un ordinateur relié reçoit aussi les images copiées.
+const PHONE_FEATURES = ['speedtest', 'peer', 'resume', 'dlresume', 'clipimg']
 // trames du téléchargement : toutes de cette taille de clair, sauf la dernière
 const DL_FRAME = 4 * 1024 * 1024
 // trames lues et chiffrées d'avance, et trames confiées d'avance au réseau
@@ -322,6 +330,8 @@ export interface StartOptions {
   /** App de bureau : ouvre un lien http(s) copié (historique du presse-papiers)
    *  avec l'ouvreur d'Electron. Sans lui : programme du système, chemin absolu. */
   openLink?: (url: string) => void
+  /** App de bureau : sélecteur de dossier du système ; null si annulé. */
+  pickFolder?: (current: string) => Promise<string | null>
   /** App de bureau : ouvre un dossier (shell.openPath). */
   openPath?: (dir: string) => void
   /** App de bureau : ouvre le dossier d'un fichier, le fichier sélectionné
@@ -329,6 +339,9 @@ export interface StartOptions {
   revealPath?: (file: string) => void
   /** App de bureau : aperçu du système (Coup d'œil sur Mac) d'un fichier reçu. */
   previewPath?: (file: string, name: string) => void
+  /** App de bureau (Windows, Linux) : ouvre l'aperçu dans sa propre grande
+   *  fenêtre. `page` : adresse locale, jeton exclu. */
+  openViewer?: (page: string) => void
   /** App de bureau : tout ce qui est annoncé à la fenêtre, pour les
    *  notifications d'arrivée. */
   onEvent?: (type: string, data: unknown) => void
@@ -452,6 +465,7 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
   const activity = new TransferActivity()
   const transfers = new TransferManager(() => cfg, history, hub, activity)
   const clipHistory = new ClipHistory(home)
+  let diskFree: number | null = null
   const telemetry = new Telemetry(
     {
       home,
@@ -459,6 +473,7 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
       pairedDevices: () => devices.listPublic().filter((d) => d.status === 'active').length,
       autostart: () => autostartOn,
       plan: () => license.plan(),
+      diskFree: () => diskFree,
     },
     opts.telemetry ?? { version: VERSION, channel: 'dev', disabled: true }
   )
@@ -516,6 +531,7 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
       unlocked: (how): void => {
         if (how !== 'purchase' || cfg.clipboardAutoPush || cfg.clipboardAutoPushOffByUser) return
         cfg.clipboardAutoPush = true
+        cfg.clipAutoAsked = true
         clip.read().then((t) => (lastClip = t)).catch(() => {})
         saveConfig(home, cfg)
         opts.onSettingsChanged?.()
@@ -545,10 +561,40 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
   )
   // historique du presse-papiers vu (PC et téléphones) : en gratuit, les 20
   // derniers textes ; rien n'est effacé pour autant
-  const clipView = () => (license.fullFeatures() ? clipHistory.list() : clipHistory.listTexts(FREE_CLIP_TEXTS))
+  // fenêtre du PC : miniatures par adresse ; téléphone : dans la réponse
+  const clipThumbUrl = (id: string) => `/api/admin/clipthumb/${id}`
+  const clipView = (n = 300, url?: (id: string) => string) => (license.fullFeatures() ? clipHistory.list(n, url) : clipHistory.listTexts(FREE_CLIP_TEXTS))
   const clipVisible = (id: string): boolean => license.fullFeatures() || clipHistory.listTexts(FREE_CLIP_TEXTS).some((e) => e.id === id)
   // photos et vidéos rangées par mois (Pro) : date du fichier sur le
   // téléphone, sinon date d'arrivée
+  // Disque externe débranché, dossier effacé : les fichiers arrivent quand même,
+  // dans le dossier habituel, et la fenêtre le dit. Le choix de la personne
+  // (`lostDir`) revient avec son disque, dès qu'un fichier arrive.
+  const ensureFolder = (): void => {
+    const keep = (dir: string, lost: string) => {
+      cfg.downloadDir = dir
+      cfg.lostDir = lost
+      try {
+        saveConfig(home, cfg)
+      } catch {
+        // en mémoire pour ce lancement
+      }
+      hub.broadcast('settings-changed', {})
+    }
+    const make = (dir: string): boolean => {
+      try {
+        fs.mkdirSync(dir, { recursive: true })
+        return true
+      } catch {
+        return false
+      }
+    }
+    if (cfg.lostDir && make(cfg.lostDir)) return keep(cfg.lostDir, '')
+    if (make(cfg.downloadDir)) return
+    const standard = defaultDownloadDir()
+    if (cfg.downloadDir !== standard && make(standard)) keep(standard, cfg.downloadDir)
+  }
+  transfers.beforeBegin = ensureFolder
   transfers.folderFor = (t) =>
     license.monthFolders() && isMedia(t.mime, t.name) ? path.join(cfg.downloadDir, monthFolder(photoDate(t.lastModified, Date.now()))) : cfg.downloadDir
 
@@ -605,6 +651,9 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
   // addClipboardImage. `lastImageHash` évite de ré-enregistrer une image qu'on
   // vient de recopier soi-même depuis l'historique.
   let lastImageHash = ''
+  // image posée ici par un autre ordinateur : le système la rend parfois
+  // réencodée, elle ne doit pas repartir d'où elle vient
+  let remoteImage: { w: number; h: number; until: number } | null = null
   const imageHash = (png: Buffer): string => `${png.length}:${png.length > 64 ? png.subarray(0, 64).toString('hex') : png.toString('hex')}`
   // ---------- destinataires (plusieurs téléphones) ----------
   // gratuit (installation neuve) : un appareil de chaque sorte, les autres en pause
@@ -705,6 +754,8 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
   }
   const greeting = new Set<string>()
   /** Bonjour à un ordinateur relié : en ligne ou non, adresses à jour. */
+  /** Ordinateurs reliés qui savent recevoir une image copiée. */
+  const takesImages = new Set<string>()
   const greet = async (id: string): Promise<boolean> => {
     const d = devices.get(id)
     if (!d?.link || greeting.has(id)) return online.get(id) === true
@@ -712,7 +763,9 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
     try {
       const { client, link } = clientFor(d)
       const before = JSON.stringify(link)
-      await client.hello({ name: cfg.deviceName, platform: MY_PLATFORM, hosts: myHosts(), instanceId: cfg.instanceId })
+      const info = await client.hello({ name: cfg.deviceName, platform: MY_PLATFORM, hosts: myHosts(), instanceId: cfg.instanceId })
+      if (info.features.includes('clipimg')) takesImages.add(id)
+      else takesImages.delete(id)
       if (JSON.stringify(link) !== before) devices.saveLink(id, link)
       markOnline(id, true)
       return true
@@ -943,6 +996,8 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
     }
   }
 
+  /** Ordinateurs reliés où se colle ce qui est copié ici. */
+  const clipComputers = (): string[] => (cfg.clipboardAutoPush && license.fullFeatures() ? devices.computers().filter((d) => d.clipShare && !pausedIds().has(d.id)).map((d) => d.id) : [])
   const clip = createClipboardText(opts.clipboardText)
   clip.read().then((t) => (lastClip = t)).catch(() => {})
   // une lecture à la fois : un PowerShell lent (antivirus, disque) ne doit pas
@@ -975,8 +1030,9 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
       hub.broadcast('outbox-changed', {})
       hub.broadcast('clip-autopushed', { preview: text.slice(0, 120) })
     }
-    if (cfg.clipboardAutoPush && license.fullFeatures())
-      for (const d of devices.computers()) if (d.clipShare) void sendTextTo(d.id, text, 'clip', true)
+    const computers = clipComputers()
+    for (const id of computers) void sendTextTo(id, text, 'clip', true)
+    if (to !== null || computers.length > 0) telemetry.use('clip_synced')
     return true
   }
   const clipTimer = opts.manualClipboardPoll ? undefined : setInterval(() => void pollClipboard(), 1500)
@@ -986,6 +1042,7 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
   // renouvellement, minuit) : aucune minuterie de plus.
   const clipPurgeTimer = setInterval(() => {
     if (clipHistory.size() > 0) clipHistory.purge(cfg)
+    sweepDevices()
     license.tick()
   }, 10 * 60 * 1000)
   clipPurgeTimer.unref?.()
@@ -1137,7 +1194,7 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
     // les images https, mais seulement là. La page téléphone reste stricte.
     res.setHeader(
       'Content-Security-Policy',
-      req.path.startsWith('/app') ? CSP_ADMIN : req.path === PHONE_CRYPTO_WORKER ? CSP_WORKER : CSP
+      req.path === '/app/viewer.html' ? CSP_VIEWER : req.path.startsWith('/app') ? CSP_ADMIN : req.path === PHONE_CRYPTO_WORKER ? CSP_WORKER : CSP
     )
     next()
   })
@@ -1333,6 +1390,8 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
   const jsonSmall = express.json({ limit: '256kb' })
   // texte en clair borné à MAX_TEXT_BYTES (1 Mo) ; +chiffrement +base64 +JSON => ~2 Mo
   const jsonText = express.json({ limit: '2mb' })
+  // image copiée sur un autre ordinateur (chiffrée et en base64)
+  const jsonImage = express.json({ limit: Math.ceil(MAX_CLIP_IMAGE * 1.9) + 1_000_000 })
 
   // Garde montée AVANT tout body-parser : on refuse un appareil inconnu et on
   // limite le débit sans jamais bufferiser le corps d'un attaquant non appairé.
@@ -1418,6 +1477,12 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
       saveConfig(home, cfg)
     }
     for (const id of oldIds) hub.broadcast('device-revoked', { id })
+  }
+  /** Le même appareil relié plusieurs fois ne reste affiché qu'une fois. */
+  const sweepDevices = () => {
+    const done = devices.sweepTwins()
+    for (const { kept, gone } of done) sameDeviceReplaced(gone, kept)
+    if (done.length > 0) devicesChanged()
   }
   /** Preuve donnée par la page : son appairage d'avant (`prev.id`) a chiffré
    *  l'identifiant du nouveau avec sa clé. Rend l'ancien identifiant, ou ''. */
@@ -1736,6 +1801,24 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
     res.json({ p: sealJSON(key, { ok: true, copied }, aad(dev.id, 'text:res')) })
   })
 
+  // Image copiée sur un ordinateur relié : elle se colle ici. Un ordinateur
+  // seulement, jamais un téléphone ; les octets sont vérifiés (un PNG) avant
+  // d'aller dans le presse-papiers.
+  app.post('/api/phone/clipimage', jsonImage, phoneAuth('clipimage'), (req, res) => {
+    const { dev, key, payload } = wd(req)
+    if (!dev.link) return res.status(403).json({ code: 'authRefused' })
+    const png = typeof payload.png === 'string' && payload.png.length <= (MAX_CLIP_IMAGE * 4) / 3 + 4 ? Buffer.from(payload.png, 'base64') : null
+    const thumb = typeof payload.thumb === 'string' && payload.thumb.length < 400_000 && /^data:image\/(?:jpeg|png);base64,[A-Za-z0-9+/=]+$/.test(payload.thumb) ? payload.thumb : ''
+    const [w, h] = [clampInt(payload.w, 0, 20_000, 0), clampInt(payload.h, 0, 20_000, 0)]
+    if (!png || png.length < 24 || png.readUInt32BE(0) !== 0x89504e47 || png.readUInt32BE(16) !== w || png.readUInt32BE(20) !== h || !opts.writeImageToClipboard) return res.status(400).json({ code: 'imageGone' })
+    remoteImage = { w, h, until: Date.now() + 10_000 }
+    lastImageHash = imageHash(png)
+    opts.writeImageToClipboard(png)
+    if (cfg.clipHistoryEnabled && clipHistory.addImage(png, thumb, w, h, dev.name, cfg)) hub.broadcast('cliphistory-changed', {})
+    devices.touch(dev.id)
+    res.json({ p: sealJSON(key, { ok: true }, aad(dev.id, 'clipimage:res')) })
+  })
+
   // Listes que le téléphone relit toutes les 5 à 6 s : une étiquette de
   // version (propre à ce lancement du serveur, pour qu'un redémarrage ne soit
   // jamais pris pour « rien de neuf »). Le téléphone renvoie celle qu'il a
@@ -1783,7 +1866,7 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
     const on = cfg.clipHistoryEnabled && shared
     // `enabled` faux pour un téléphone sans partage : une page plus ancienne
     // affiche alors une liste vide, jamais l'historique
-    const body = payload.since === v ? { unchanged: true, v } : { enabled: on, shared, items: on ? clipView().slice(0, 200) : [], v }
+    const body = payload.since === v ? { unchanged: true, v } : { enabled: on, shared, items: on ? clipView(200) : [], v }
     res.json({ p: sealJSON(key, body, aad(dev.id, 'cliphistory:res')) })
   })
 
@@ -2117,7 +2200,7 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
     // « Valider chaque fichier » allumé : le Raccourci ne peut pas attendre
     // une validation, il ne contourne donc pas ce réglage
     if (cfg.requireApproval) return res.status(403).type('text/plain; charset=utf-8').send(st(req, 'srv.scApproval', { pc: cfg.deviceName }))
-    fs.mkdirSync(cfg.downloadDir, { recursive: true })
+    ensureFolder()
     try {
       const all = await saveMultipartFiles(req, cfg.downloadDir, cfg.maxFileMB * 1024 * 1024)
       if (all.length === 0) {
@@ -2294,9 +2377,13 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
       config: {
         deviceName: cfg.deviceName,
         downloadDir: cfg.downloadDir,
+        // dossier choisi mais introuvable (disque débranché)
+        lostDir: cfg.lostDir,
         maxFileMB: cfg.maxFileMB,
         requireApproval: cfg.requireApproval,
         clipboardAutoPush: cfg.clipboardAutoPush,
+        // installation d'avant la 0.9 : proposé une seule fois
+        clipAsk: !cfg.clipAutoAsked && license.fullFeatures() && activeDevices().length > 0 && (!cfg.clipboardAutoPush || devices.computers().some((d) => !d.clipShare)),
         clipHistoryEnabled: cfg.clipHistoryEnabled,
         clipHistoryMaxItems: cfg.clipHistoryMaxItems,
         clipHistoryMaxDays: cfg.clipHistoryMaxDays,
@@ -2353,13 +2440,35 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
       // tout l'historique gardé : la recherche de la fenêtre y cherche
       history: history.list(300),
       outbox: outbox.listAdmin(),
-      clipHistory: clipView(),
+      // les plus récents ; la fenêtre demande le reste à part (/cliphistory)
+      // et seulement quand il a changé
+      clipHistory: clipView(CLIP_IN_STATE, clipThumbUrl),
+      clipTotal: license.fullFeatures() ? clipHistory.size() : clipView().length,
+      clipVersion: clipHistory.version,
       // entrées gardées mais pas montrées (version gratuite)
       clipHidden: license.fullFeatures() ? 0 : Math.max(0, clipHistory.size() - clipView().length),
     })
   })
 
   // ---------- historique du presse-papiers ----------
+
+  admin.get('/cliphistory', (_req, res) => {
+    res.json({ version: clipHistory.version, items: clipView(CLIP_MAX_ITEMS, clipThumbUrl) })
+  })
+  // un texte long entier (la liste n'en porte que le début)
+  admin.get('/cliphistory/:id/text', (req, res) => {
+    const entry = clipHistory.get(String(req.params.id))
+    if (!entry || entry.kind !== 'text' || !clipVisible(entry.id)) return res.status(404).json({ code: 'entryNotFound' })
+    res.json({ text: entry.text })
+  })
+  admin.get('/clipthumb/:id', (req, res) => {
+    const id = String(req.params.id)
+    const t = clipVisible(id) ? clipHistory.thumb(id) : null
+    if (!t) return res.status(404).end()
+    // une image copiée ne change jamais : gardée par la fenêtre
+    res.setHeader('Cache-Control', 'private, max-age=86400, immutable')
+    res.type(t.type).send(t.data)
+  })
 
   admin.post('/cliphistory/:id/copy', async (req, res) => {
     const entry = clipHistory.get(String(req.params.id))
@@ -2699,8 +2808,46 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
     res.json({ ok: true, id: item?.id, preview: text.slice(0, 120) })
   })
 
+  // ce que l'ordinateur peut supporter : les réglages s'y adaptent
+  admin.get('/machine', async (_req, res) => {
+    const disk = await transfers.diskSpace(existing(cfg.downloadDir))
+    if (disk) diskFree = disk.free
+    res.json({
+      ram: os.totalmem(),
+      cores: os.cpus().length,
+      disk,
+      clip: clipHistory.usage(),
+      clipMax: CLIP_MAX_ITEMS,
+      folder: { path: cfg.downloadDir, standard: defaultDownloadDir(), home: os.homedir() },
+      canPick: !!opts.pickFolder,
+    })
+  })
+  // « Changer » : le sélecteur du système. Le dossier choisi est essayé (un
+  // fichier écrit puis effacé) avant d'être retenu. « Racine » d'un disque,
+  // bureau, documents : un sous-dossier Flitdrop, pour ne rien mélanger.
+  admin.post('/pick-folder', jsonSmall, async (req, res) => {
+    const standard = (req.body as { standard?: unknown } | undefined)?.standard === true
+    if (!standard && !opts.pickFolder) return res.status(400).json({ code: 'internal' })
+    const picked = standard ? defaultDownloadDir() : await opts.pickFolder!(existing(cfg.downloadDir)).catch(() => null)
+    if (!picked) return res.json({ ok: true, changed: false, dir: cfg.downloadDir })
+    const dir = receptionFolder(picked)
+    const bad = await tryFolder(dir)
+    if (bad) return res.status(400).json({ code: bad })
+    const changed = dir !== cfg.downloadDir
+    cfg.downloadDir = dir
+    cfg.lostDir = ''
+    saveConfig(home, cfg)
+    if (changed) {
+      telemetry.use('folder_change')
+      telemetry.track('settings_changed', { key: 'downloadDir' })
+      hub.broadcast('settings-changed', {})
+    }
+    res.json({ ok: true, changed, dir })
+  })
+
   admin.post('/open-folder', (_req, res) => {
-    fs.mkdirSync(cfg.downloadDir, { recursive: true })
+    telemetry.use('folder_open')
+    ensureFolder()
     if (opts.openPath) opts.openPath(cfg.downloadDir)
     else {
       const child = spawn(systemOpener(), [cfg.downloadDir], { detached: true, stdio: 'ignore' })
@@ -2743,17 +2890,77 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
   // Aperçu d'un fichier reçu (barre d'espace) : celui du système quand il
   // existe (Coup d'œil du Mac), sinon la fenêtre le dessine elle-même à partir
   // de /received/:id. `view` dit comment.
+  const viewOf = (file: string): string => {
+    const type = PREVIEW_TYPES[path.extname(file).slice(1).toLowerCase()]
+    return type ? (type === 'application/pdf' ? 'pdf' : type.split('/')[0]!) : PREVIEW_TEXT.test(file) ? 'text' : isMedia(undefined, file) && opts.thumbnail ? 'thumb' : 'none'
+  }
+  /** Image copiée, désignée par « clip-<id> ». */
+  const clipImage = (id: unknown) => {
+    const e = typeof id === 'string' && id.startsWith('clip-') && clipVisible(id.slice(5)) ? clipHistory.get(id.slice(5)) : undefined
+    return e?.kind === 'image' && e.image && fs.existsSync(e.image.path) ? { ...e, image: e.image } : null
+  }
   admin.post('/preview', jsonSmall, (req, res) => {
-    const f = receivedFile((req.body as { id?: unknown } | undefined)?.id)
+    const id = (req.body as { id?: unknown } | undefined)?.id
+    const img = clipImage(id)
+    const f = img ? { path: img.image.path, name: 'Image.png', st: { size: img.image.bytes ?? 0 } } : receivedFile(id)
     if (!f) return res.status(404).json({ code: 'fileGone' })
+    telemetry.use('preview')
     if (opts.previewPath) {
       opts.previewPath(f.path, f.name)
       return res.json({ ok: true, view: 'system' })
     }
-    const ext = path.extname(f.path).slice(1).toLowerCase()
-    const type = PREVIEW_TYPES[ext]
-    const view = type ? (type === 'application/pdf' ? 'pdf' : type.split('/')[0]) : PREVIEW_TEXT.test(f.path) ? 'text' : isMedia(undefined, f.path) && opts.thumbnail ? 'thumb' : 'none'
-    res.json({ ok: true, view, name: f.name, size: f.st.size })
+    if (opts.openViewer) {
+      opts.openViewer(`/app/viewer.html?id=${encodeURIComponent(String(id))}`)
+      return res.json({ ok: true, view: 'window' })
+    }
+    res.json({ ok: true, view: viewOf(f.path), name: f.name, size: f.st.size })
+  })
+  // ce que la fenêtre d'aperçu montre : le fichier, et ses voisins aux flèches
+  // (photos et vidéos ensemble, les autres fichiers entre eux)
+  admin.get('/viewer/:id', (req, res) => {
+    const id = String(req.params.id)
+    const base = { lang: cfg.lang, theme: cfg.theme }
+    if (clipImage(id)) {
+      const items = clipHistory
+        .list(CLIP_MAX_ITEMS, clipThumbUrl)
+        .filter((e) => e.kind === 'image' && clipVisible(e.id))
+        .map((e) => ({ id: 'clip-' + e.id, name: 'Image.png', ts: e.ts, device: e.source === 'pc' ? undefined : e.source, dir: 'in', view: 'image', src: `/api/admin/clipimg/${e.id}`, canCopy: !!opts.writeImageToClipboard, clip: true }))
+      return res.json({ ...base, items, index: Math.max(0, items.findIndex((x) => x.id === id)) })
+    }
+    const f = receivedFile(id)
+    if (!f) return res.status(404).json({ code: 'fileGone' })
+    const media = isMedia(undefined, f.path)
+    const items = history
+      .list(300)
+      .filter((e) => e.dir === 'in' && e.kind === 'file' && e.status === 'ok' && isMedia(undefined, e.path ?? '') === media)
+      .flatMap((e) => {
+        const g = receivedFile(e.id)
+        if (!g) return []
+        const view = viewOf(g.path)
+        const enc = encodeURIComponent(e.id)
+        return [{ id: e.id, name: g.name, size: g.st.size, ts: e.ts, device: e.deviceName, dir: 'in', view, src: view === 'thumb' ? `/api/admin/thumb/${enc}?big=1` : `/api/admin/received/${enc}`, canCopy: !!opts.writeImageToClipboard && /\.(png|jpe?g)$/i.test(g.path) }]
+      })
+    res.json({ ...base, items, index: Math.max(0, items.findIndex((x) => x.id === id)) })
+  })
+  admin.get('/clipimg/:id', (req, res) => {
+    const img = clipImage('clip-' + String(req.params.id))
+    if (!img) return res.status(404).end()
+    res.setHeader('Content-Security-Policy', CSP_PREVIEW)
+    res.setHeader('Cache-Control', 'private, max-age=86400, immutable')
+    res.type('image/png')
+    fs.createReadStream(img.image.path).on('error', () => res.destroy()).pipe(res)
+  })
+  admin.post('/copy-image', jsonSmall, async (req, res) => {
+    const id = (req.body as { id?: unknown } | undefined)?.id
+    const file = clipImage(id)?.image.path ?? receivedFile(id)?.path
+    if (!file || !/\.(png|jpe?g)$/i.test(file)) return res.status(404).json({ code: 'fileGone' })
+    if (!opts.writeImageToClipboard) return res.status(400).json({ code: 'imgCopyUnavailable' })
+    try {
+      opts.writeImageToClipboard(await fs.promises.readFile(file))
+    } catch {
+      return res.status(410).json({ code: 'imageGone' })
+    }
+    res.json({ ok: true })
   })
   admin.get('/received/:id', (req, res) => {
     const f = receivedFile(String(req.params.id))
@@ -2776,21 +2983,32 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
   // Miniature d'une photo ou d'une vidéo reçue, pour la barre latérale et
   // l'historique : celle du système (app de bureau : HEIC, vidéos), sinon le
   // fichier lui-même quand le navigateur sait l'afficher. Gardée en mémoire.
+  const THUMB_ROOM = 24 * 1024 * 1024
   const thumbCache = new Map<string, Buffer>()
+  let thumbBytes = 0
+  const imageType = (b: Buffer) => (b[0] === 0xff ? 'jpeg' : 'png')
   admin.get('/thumb/:id', async (req, res) => {
     const f = receivedFile(String(req.params.id))
     if (!f || !isMedia(undefined, f.path)) return res.status(404).end()
-    const big = req.query.big === '1'
-    res.setHeader('Cache-Control', 'private, max-age=3600')
-    const cacheKey = `${req.params.id}|${big ? 'g' : ''}|${f.st.mtimeMs}|${f.st.size}`
+    // 160 : listes ; 480 : galerie ; 2560 : aperçu d'un HEIC
+    const px = req.query.big === '1' ? 2560 : req.query.s === '480' ? 480 : 160
+    res.setHeader('Cache-Control', 'private, max-age=86400')
+    const cacheKey = `${req.params.id}|${px}|${f.st.mtimeMs}|${f.st.size}`
     const hit = thumbCache.get(cacheKey)
-    if (hit) return res.type('png').send(hit)
+    if (hit) return res.type(imageType(hit)).send(hit)
     if (opts.thumbnail) {
-      const png = await opts.thumbnail(f.path, big ? 1400 : 160).catch(() => null)
-      if (png && png.length > 0) {
-        if (!big) thumbCache.set(cacheKey, png)
-        if (thumbCache.size > 300) thumbCache.delete(thumbCache.keys().next().value as string)
-        return res.type('png').send(png)
+      const pic = await opts.thumbnail(f.path, px).catch(() => null)
+      if (pic && pic.length > 0) {
+        if (px < 2560) {
+          thumbCache.set(cacheKey, pic)
+          thumbBytes += pic.length
+          for (const [k, v] of thumbCache) {
+            if (thumbBytes <= THUMB_ROOM) break
+            thumbCache.delete(k)
+            thumbBytes -= v.length
+          }
+        }
+        return res.type(imageType(pic)).send(pic)
       }
     }
     const ext = /\.(jpe?g|png|gif|webp|avif|bmp)$/i.exec(f.path)?.[1]?.toLowerCase()
@@ -2874,6 +3092,9 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
     if (typeof body.clipboardAutoPush === 'boolean') {
       // coupé par la personne elle-même : un achat ne le rallumera pas
       if (cfg.clipboardAutoPush && !body.clipboardAutoPush) cfg.clipboardAutoPushOffByUser = true
+      cfg.clipAutoAsked = true
+      // rallumé : « tous mes ordinateurs » est ce que dit le réglage
+      if (body.clipboardAutoPush) for (const d of devices.computers()) devices.setClipShare(d.id, true)
       cfg.clipboardAutoPush = body.clipboardAutoPush
       // en (ré)activant, on prend l'état courant comme référence pour ne pas
       // pousser d'un coup le contenu déjà présent dans le presse-papiers.
@@ -2884,7 +3105,7 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
       if (cfg.clipHistoryEnabled) clip.read().then((t) => (lastClip = t)).catch(() => {})
     }
     if (body.clipHistoryMaxItems !== undefined) {
-      cfg.clipHistoryMaxItems = clampInt(body.clipHistoryMaxItems, 10, 1000, cfg.clipHistoryMaxItems)
+      cfg.clipHistoryMaxItems = clampInt(body.clipHistoryMaxItems, 10, CLIP_MAX_ITEMS, cfg.clipHistoryMaxItems)
       clipHistory.purge(cfg)
     }
     if (body.clipHistoryMaxDays !== undefined) {
@@ -2950,6 +3171,18 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
   // partent. Jusque-là, lancement et actif du jour restent en attente.
   admin.post('/telemetry/notice', (_req, res) => {
     telemetry.noticeShown()
+    res.json({ ok: true })
+  })
+
+  // Gestes et durées comptés par la page, par petits lots (voir usage.ts)
+  admin.post('/telemetry/use', jsonSmall, (req, res) => {
+    const b = req.body as { n?: unknown; m?: unknown; screen?: unknown }
+    const each = (o: unknown, f: (k: string, v: number) => void) => {
+      if (o && typeof o === 'object') for (const [k, v] of Object.entries(o).slice(0, 60)) if (typeof v === 'number') f(k, v)
+    }
+    each(b.n, (k, v) => telemetry.use(k, v))
+    each(b.m, (k, v) => telemetry.measure(k, v))
+    if (Array.isArray(b.screen)) telemetry.screen(Number(b.screen[0]), Number(b.screen[1]))
     res.json({ ok: true })
   })
 
@@ -3183,6 +3416,7 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
     clearTimeout(readyTimer)
     license.start()
   }
+  sweepDevices()
   syncDiscovery()
   greetAll()
   // premier lancement / mise à jour / actif du jour (no-op hors app de bureau)
@@ -3240,15 +3474,28 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
   }
 
   const addClipboardImage = (png: Buffer, thumb: string, w: number, h: number, fp?: string): void => {
-    if (!cfg.clipHistoryEnabled || !png || png.length === 0) return
+    const computers = clipComputers().filter((id) => takesImages.has(id))
+    if ((!cfg.clipHistoryEnabled && computers.length === 0) || !png || png.length === 0) return
     const hash = imageHash(png)
-    if (hash === lastImageHash) {
+    const echo = !!remoteImage && remoteImage.w === w && remoteImage.h === h && Date.now() < remoteImage.until
+    remoteImage = null
+    if (hash === lastImageHash || echo) {
+      lastImageHash = hash
       // image qu'on vient de recopier soi-même : l'entrée remontée en tête
       // retient son empreinte de presse-papiers
       if (typeof fp === 'string') clipHistory.adoptFingerprint(fp)
       return
     }
     lastImageHash = hash
+    if (computers.length > 0 && png.length <= MAX_CLIP_IMAGE && !concealed()) {
+      const body = { png: png.toString('base64'), thumb: thumb.length < 400_000 ? thumb : '', w, h }
+      for (const id of computers) {
+        const d = devices.get(id)
+        if (d?.link) void clientFor(d).client.sendImage(body).catch(() => {})
+      }
+      telemetry.use('clip_synced')
+    }
+    if (!cfg.clipHistoryEnabled) return
     const entry = clipHistory.addImage(png, thumb, w, h, 'pc', cfg, typeof fp === 'string' && fp.length > 0 ? fp.slice(0, 200) : undefined)
     if (entry) hub.broadcast('cliphistory-changed', {})
   }
@@ -3271,6 +3518,7 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
     close: async () => {
       telemetry.stop()
       license.stop()
+      await clipHistory.flush()
       activity.close()
       clearInterval(clipTimer)
       clearInterval(clipPurgeTimer)

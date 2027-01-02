@@ -143,6 +143,8 @@ function usesExternalTextRead() {
 // la barre des tâches (Windows) ou du Dock (macOS). Tout est rendu 30 s après
 // le dernier octet, au plus tard 30 min sans nouvelle, et à la fermeture.
 // Un coeur plus ancien sans core.activity : rien ne change.
+/** Dernier signe d'un transfert : une mise à jour attend une minute de calme. */
+let lastByte = 0
 function watchTransfers() {
   if (!core || !core.activity || typeof core.activity.on !== 'function' || !host || !host.TransferKeepAwake) return
   try {
@@ -153,6 +155,7 @@ function watchTransfers() {
       },
     })
     core.activity.on('transfer', (state) => {
+      lastByte = Date.now()
       if (keepAwake) keepAwake.update(state)
     })
   } catch {
@@ -211,6 +214,51 @@ nativeTheme.on('updated', () => {
   if (process.platform === 'win32') win.setTitleBarOverlay(titleBarLook())
 })
 
+// Aperçu d'un fichier reçu (Windows, Linux) : une grande fenêtre à part, qui
+// prend presque tout l'écran où se trouve Flitdrop. Une seule : un autre
+// fichier la réutilise. Fermée, elle rend sa mémoire.
+/** @type {import('electron').BrowserWindow | null} */
+let viewer = null
+function openViewer(page) {
+  const { screen } = require('electron')
+  const origin = `http://127.0.0.1:${core.port}`
+  const osTag = process.platform === 'win32' ? 'win' : process.platform === 'darwin' ? 'mac' : 'linux'
+  const url = `${origin}${page}&os=${osTag}`
+  if (viewer && !viewer.isDestroyed()) {
+    void viewer.loadURL(url)
+    viewer.show()
+    return
+  }
+  const area = screen.getDisplayMatching(win.getBounds()).workArea
+  const width = Math.round(Math.min(area.width * 0.9, 2200))
+  const height = Math.round(area.height * 0.92)
+  viewer = new BrowserWindow({
+    x: area.x + Math.round((area.width - width) / 2),
+    y: area.y + Math.round((area.height - height) / 2),
+    width,
+    height,
+    minWidth: 420,
+    minHeight: 360,
+    show: false,
+    autoHideMenuBar: true,
+    title: 'Flitdrop',
+    icon: path.join(__dirname, 'build', process.platform === 'win32' ? 'icon.ico' : 'icon.png'),
+    backgroundColor: nativeTheme.shouldUseDarkColors ? '#0a1022' : '#f6f9ff',
+    ...(process.platform === 'win32' ? { titleBarStyle: 'hidden', titleBarOverlay: { ...titleBarLook(), height: 52 } } : {}),
+    // pas de preload : la page n'a besoin que du serveur local
+    webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, plugins: true },
+  })
+  viewer.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
+  viewer.webContents.on('will-navigate', (e, to) => {
+    if (!String(to).startsWith(origin + '/app/')) e.preventDefault()
+  })
+  viewer.once('ready-to-show', () => viewer && viewer.show())
+  viewer.on('closed', () => {
+    viewer = null
+  })
+  void viewer.loadURL(url)
+}
+
 // Montre la fenêtre, et l'icône du Dock si elle était cachée (lancement à
 // l'ouverture de session sur Mac).
 function showWindow() {
@@ -236,6 +284,17 @@ function showWindow() {
 // Windows et macOS : réglage du système (setLoginItemSettings). Linux : il ne
 // fait rien, on pose nous-mêmes ~/.config/autostart/flitdrop.desktop.
 const AUTOSTART_ARGS = ['--hidden']
+// mise à jour posée toute seule : Flitdrop revient caché s'il l'était
+const updatedFile = () => path.join(app.getPath('userData'), 'maj.json')
+function justUpdated() {
+  try {
+    const u = JSON.parse(fs.readFileSync(updatedFile(), 'utf8'))
+    fs.rmSync(updatedFile(), { force: true })
+    return Date.now() - u.at < 10 * 60_000 ? u : null
+  } catch {
+    return null
+  }
+}
 const linuxAutostartPath = () => host.linuxAutostartFile(process.env, os.homedir())
 const linuxExec = () => host.linuxExecTarget(process.env.APPIMAGE, process.execPath)
 
@@ -540,7 +599,8 @@ if (!gotLock) {
         openedAtLogin = false
       }
     }
-    const startHidden = process.argv.includes('--hidden') || openedAtLogin
+    const updated = justUpdated()
+    const startHidden = process.argv.includes('--hidden') || openedAtLogin || updated?.hidden === true
     if (isMacOS && startHidden && app.dock) {
       try {
         app.dock.hide()
@@ -597,7 +657,7 @@ if (!gotLock) {
               previewed = true
             },
           }
-        : {}),
+        : { openViewer }),
       // autres ordinateurs Flitdrop du réseau, et menus du clic droit
       discovery: true,
       onDevicesChanged: () => syncContextMenu(),
@@ -637,6 +697,15 @@ if (!gotLock) {
           // adresse illisible : rien n'est ouvert
         }
       },
+      // « Changer » le dossier de réception : le sélecteur du système, jamais un
+      // chemin à taper
+      pickFolder: async (current) => {
+        const r = await dialog.showOpenDialog(win && !win.isDestroyed() ? win : undefined, {
+          defaultPath: current,
+          properties: ['openDirectory', 'createDirectory', 'dontAddToRecent'],
+        })
+        return r.canceled || !r.filePaths[0] ? null : r.filePaths[0]
+      },
       openPath: (dir) => {
         if (typeof dir === 'string') void shell.openPath(dir).catch(() => {})
       },
@@ -649,7 +718,9 @@ if (!gotLock) {
       thumbnail: async (file, size) => {
         if (typeof file !== 'string' || process.platform === 'linux') return null
         const img = await nativeImage.createThumbnailFromPath(file, { width: size, height: size })
-        return img.isEmpty() ? null : img.toPNG()
+        // JPEG : dix fois plus léger pour la galerie ; les petites restent en
+        // PNG, elles gardent la transparence
+        return img.isEmpty() ? null : size > 160 && !/\.(png|webp|gif|avif)$/i.test(file) ? img.toJPEG(size > 1000 ? 92 : 84) : img.toPNG()
       },
       // Windows : pare-feu vérifié une fois quand aucun téléphone n'arrive, et
       // réparé seulement sur « Réparer » (règles de cet exécutable, pour le
@@ -675,7 +746,7 @@ if (!gotLock) {
       }
     }
     // auto-update : vérifie/télécharge la dernière version publiée sur GitHub,
-    // propose de redémarrer. Windows et Linux (AppImage). Sur Mac, l'app n'est
+    // l'installe d'elle-même au bon moment. Windows et Linux (AppImage). Sur Mac, l'app n'est
     // pas notarisée : pas d'electron-updater, une carte « Nouvelle version ».
     if (isMacOS) {
       setupMacUpdates()
@@ -684,11 +755,20 @@ if (!gotLock) {
         const { setupAutoUpdate } = require(path.join(__dirname, 'updater.cjs'))
         updater = setupAutoUpdate({
           app,
-          dialog,
           Notification,
           tr,
           isEnabled: () => !core || !core.cfg || core.cfg.autoUpdate !== false,
           getWin: () => win,
+          isBusy: () => Date.now() - lastByte < 60_000 || !!(viewer && !viewer.isDestroyed()),
+          idle: () => powerMonitor.getSystemIdleTime(),
+          beforeInstall: (wasHidden) => {
+            quitting = true
+            try {
+              fs.writeFileSync(updatedFile(), JSON.stringify({ hidden: wasHidden, at: Date.now() }))
+            } catch {
+              // au pire, la fenêtre s'ouvre après la mise à jour
+            }
+          },
           // Linux : l'AppImage installée à la fermeture change de nom, le
           // démarrage automatique la suit avant la sortie
           onAppImageRenamed: (newPath) => {

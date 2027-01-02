@@ -3,12 +3,15 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { DEFAULT_PORT, DEFAULT_MAX_FILE_MB } from './constants.js'
+import { CLIP_MAX_ITEMS } from './cliphistory.js'
 import { randomToken } from './crypto.js'
 
 export interface Config {
   deviceName: string
   port: number
   downloadDir: string
+  /** dossier choisi, introuvable pour l'instant : repris dès qu'il revient */
+  lostDir: string
   maxFileMB: number
   requireApproval: boolean
   adminToken: string
@@ -20,6 +23,8 @@ export interface Config {
   // le PC surveille son presse-papiers et le met à disposition des téléphones
   // dès qu'il change (sens PC vers téléphone, seul sens automatisable côté PC).
   clipboardAutoPush: boolean
+  // la proposition « Copier ici, coller partout » a eu sa réponse
+  clipAutoAsked: boolean
   // « Envoyer vers… » dans le clic droit de l'Explorateur et du Finder
   shellMenu: boolean
   // sons de la fenêtre (envoi, arrivée, appareil relié)
@@ -183,6 +188,44 @@ export function flitdropHome(override?: string): string {
   return h
 }
 
+/** Dossier de réception habituel : Téléchargements est dans la barre latérale
+ *  de l'Explorateur comme du Finder, et aucun nettoyage ne le vide d'office. */
+export const defaultDownloadDir = (): string => process.env.FLITDROP_DOWNLOADS || path.join(os.homedir(), 'Downloads', 'Flitdrop')
+
+/** Le dossier le plus proche qui existe (le sélecteur s'y ouvre). */
+export function existing(dir: string): string {
+  let d = dir
+  while (!fs.existsSync(d) && path.dirname(d) !== d) d = path.dirname(d)
+  return d
+}
+
+/** Dossier retenu pour un choix : un disque entier, le bureau, les documents,
+ *  les images ou un dossier déjà plein d'autres choses donnent un sous-dossier
+ *  « Flitdrop » ; un dossier vide, ou déjà à Flitdrop, est pris tel quel. */
+export function receptionFolder(picked: string): string {
+  const dir = path.resolve(picked)
+  if (/flitdrop/i.test(path.basename(dir))) return dir
+  try {
+    if (fs.readdirSync(dir).filter((f) => !/^(?:\.DS_Store|desktop\.ini|Thumbs\.db|\.tmp)$/i.test(f)).length === 0 && path.dirname(dir) !== dir) return dir
+  } catch {
+    // illisible : tryFolder le dira
+  }
+  return path.join(dir, 'Flitdrop')
+}
+
+/** Écrit et efface un fichier d'essai ; le code d'erreur sinon. */
+export async function tryFolder(dir: string): Promise<string | null> {
+  try {
+    await fs.promises.mkdir(dir, { recursive: true })
+    const probe = path.join(dir, `.flitdrop-${process.pid}`)
+    await fs.promises.writeFile(probe, 'ok')
+    await fs.promises.rm(probe, { force: true })
+    return null
+  } catch {
+    return 'cannotCreateFolder'
+  }
+}
+
 export function defaultDeviceName(): string {
   const raw = (os.hostname().split('.')[0] ?? '').replace(/[-_]+/g, ' ').trim()
   return raw.slice(0, 32) || 'Mon PC'
@@ -205,13 +248,16 @@ export function loadConfig(home: string): Config {
   const cfg: Config = {
     deviceName: stored.deviceName || defaultDeviceName(),
     port: validPort(stored.port) ?? DEFAULT_PORT,
-    downloadDir:
-      stored.downloadDir || process.env.FLITDROP_DOWNLOADS || path.join(os.homedir(), 'Downloads', 'Flitdrop'),
+    downloadDir: stored.downloadDir || defaultDownloadDir(),
+    lostDir: typeof stored.lostDir === 'string' ? stored.lostDir : '',
     maxFileMB: clampInt(stored.maxFileMB, 1, 128 * 1024, DEFAULT_MAX_FILE_MB),
     requireApproval: stored.requireApproval === true,
     adminToken: typeof stored.adminToken === 'string' && stored.adminToken.length >= 20 ? stored.adminToken : randomToken(24),
     instanceId: typeof stored.instanceId === 'string' && stored.instanceId.length >= 12 ? stored.instanceId : randomToken(12),
-    clipboardAutoPush: stored.clipboardAutoPush === true,
+    // allumé d'office sur une installation neuve ; une plus ancienne garde son
+    // réglage, et la fenêtre le lui propose une fois (clipAutoAsked)
+    clipboardAutoPush: typeof stored.clipboardAutoPush === 'boolean' ? stored.clipboardAutoPush : !existed,
+    clipAutoAsked: typeof stored.clipAutoAsked === 'boolean' ? stored.clipAutoAsked : !existed || stored.clipboardAutoPush === true || stored.clipboardAutoPushOffByUser === true,
     shellMenu: stored.shellMenu !== false,
     sounds: stored.sounds !== false,
     clickSounds: stored.clickSounds === true,
@@ -219,7 +265,7 @@ export function loadConfig(home: string): Config {
     motion: stored.motion === 'full' || stored.motion === 'reduced' ? stored.motion : 'auto',
     clipboardAutoPushOffByUser: stored.clipboardAutoPushOffByUser === true,
     clipHistoryEnabled: stored.clipHistoryEnabled !== false,
-    clipHistoryMaxItems: clampInt(stored.clipHistoryMaxItems, 10, 1000, 200),
+    clipHistoryMaxItems: clampInt(stored.clipHistoryMaxItems, 10, CLIP_MAX_ITEMS, 200),
     clipHistoryMaxDays: clampInt(stored.clipHistoryMaxDays, 1, 90, 7),
     theme: stored.theme === 'light' || stored.theme === 'dark' ? stored.theme : 'system',
     skin: stored.skin === 'apple' || stored.skin === 'windows' ? stored.skin : 'auto',

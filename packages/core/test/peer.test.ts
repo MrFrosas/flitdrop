@@ -14,7 +14,7 @@ interface Side {
   srv: RunningServer
   home: string
   dl: string
-  clip: { text: string }
+  clip: { text: string; image?: Buffer }
 }
 let root = ''
 let a: Side
@@ -25,16 +25,26 @@ async function side(name: string): Promise<Side> {
   const dl = path.join(home, 'dl')
   fs.mkdirSync(home, { recursive: true })
   process.env.FLITDROP_DOWNLOADS = dl
-  const clip = { text: '' }
+  const clip: Side['clip'] = { text: '' }
   const srv = await startServer({
     port: 0,
     home,
     quiet: true,
     manualClipboardPoll: true,
     clipboardText: { read: async () => clip.text, write: async (t: string) => void (clip.text = t) },
+    writeImageToClipboard: (png: Buffer) => void (clip.image = png),
   } as Parameters<typeof startServer>[0])
   srv.cfg.deviceName = name
   return { srv, home, dl, clip }
+}
+/** En-tête d'un vrai PNG, puis du remplissage. */
+const fakePng = (w: number, h: number, seed = 1) => {
+  const b = Buffer.alloc(400, seed % 251)
+  Buffer.from('89504e470d0a1a0a0000000d49484452', 'hex').copy(b)
+  b.writeUInt32BE(w, 16)
+  b.writeUInt32BE(h, 20)
+  b.writeUInt32BE(seed, 40)
+  return b
 }
 const admin = async (s: Side, p: string, body?: unknown) => {
   const r = await fetch(`http://127.0.0.1:${s.srv.port}/api/admin${p}`, {
@@ -137,8 +147,10 @@ describe('liaison entre deux ordinateurs', () => {
     expect(b.clip.text).toBe('salut le PC')
   })
 
-  it('copie automatique : seulement si c’est activé, et sans écho', async () => {
+  it('copie automatique : d’office entre ordinateurs reliés, sauf coupée, et sans écho', async () => {
     const [p] = await peerOf(a)
+    expect(p.clipShare).toBe(true)
+    await admin(a, `/device/${p.id}/clipshare`, { enabled: false })
     await admin(a, '/config', { clipboardAutoPush: true })
     a.srv.cfg.clipboardAutoPush = true
     b.srv.cfg.clipboardAutoPush = true
@@ -154,6 +166,33 @@ describe('liaison entre deux ordinateurs', () => {
     await until(() => b.clip.text === 'mail réécrit\nligne 2')
     b.clip.text = 'mail réécrit\r\nligne 2'
     expect(await b.srv.pollClipboard()).toBe(false)
+  })
+
+  it('une image copiée se colle sur l’autre, sans revenir', async () => {
+    const [p] = await peerOf(a)
+    // bonjour : chacun apprend que l'autre sait recevoir une image
+    await admin(a, `/device/${p.id}/clipshare`, { enabled: true })
+    const png = fakePng(64, 48)
+    await until(async () => {
+      a.srv.addClipboardImage(fakePng(64, 48, Math.floor(Math.random() * 1e6)), '', 64, 48)
+      await new Promise((r) => setTimeout(r, 60))
+      return !!b.clip.image
+    })
+    b.clip.image = undefined
+    a.srv.addClipboardImage(png, 'data:image/jpeg;base64,/9j/AAAA', 64, 48)
+    await until(() => !!b.clip.image)
+    expect(b.clip.image!.equals(png)).toBe(true)
+    // le système de B rend l'image réencodée : elle ne repart pas vers A
+    a.clip.image = undefined
+    b.srv.addClipboardImage(fakePng(64, 48, 99), '', 64, 48)
+    await new Promise((r) => setTimeout(r, 250))
+    expect(a.clip.image).toBeUndefined()
+    // une vraie nouvelle copie sur B, elle, part
+    await until(async () => {
+      b.srv.addClipboardImage(fakePng(65, 48, Math.floor(Math.random() * 1e6)), '', 65, 48)
+      await new Promise((r) => setTimeout(r, 60))
+      return !!a.clip.image
+    })
   })
 
   it('destinataire inconnu : rien ne part, et surtout pas ailleurs', async () => {

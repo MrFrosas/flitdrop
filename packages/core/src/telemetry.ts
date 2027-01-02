@@ -17,6 +17,7 @@
 import os from 'node:os'
 import { saveConfig, type Config } from './config.js'
 import { resolveLang, langFrom, type Lang } from './i18n.js'
+import { MACHINE, MEASURED, USED, Usage, machine } from './usage.js'
 
 // Collecteur : Pages Function du site (functions/api/telemetry.js), déployée
 // avec le site. Le Worker telemetry.flitdrop.com/e reste pour les versions < 0.6.4.
@@ -79,6 +80,8 @@ export const EVENTS: Record<string, { tier: Tier; props: readonly string[] }> = 
   phone_connect: { tier: 'full', props: ['platform'] },
   settings_changed: { tier: 'full', props: ['key'] },
   history_opened: { tier: 'full', props: [] },
+  // la journée d'avant, en comptes et en tranches (usage.ts)
+  usage_day: { tier: 'full', props: [...USED, ...MEASURED, ...MACHINE] },
   telemetry_choice: { tier: 'full', props: ['choice', 'where'] },
   $exception: {
     tier: 'full',
@@ -293,6 +296,8 @@ export interface TelemetryDeps {
   autostart?: () => boolean | null
   /** Plan Flitdrop Pro (license.ts) : off, trial, free ou pro. */
   plan?: () => string | null
+  /** Place libre du disque de réception, en octets. */
+  diskFree?: () => number | null
 }
 
 const QUEUE_CAP = 50
@@ -318,6 +323,8 @@ export class Telemetry {
   // seulement : jamais écrit sur le disque, jamais envoyé.
   private lastPageOpen = new Map<string, number>()
   private now: () => number
+  private usage: Usage
+  private usageInFlight = false
   private fetchImpl: typeof fetch | undefined
 
   constructor(
@@ -327,6 +334,7 @@ export class Telemetry {
     const envOff = process.env.FLITDROP_NO_TELEMETRY === '1' || !!process.env.VITEST
     this.active = opts.disabled === undefined ? !envOff : !opts.disabled
     this.now = opts.now ?? (() => Date.now())
+    this.usage = new Usage(deps.home, () => localDay(this.now()))
     this.fetchImpl = opts.fetchImpl ?? (typeof fetch === 'function' ? fetch : undefined)
   }
 
@@ -519,10 +527,41 @@ export class Telemetry {
     this.timer = null
   }
 
+  /** Compte un geste ou une mesure du jour : seulement après un « oui ». */
+  use(what: string, times = 1): void {
+    if (this.active && this.tier() === 'full') this.usage.use(what, times)
+  }
+  measure(what: string, value: number): void {
+    if (this.active && this.tier() === 'full') this.usage.measure(what, value)
+  }
+  screen(w: number, h: number): void {
+    if (this.active && this.tier() === 'full') this.usage.screen(w, h)
+  }
+
+  /** La journée d'avant part une fois finie ; effacée une fois reçue. Un
+   *  « non » l'efface sans l'envoyer. */
+  private usageCheck(): void {
+    if (this.usageInFlight) return
+    if (this.tier() !== 'full') return this.usage.clear()
+    const day = this.usage.done()
+    if (!day) return
+    let free: number | null = null
+    try {
+      free = this.deps.diskFree?.() ?? null
+    } catch {
+      free = null
+    }
+    this.usageInFlight = true
+    if (this.track('usage_day', { ...day, ...machine(free) }, () => this.usage.clear())) void this.flush().finally(() => (this.usageInFlight = false))
+    else this.usageInFlight = false
+  }
+
   /** app_daily_active au plus une fois par jour local ; marqué une fois reçu
    *  par le serveur, sinon retenté au prochain passage (toutes les 5 min). */
   dailyCheck(): void {
-    if (!this.active || this.dailyInFlight) return
+    if (!this.active) return
+    this.usageCheck()
+    if (this.dailyInFlight) return
     const today = localDay(this.now())
     if (this.cfg.lastDailyActiveDay === today) return
     const n = this.deps.pairedDevices()

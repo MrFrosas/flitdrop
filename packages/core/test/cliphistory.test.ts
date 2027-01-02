@@ -10,6 +10,8 @@ function cfgWith(maxItems: number, maxDays: number): Config {
     deviceName: 'test',
     port: 0,
     downloadDir: '/tmp',
+    lostDir: '',
+    clipAutoAsked: true,
     maxFileMB: 100,
     requireApproval: false,
     adminToken: 'x'.repeat(24),
@@ -74,14 +76,17 @@ describe('ClipHistory', () => {
     expect(h.list().map((e) => e.text)).toEqual(['second', 'premier'])
   })
 
-  it('ignore le vide et tronque les textes énormes', () => {
+  it('ignore le vide, garde un texte long en entier (à part) et coupe les textes énormes', () => {
     const h = freshHistory()
     const cfg = cfgWith(200, 7)
     expect(h.add('   ', 'pc', cfg)).toBeNull()
-    const big = 'a'.repeat(200_000)
-    const e = h.add(big, 'pc', cfg)
+    const e = h.add('a'.repeat(200_000), 'pc', cfg)
     expect(e).not.toBeNull()
-    expect((e as { text: string }).text.length).toBe(100_000)
+    expect(h.get(e!.id)?.text.length).toBe(200_000)
+    // la liste n'en montre que le début
+    expect(h.list()[0]!.text.length).toBe(4000)
+    const huge = h.add('b'.repeat(3_000_000), 'pc', cfg)
+    expect(h.get(huge!.id)?.text.length).toBe(1_000_000)
   })
 
   it('applique la rétention par nombre d’éléments', () => {
@@ -200,7 +205,7 @@ describe('ClipHistory : images en double', () => {
     const cfg = cfgWith(200, 7)
     const h = new ClipHistory(home)
     // ancienne entrée : miniature PNG, pas d'empreinte
-    const old = h.addImage(Buffer.from('ancien-png'), 'data:image/png;base64,AAAA', 20, 10, 'pc', cfg)
+    const old = h.addImage(Buffer.from('ancien-png'), 'data:image/png;base64,iVBORw0KGgo=', 20, 10, 'pc', cfg)
     expect(old?.image?.fp).toBeUndefined()
     const v = h.version
     // même PNG, mêmes dimensions : refusé, et l'empreinte est retenue
@@ -208,7 +213,7 @@ describe('ClipHistory : images en double', () => {
     expect(h.version).toBe(v)
     expect(h.addImage(Buffer.from('autre'), 'x', 20, 10, 'pc', cfg, 'raw:z')).toBeNull()
     // l'ancienne miniature PNG reste lisible telle quelle
-    expect(h.list()[0]?.image?.thumb).toBe('data:image/png;base64,AAAA')
+    expect(h.list()[0]?.image?.thumb).toBe('data:image/png;base64,iVBORw0KGgo=')
     // PNG différent : c'est une autre image
     expect(h.addImage(Buffer.from('nouveau-png'), 'x', 20, 10, 'pc', cfg, 'raw:y')).not.toBeNull()
     // enregistrement différé : on l'attend (jusqu'à 5 s, la machine Windows

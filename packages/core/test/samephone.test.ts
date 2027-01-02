@@ -132,6 +132,58 @@ describe('anciens appairages du même modèle (DeviceStore)', () => {
     fs.rmSync(dir, { recursive: true, force: true })
   })
 
+  const DAY = 86_400_000
+  /** Un magasin avec des appairages donnés, du plus ancien au plus récent. */
+  const stored = (list: { hw?: string; created: number; seen: number; name?: string; platform?: string }[]) => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wd-sweep-'))
+    const iso = (days: number) => new Date(Date.now() - days * DAY).toISOString()
+    fs.writeFileSync(
+      path.join(dir, 'devices.json'),
+      JSON.stringify(
+        list.map((d, i) => ({ id: `dev${i}`, keyB64: 'k', shortcutToken: `t${i}`, status: 'active', name: d.name ?? 'iPhone', label: 'iPhone', platform: d.platform ?? 'iphone', hw: d.hw, createdAt: iso(d.created), lastSeenAt: iso(d.seen), clipShare: true }))
+      )
+    )
+    return new DeviceStore(dir)
+  }
+  const shown = (s: DeviceStore) => s.listPublic().map((d) => d.id)
+
+  it('iOS mis à jour entre les deux (même écran) : un seul iPhone affiché, sans attendre un bonjour', () => {
+    const s = stored([{ hw: '393x852@3|18.1', created: 40, seen: 27 }, { hw: '393x852@3|27.0', created: 20, seen: 0.6 }])
+    expect(s.sweepTwins()).toEqual([{ kept: 'dev1', gone: ['dev0'] }])
+    expect(shown(s)).toEqual(['dev1'])
+    expect(s.get('dev1')!.shortcutToken).toBe('t0')
+    // l'ancien revient : rien n'est perdu
+    expect(s.unretire('dev0')).toBe(true)
+    expect(s.sweepTwins()).toEqual([])
+  })
+
+  it('appairage d’avant les empreintes, muet depuis plus d’un jour : retiré de la liste', () => {
+    const s = stored([{ created: 40, seen: 27 }, { hw: '393x852@3|27.0', created: 20, seen: 0.6 }])
+    s.sweepTwins()
+    expect(shown(s)).toEqual(['dev1'])
+  })
+
+  it('trois appairages du même iPhone : un seul reste', () => {
+    const s = stored([{ created: 90, seen: 60 }, { hw: '393x852@3|18.1', created: 40, seen: 27 }, { hw: '393x852@3|27.0', created: 20, seen: 0.1 }])
+    s.sweepTwins()
+    expect(shown(s)).toEqual(['dev2'])
+  })
+
+  it('téléphone changé (autre modèle) : l’ancien part après deux semaines de silence, pas avant', () => {
+    const old = (seen: number) => stored([{ hw: '393x852@3|18.1', created: 40, seen }, { hw: '440x956@3|27.0', created: 20, seen: 0 }])
+    const before = old(5)
+    before.sweepTwins()
+    expect(shown(before)).toEqual(['dev0', 'dev1'])
+    const after = old(15)
+    after.sweepTwins()
+    expect(shown(after)).toEqual(['dev1'])
+  })
+
+  it('jamais touchés : autre système, autre nom donné par le téléphone, l’ancien encore utilisé', () => {
+    const s = stored([{ platform: 'android', created: 90, seen: 60 }, { hw: '393x852@3|18.1', created: 40, seen: 0 }, { hw: '393x852@3|18.1', created: 20, seen: 2 }])
+    expect(s.sweepTwins()).toEqual([])
+  })
+
   it('empreinte nettoyée', () => {
     expect(cleanHw('393x852@3|18.1')).toBe('393x852@3|18.1')
     expect(cleanHw('<script>"x"')).toBe('scriptx')

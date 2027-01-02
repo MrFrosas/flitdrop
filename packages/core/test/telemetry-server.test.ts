@@ -293,4 +293,31 @@ describe('télémétrie branchée sur le serveur', () => {
       if (env.tier === 'basic') expect(env.iid).toBeUndefined()
     }
   })
+
+  it('usage : rien sans accord ; avec, un seul envoi le lendemain, en comptes et tranches', async () => {
+    srv.cfg.telemetryConsent = false
+    await admin('/telemetry/use', { n: { view_home: 3 }, m: {} })
+    srv.cfg.telemetryConsent = true
+    await admin('/telemetry/use', { n: { search: 2, 'mon secret': 5, view_clip: 1 }, m: { search_ms: 12.4, autre: 9 }, screen: [1160, 760] })
+    await admin('/telemetry/use', { n: { search: 1 }, m: { search_ms: 8 } })
+    await settle()
+    expect(events('usage_day')).toHaveLength(0)
+    const real = Date.now
+    Date.now = () => real() + 26 * 3600e3
+    try {
+      srv.telemetry.dailyCheck()
+      await settle()
+      srv.telemetry.dailyCheck()
+      await settle()
+    } finally {
+      Date.now = real
+    }
+    const [e, ...more] = events('usage_day')
+    expect(more).toHaveLength(0)
+    expect(e!.tier).toBe('full')
+    expect(e!.props).toMatchObject({ search: 3, view_clip: 1, search_ms: 12, screen: '1024x720' })
+    expect(e!.props.view_home).toBeUndefined()
+    expect(JSON.stringify(e)).not.toMatch(/secret|autre/)
+    expect(Number.isInteger(e!.props.ram_gb)).toBe(true)
+  })
 })
