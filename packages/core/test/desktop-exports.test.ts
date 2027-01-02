@@ -18,8 +18,8 @@ it('tout ce que l’app de bureau demande au cœur est bien exporté', () => {
 // l'icône du Mac était absente de l'app installée : un trou dans la barre
 it('chaque image de build/ utilisée par l’app est empaquetée', () => {
   const code = fs.readFileSync(path.join(desktop, 'main.cjs'), 'utf8')
-  const packed = fs.readFileSync(path.join(desktop, 'electron-builder.yml'), 'utf8')
+  const packed = fs.readFileSync(path.join(desktop, 'electron-builder.yml'), 'utf8').split(/\r?\n/)
   const images = new Set([...code.matchAll(/'([\w@]+\.(?:png|ico))'/g)].map((m) => m[1]!))
   expect(images.has('trayTemplate.png')).toBe(true)
-  for (const f of [...images, 'trayTemplate@2x.png']) expect(packed).toContain(`- build/${f}\n`)
+  for (const f of [...images, 'trayTemplate@2x.png']) expect(packed).toContain(`  - build/${f}`)
 })
