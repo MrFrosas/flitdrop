@@ -94,24 +94,30 @@ export function firewallStepKeys(problem: 'public' | 'rule' | null, blocker: 'bl
 
 // ---------- lien porté par l'icône de l'écran d'accueil ----------
 
-/** Fragment laissé dans l'adresse pour que l'icône s'ouvre déjà reliée. */
-export function iconHash(p: { id: string; keyB64: string; instanceId?: string }): string {
-  return `#i.${p.id}.${p.keyB64}${p.instanceId ? '.' + p.instanceId : ''}`
+/** Fragment laissé dans l'adresse pour que l'icône s'ouvre déjà reliée, et
+ *  pour que la page retrouvée (onglet, historique, favori) le soit aussi quand
+ *  Safari a effacé sa mémoire (7 jours d'utilisation sans y revenir).
+ *  `screen` : écran de ce téléphone, voir iconLink. */
+export function iconHash(p: { id: string; keyB64: string; instanceId?: string }, screen = ''): string {
+  return `#i.${p.id}.${p.keyB64}${p.instanceId ? '.' + p.instanceId : ''}${screen ? '~' + screen : ''}`
 }
 
 /** L'adresse porte-t-elle ce lien, et quel appairage en sort ? Ce que la page
- *  a déjà en mémoire passe toujours d'abord. Le lien ne sert que dans l'icône
- *  (jamais dans un navigateur : l'adresse a pu être envoyée à quelqu'un), et
- *  pas après « Oublier cet ordinateur ». */
+ *  a déjà en mémoire passe toujours d'abord. Dans un navigateur, il ne sert
+ *  que sur un téléphone au même écran que celui qui l'a écrit : l'adresse a pu
+ *  être envoyée à quelqu'un. Jamais après « Oublier cet ordinateur ». */
 export function iconLink<T extends { id: string }>(o: {
   hash: string
   standalone: boolean
   stored: T | null
   forgotten: string | null
+  screen?: string
   parse: (raw: string) => T | null
 }): { isLink: boolean; pairing: T | null } {
   if (!o.hash.startsWith('#i.')) return { isLink: false, pairing: null }
-  if (o.stored || !o.standalone) return { isLink: true, pairing: o.stored }
-  const p = o.parse(o.hash.slice(3))
+  const [token = '', screen = ''] = o.hash.slice(3).split('~')
+  const mine = o.standalone || (!!screen && screen === o.screen)
+  if (o.stored || !mine) return { isLink: true, pairing: o.stored }
+  const p = o.parse(token)
   return { isLink: true, pairing: p && p.id !== o.forgotten ? p : null }
 }

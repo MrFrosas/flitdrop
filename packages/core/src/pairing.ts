@@ -69,6 +69,9 @@ export interface Device {
   // d'où ce téléphone s'est déjà connecté : icône de l'écran d'accueil,
   // navigateur. Une icône a sa propre mémoire sur iPhone (voir iconTwin).
   from?: { icon?: true; browser?: true }
+  // code affiché pour rouvrir la page d'un téléphone déjà relié (« Ouvrir sur
+  // iPhone ») : sa fiche, à lui rendre au lieu d'en créer une deuxième
+  reopenOf?: string
 }
 
 /** Version gratuite : un appareil de chaque sorte (un iPhone, un Android, un
@@ -127,7 +130,7 @@ export class DeviceStore {
     if (forget) fs.rmSync(`${this.file}.bak`, { force: true })
   }
 
-  create(instanceId?: string): Device {
+  create(instanceId?: string, reopenOf?: string): Device {
     const d: Device = {
       id: randomToken(9),
       name: 'Nouvel appareil',
@@ -136,6 +139,7 @@ export class DeviceStore {
       status: 'pending',
       createdAt: new Date().toISOString(),
       instanceId,
+      ...(reopenOf ? { reopenOf } : {}),
     }
     this.devices.set(d.id, d)
     this.save()
@@ -309,6 +313,17 @@ export class DeviceStore {
         sameIp(o.id)
     )
     return found.length === 1 && !found[0]!.pendingKeyB64 ? found[0] : undefined
+  }
+
+  /** Code « Ouvrir sur iPhone » scanné : la fiche à rendre à ce téléphone.
+   *  Scanné par un autre (autre système, autre écran) : undefined, c'est un
+   *  appareil de plus, comme avec un code normal. */
+  reopened(id: string): Device | undefined {
+    const d = this.devices.get(id)
+    const o = d?.reopenOf ? this.devices.get(d.reopenOf) : undefined
+    if (!d || !o || o.id === id || o.link || o.status === 'pending' || o.platform !== d.platform) return undefined
+    const screen = (hw: string | undefined) => hw?.split('|')[0]
+    return o.hw && d.hw && screen(o.hw) !== screen(d.hw) ? undefined : o
   }
 
   /** L'icône a repris la fiche `keepId` de son téléphone : la sienne part, et

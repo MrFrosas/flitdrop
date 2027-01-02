@@ -251,3 +251,47 @@ describe('icône de l’écran d’accueil d’un iPhone', () => {
     expect((await hi(safari.id, k, true)).sameAs).toBeUndefined()
   })
 })
+
+describe('« Ouvrir Flitdrop sur iPhone » : la page rouverte avec le code de l’ordinateur', () => {
+  const raw = async (id: string, key: Uint8Array, extra: Record<string, unknown>) => {
+    const aad = (p: string) => `wd1|${id}|${p}`
+    const r = await fetch(base + '/api/phone/hello', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-wd-device': id },
+      body: JSON.stringify({ p: sealJSON(key, { deviceLabel: 'iPhone', platform: 'iphone', hw: '402x874@3|26.1', ...extra, ts: Date.now(), jti: randomToken(9) }, aad('hello')) }),
+    })
+    return openJSON<{ newKey?: string; sameAs?: { id: string; key: string } }>(key, ((await r.json()) as { p: string }).p, aad('hello:res'))
+  }
+  const again = async (of: string) => {
+    const { url } = (await (await admin('/pair/new', { again: of })).json()) as { url: string }
+    const [id, k] = (url.split('#')[1] as string).split('.') as [string, string]
+    return { id, key: b64u.dec(k) }
+  }
+  const ids = async () => (await devicesNow()).filter((d) => (d as { status?: string }).status !== 'pending').map((d) => d.id)
+
+  it('le téléphone reprend sa fiche, et son icône marche toujours', async () => {
+    const a = await newPairing()
+    const aKey = b64u.dec((await raw(a.id, a.key, { icon: false })).newKey!)
+    await raw(a.id, aKey, { icon: true })
+    const before = await ids()
+
+    const b = await again(a.id)
+    const got = (await raw(b.id, b.key, { icon: false })).sameAs!
+    expect(got.id).toBe(a.id)
+    await raw(got.id, b64u.dec(got.key), { icon: false })
+    expect(await ids()).toEqual(before)
+    // l'icône d'avant, avec sa clé d'avant
+    await raw(a.id, aKey, { icon: true })
+    expect(await ids()).toEqual(before)
+  })
+
+  it('un autre modèle qui scanne ce code ne prend pas la fiche du premier', async () => {
+    const a = await newPairing()
+    await raw(a.id, a.key, { icon: false })
+    const b = await again(a.id)
+    expect((await raw(b.id, b.key, { icon: false, hw: '440x956@3|26.1' })).sameAs).toBeUndefined()
+    const c = await again(a.id)
+    expect((await raw(c.id, c.key, { icon: false, platform: 'android' })).sameAs).toBeUndefined()
+    expect(await ids()).toEqual(expect.arrayContaining([a.id, b.id, c.id]))
+  })
+})

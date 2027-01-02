@@ -236,6 +236,9 @@ body:not([data-view='home']) .cards { display: none; }
 .listtitle, .day { font: 600 15px/20px var(--font); margin: 0 4px 10px; }
 /* un fichier tenu au-dessus de la fenêtre : toute la page dit « lâche ici » */
 body.dragging .sendbar { opacity: 0.35; }
+.reopen { display: flex; align-items: center; gap: 8px; margin: 10px auto 0; padding: 8px 14px; border: 0; border-radius: 99px; background: none; color: var(--accent-text); font: 600 14px/20px var(--font); cursor: pointer; }
+.reopen:hover { background: color-mix(in srgb, var(--accent) 9%, transparent); }
+.reopen svg { width: 18px; height: 18px; flex: none; }
 body.dragging .home-hint { color: var(--accent-text); font-weight: 600; }
 
 .first { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; text-align: center; padding: 8px 20px 24px; }
