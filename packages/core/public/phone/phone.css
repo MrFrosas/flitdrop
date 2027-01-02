@@ -98,13 +98,9 @@ html[data-os='android'] .modal-card, html[data-os='android'] .iconbtn { backdrop
 .brand-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--blue); box-shadow: 0 0 0 4px color-mix(in srgb, var(--blue) 18%, transparent); }
 .brand-dot.off { background: var(--danger); box-shadow: 0 0 0 4px color-mix(in srgb, var(--danger) 18%, transparent); }
 
-.scan-art { position: relative; width: 168px; height: 168px; margin: 6px auto; }
-.ring { position: absolute; inset: 0; border: 1.5px solid color-mix(in srgb, var(--blue) 40%, transparent); border-radius: 50%; animation: sonar 3s ease-out infinite; }
-.ring.r2 { animation-delay: 1s; }
-.ring.r3 { animation-delay: 2s; }
-@keyframes sonar { 0% { transform: scale(0.3); opacity: 0.85; } 100% { transform: scale(1.04); opacity: 0; } }
-.core { position: absolute; left: 50%; top: 50%; width: 20px; height: 20px; margin: -10px; border-radius: 50%; background: var(--blue); box-shadow: 0 0 24px color-mix(in srgb, var(--blue) 60%, transparent); }
-@media (prefers-reduced-motion: reduce) { .ring { animation: none; opacity: 0.3; transform: scale(0.7); } }
+.scan-art { display: flex; align-items: flex-end; justify-content: center; height: 150px; margin: 6px auto; }
+.scan-art img { width: 150px; height: 150px; object-fit: contain; filter: drop-shadow(0 12px 14px rgba(13, 27, 62, 0.28)); }
+.scan-art img + img { width: 104px; height: 104px; margin-left: -22px; }
 
 h1 { font-weight: 700; font-size: 27px; line-height: 1.2; letter-spacing: -0.02em; text-wrap: balance; }
 .lead { color: var(--muted); font-size: 16px; max-width: 32ch; margin: 0 auto; }
@@ -177,7 +173,6 @@ html[data-os='android'] .tab.active { box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2); 
 html[data-os='android'] .bigsend > svg { border-radius: 16px; background: color-mix(in srgb, var(--blue) 16%, transparent); }
 .bigsend b { font-weight: 650; font-size: 19px; letter-spacing: -0.02em; }
 .bigsend small { color: var(--muted); font-size: 14px; max-width: 30ch; }
-.bigsend-halo { position: absolute; left: 50%; top: 34px; width: 92px; height: 92px; margin-left: -46px; border-radius: 22px; border: 1.5px solid color-mix(in srgb, var(--blue) 34%, transparent); animation: sonar 2.6s ease-out infinite; pointer-events: none; }
 
 .send-summary { font-size: 14px; color: var(--muted); text-align: center; }
 .send-summary b { color: var(--blue); }

@@ -1,5 +1,5 @@
 import { looksLikeCode, query, type Doc, type Sort } from './search.js'
-import { burst, calm, endFlow, play, puff, setMotion, setSounds, startFlow, type Flow } from './stage.js'
+import { calm, fly, play, setMotion, setSounds } from './stage.js'
 import { t as tr, sayMac, tp, rtf, fmtBytes, resolveLang, langFrom, type Lang } from '../i18n.js'
 import { applyI18n } from '../i18n-dom.js'
 import { pairCodeState, firewallCheckDue, addVisibleMs, firewallStepKeys } from './onboarding.js'
@@ -258,7 +258,6 @@ function switchView(view: string) {
   $('viewTitle').textContent = t(VIEW_KEYS[view] ?? 'nav.home')
   $('viewSub').classList.toggle('hidden', view !== 'settings')
   document.querySelector('.main')?.scrollTo({ top: 0 })
-  if (view === 'home') followThread()
 }
 
 /** La pastille glisse sous l'onglet choisi : elle s'étire vers lui, puis se
@@ -314,51 +313,6 @@ function glideTo(view: string) {
   vt.finished.catch(() => {})
 }
 
-// ---------- le fil ----------
-
-// Un trait de lumière va de la zone d'envoi à l'appareil choisi. Il se balance
-// vers le nouveau quand on change, puis s'arrête : rien ne tourne au repos.
-const thread = { x: 0, y: 0, vx: 0, set: false, until: 0, raf: 0, last: 0 }
-function threadEnd(): { x: number; y: number; cx: number; cy: number } | null {
-  const tile = document.querySelector<HTMLElement>('.tile.on')
-  const comp = $('composer')
-  const box = $('tiles')
-  if (!tile || !comp.offsetWidth) return null
-  return { x: box.offsetLeft + tile.offsetLeft + tile.offsetWidth / 2, y: box.offsetTop + tile.offsetTop + tile.offsetHeight + 2, cx: comp.offsetLeft + comp.offsetWidth / 2, cy: comp.offsetTop }
-}
-function drawThread(e: { cx: number; cy: number }) {
-  const gap = e.cy - thread.y
-  const d = `M${e.cx.toFixed(1)} ${e.cy.toFixed(1)}C${e.cx.toFixed(1)} ${(e.cy - gap * 0.85).toFixed(1)} ${(thread.x - thread.vx * 0.05).toFixed(1)} ${(thread.y + gap * 0.85).toFixed(1)} ${thread.x.toFixed(1)} ${thread.y.toFixed(1)}`
-  for (const p of document.querySelectorAll('#thread path')) p.setAttribute('d', d)
-}
-function followThread() {
-  const e = threadEnd()
-  if (!e) return void (thread.set = false)
-  if (!thread.set || calm() || document.hidden) {
-    Object.assign(thread, { x: e.x, y: e.y, vx: 0, set: true })
-    return drawThread(e)
-  }
-  // déjà au bon endroit : rien à dessiner
-  if (!thread.raf && Math.abs(e.x - thread.x) < 0.5 && Math.abs(e.y - thread.y) < 0.5) return drawThread(e)
-  thread.until = performance.now() + 900
-  if (thread.raf) return
-  thread.last = performance.now()
-  const step = (now: number) => {
-    thread.raf = 0
-    const to = threadEnd()
-    if (!to) return
-    const dt = Math.min(0.032, (now - thread.last) / 1000)
-    thread.last = now
-    thread.vx += ((to.x - thread.x) * 260 - thread.vx * 20) * dt
-    thread.x += thread.vx * dt
-    thread.y += (to.y - thread.y) * Math.min(1, dt * 14)
-    if (now > thread.until) Object.assign(thread, { x: to.x, y: to.y, vx: 0 })
-    else thread.raf = requestAnimationFrame(step)
-    drawThread(to)
-  }
-  thread.raf = requestAnimationFrame(step)
-}
-
 const svg = (d: string) =>
   `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`
 const ICON = {
@@ -390,8 +344,8 @@ function deviceArt(look: Look, tablet = false): string {
 
 const isOnline = (d: DevicePub): boolean => !!d.lastSeenAt && Date.now() - Date.parse(d.lastSeenAt) < (d.computer ? 90_000 : 30_000)
 
-// transferts en cours vers ou depuis un appareil : anneau sous l'objet et
-// courant de lumière entre lui et cet ordinateur (le bouton d'envoi)
+// envois en cours vers un appareil : une barre sous son nom (une réception a
+// déjà la sienne, dans sa ligne)
 const tileBusy = new Map<string, { pct: number; until: ReturnType<typeof setTimeout> }>()
 const tileOf = (id: string) => document.querySelector<HTMLElement>(`.tile[data-id="${CSS.escape(id)}"]`)
 const rectOf = (el: Element | null | undefined): DOMRect | undefined => {
@@ -399,12 +353,6 @@ const rectOf = (el: Element | null | undefined): DOMRect | undefined => {
   return b && b.width > 0 ? b : undefined
 }
 const objRect = (id: string) => rectOf(tileOf(id)?.querySelector('.obj'))
-/** d'où part (et où arrive) ce qui passe par cet ordinateur : le pied du fil */
-const hereRect = () => {
-  const b = rectOf($('composer'))
-  return b && new DOMRect(b.left + b.width / 2 - 24, b.top - 8, 48, 24)
-}
-const passing = () => $('homeMain').classList.toggle('passing', tileBusy.size > 0)
 function showBusy(id: string) {
   const el = tileOf(id)
   const b = tileBusy.get(id)
@@ -415,50 +363,60 @@ function showBusy(id: string) {
   const d = state?.devices.find((x) => x.id === id)
   if (st && d) st.textContent = b ? t('home.pct', { pct: Math.round(b.pct) }) : d.paused ? t('home.paused') : isOnline(d) ? t('radar.online') : rel(d.lastSeenAt)
 }
-function setBusy(id: string | undefined, bytes: number, size: number, dir: 'in' | 'out') {
+function setBusy(id: string | undefined, bytes: number, size: number) {
   if (!id || !(size > 0)) return
   clearTimeout(tileBusy.get(id)?.until)
   tileBusy.set(id, { pct: Math.min(100, (bytes / size) * 100), until: setTimeout(() => endBusy(id, false), 15_000) })
-  startFlow(id, dir === 'out' ? { from: hereRect, to: () => objRect(id) } : { from: () => objRect(id), to: hereRect })
   showBusy(id)
-  passing()
 }
-function bounce(id: string) {
+function replay(id: string, cls: string) {
   const el = tileOf(id)
   if (!el) return
-  el.classList.remove('hit')
+  el.classList.remove(cls)
   void el.offsetWidth
-  el.classList.add('hit')
+  el.classList.add(cls)
 }
-/** `arrived` : où la gerbe éclate, chez lui ou ici. */
-function endBusy(id: string | undefined, ok: boolean, arrived: 'there' | 'here' = 'there') {
+/** `there` : c'est bien arrivé chez lui, une coche le dit. */
+function endBusy(id: string | undefined, there: boolean) {
   if (!id) return
   const b = tileBusy.get(id)
   if (b) clearTimeout(b.until)
   tileBusy.delete(id)
-  endFlow(id)
   showBusy(id)
-  passing()
-  if (!ok) return
-  if (arrived === 'there') {
-    burst(objRect(id))
-    bounce(id)
-  } else burst(hereRect())
+  if (there) replay(id, 'got')
 }
 const idByName = (name?: string) => activeDevices().find((d) => d.name === name)?.id
 
-/** Départ : une volée de lumière du geste vers l'appareil choisi. */
-function flitTo(from: HTMLElement | { x: number; y: number }) {
+const artOf = (cls: string): HTMLImageElement => {
+  const img = new Image()
+  img.src = `/assets/art/f-${cls}.webp`
+  return img
+}
+/** Ce qui s'envole pour un fichier : la photo elle-même, sinon l'objet 3D. */
+function flyerOf(f: File): HTMLImageElement {
+  if (!/^image\/(jpeg|png|webp|gif|avif)$/.test(f.type) || f.size > 15e6) return artOf(fileKind(f.name).cls)
+  const img = new Image()
+  const url = URL.createObjectURL(f)
+  img.className = 'pic'
+  img.src = url
+  img.onload = () => URL.revokeObjectURL(url)
+  img.onerror = () => {
+    URL.revokeObjectURL(url)
+    img.onerror = null
+    img.className = ''
+    img.src = '/assets/art/f-photo.webp'
+  }
+  return img
+}
+
+/** Départ : ce qu'on envoie va du geste jusqu'à l'appareil choisi. */
+function flitTo(from: HTMLElement | { x: number; y: number }, what: HTMLImageElement[]) {
   const tile = document.querySelector<HTMLElement>('.tile.on') ?? document.querySelector<HTMLElement>('.tile[data-id]')
   const id = tile?.dataset.id
   if (!id) return
-  const flow: Flow = { from: () => (from instanceof HTMLElement ? rectOf(from) : new DOMRect(from.x - 20, from.y - 20, 40, 40)), to: () => objRect(id) }
   void play('send')
-  puff(flow, 34)
-  setTimeout(() => {
-    burst(objRect(id))
-    bounce(id)
-  }, 620)
+  const start = from instanceof HTMLElement ? rectOf(from) : new DOMRect(from.x - 1, from.y - 1, 2, 2)
+  what.slice(0, 3).forEach((img, i) => fly(img, start, objRect(id), 26, i * 110, () => replay(id, 'hit')))
 }
 
 let tilesKey = ''
@@ -489,8 +447,7 @@ function renderDevices() {
       pick.type = 'button'
       pick.className = 'pick'
       pick.setAttribute('role', 'radio')
-      // anneau : ellipse dessinée depuis le haut, longueur ramenée à 100
-      pick.innerHTML = `<span class="obj"><svg class="ring" viewBox="0 0 200 64" aria-hidden="true"><ellipse cx="100" cy="32" rx="94" ry="27"/><path class="bar" fill="none" stroke-width="5" pathLength="100" d="M100 5a94 27 0 1 1 0 54a94 27 0 1 1 0-54"/></svg>${art}</span>`
+      pick.innerHTML = `<span class="obj">${art}<i class="tick" aria-hidden="true"></i></span>`
       const b = document.createElement('b')
       b.textContent = name
       const st = document.createElement('span')
@@ -502,7 +459,6 @@ function renderDevices() {
         if (sendChoice !== id) void play('tick')
         sendChoice = id
         renderDevices()
-        followThread()
       }
       el.append(pick)
       if (more) {
@@ -541,7 +497,9 @@ function renderDevices() {
   }
   // rien encore reçu de ce téléphone : la ligne d'aide dit le premier geste
   $('homeHint').textContent = t(state.config.firstTransferDone === false && activePhones().length > 0 ? 'guide.title' : 'home.hint')
-  followThread()
+  // la zone d'envoi dit à qui elle parle
+  const who = to === 'all' ? undefined : active.find((d) => d.id === to)?.name
+  ;($('outText') as unknown as HTMLTextAreaElement).placeholder = who ? t('home.phTo', { name: who }) : t('home.phAll')
 }
 
 /** Famille d'un fichier d'après son extension : vignette et filtres. */
@@ -1513,21 +1471,28 @@ async function chooseTelemetry(choice: 'full' | 'basic_only' | 'none', where: 'w
 function feedCardBase(): HTMLLIElement {
   const li = document.createElement('li')
   li.className = 'fcard'
-  $('feedBox').classList.remove('hidden')
+  const box = $('feedBox')
   const list = $('feedList')
+  const moved = ['tiles', 'composer', 'homeHint'].map($)
+  const before = box.classList.contains('hidden') ? moved[1]!.getBoundingClientRect().top : undefined
+  box.classList.remove('hidden')
   list.prepend(li)
+  // la première ligne fait remonter la page : elle glisse au lieu de sauter
+  const dy = before === undefined ? 0 : before - moved[1]!.getBoundingClientRect().top
+  if (dy && !calm()) for (const el of moved) el.animate([{ transform: `translateY(${dy}px)` }, { transform: 'none' }], { duration: 480, easing: 'cubic-bezier(0.3, 0, 0.1, 1)' })
   while (list.children.length > 6) list.lastChild?.remove()
   return li
 }
 
 function feedTransferStart(d: { id: string; name: string; size: number; deviceName: string }) {
   const li = feedCardBase()
-  const head = document.createElement('div')
-  head.className = 'fhead'
+  // la même ligne qu'à l'arrivée : rien ne saute quand le fichier est là
+  const icon = fileBadge(d.name)
+  const text = document.createElement('div')
+  text.className = 'ftexts'
   const name = document.createElement('div')
   name.className = 'fname'
   name.textContent = d.name
-  head.appendChild(name)
   const sub = document.createElement('div')
   sub.className = 'fsub'
   sub.textContent = t('feed.receiving', { name: d.deviceName })
@@ -1535,8 +1500,19 @@ function feedTransferStart(d: { id: string; name: string; size: number; deviceNa
   bar.className = 'fbar'
   const fill = document.createElement('span')
   bar.appendChild(fill)
-  li.append(head, sub, bar)
+  text.append(name, sub, bar)
+  const row = document.createElement('div')
+  row.className = 'frow'
+  row.append(icon, text)
+  li.append(row)
   progressCards.set(d.id, { li, bar: fill, sub, meter: new SpeedMeter() })
+  // le fichier sort de l'appareil et vient prendre sa place dans la ligne. La
+  // place se lit après les lignes du même lot, qui la décalent.
+  const from = idByName(d.deviceName)
+  if (currentView !== 'home' || !from) return
+  const rank = $('feedList').querySelectorAll('.coming').length
+  li.classList.add('coming', 'flown')
+  setTimeout(() => fly(artOf(fileKind(d.name).cls), objRect(from), rectOf(icon), 48, 0, () => li.classList.remove('coming')), 60 + Math.min(rank, 5) * 130)
 }
 
 function feedTransferDone(d: { id: string; historyId?: string; name: string; size: number; deviceName: string }) {
@@ -1624,10 +1600,7 @@ function connectWS() {
         void refresh().then(() => {
           if (!pid || currentView !== 'home') return
           // la fenêtre d'ajout s'efface d'abord, puis l'appareil éclot
-          setTimeout(() => {
-            burst(objRect(pid))
-            bounce(pid)
-          }, (data as { computer?: boolean }).computer ? 500 : 1900)
+          setTimeout(() => replay(pid, 'got'), (data as { computer?: boolean }).computer ? 500 : 1900)
         })
         break
       }
@@ -1643,8 +1616,6 @@ function connectWS() {
         feedTransferStart(data as { id: string; name: string; size: number; deviceName: string })
         break
       case 'transfer-progress': {
-        const pd = data as { deviceId?: string; bytes: number; size: number }
-        setBusy(pd.deviceId, pd.bytes, pd.size, 'in')
         const card = progressCards.get((data as { id: string }).id)
         if (card) {
           const { bytes, size } = data as { bytes: number; size: number }
@@ -1657,7 +1628,6 @@ function connectWS() {
         break
       }
       case 'transfer-done':
-        endBusy(idByName((data as { deviceName?: string }).deviceName), true, 'here')
         void play('receive')
         feedTransferDone(data as { id: string; name: string; size: number; deviceName: string })
         void refresh()
@@ -1700,7 +1670,7 @@ function connectWS() {
         clearTimeout(outboxProgressEnd.get(d.itemId))
         outboxProgressEnd.delete(d.itemId)
         if (d.ended) endBusy(idByName(d.deviceName), false)
-        else setBusy(idByName(d.deviceName), d.bytes, d.size, 'out')
+        else setBusy(idByName(d.deviceName), d.bytes, d.size)
         if (d.ended) {
           // téléchargement interrompu : la ligne redevient normale tout de suite
           if (outboxProgress.delete(d.itemId)) renderOutbox()
@@ -1746,14 +1716,15 @@ function connectWS() {
       // vers un autre ordinateur
       case 'peer-progress': {
         const d = data as { deviceId: string; bytes: number; size: number }
-        setBusy(d.deviceId, d.bytes, d.size, 'out')
+        setBusy(d.deviceId, d.bytes, d.size)
         break
       }
       case 'peer-sent': {
         const d = data as { deviceId: string; name: string; deviceName: string }
         endBusy(d.deviceId, true)
         void play('copy')
-        toast(t('toast.sentTo', { name: d.deviceName }), d.name)
+        // l'appareil sous les yeux porte déjà la coche
+        if (currentView !== 'home' || document.hidden) toast(t('toast.sentTo', { name: d.deviceName }), d.name)
         void refresh()
         break
       }
@@ -2063,7 +2034,6 @@ function initUI() {
     if (e.target === $('lookStage')) closeLook()
   }
   new ResizeObserver(() => placePill(false)).observe(document.querySelector('.tabs')!)
-  new ResizeObserver(() => followThread()).observe($('homeMain'))
   $('btnPairCancel').onclick = () => {
     closePairModal()
     void refresh()
@@ -2166,7 +2136,7 @@ function initUI() {
   $('btnFiles').onclick = () => fileInput.click()
   fileInput.onchange = () => {
     if (fileInput.files?.length) {
-      flitTo($('btnFiles'))
+      flitTo($('btnFiles'), [...fileInput.files].slice(0, 3).map(flyerOf))
       void sendFiles([...fileInput.files], [])
     }
     fileInput.value = ''
@@ -2210,7 +2180,7 @@ function initUI() {
     if (id) sendChoice = id
     renderDevices()
     const folders = [...e.dataTransfer.items].map((i) => i.webkitGetAsEntry?.()).filter((x) => x?.isDirectory).map((x) => x!.name)
-    flitTo({ x: e.clientX, y: e.clientY })
+    flitTo({ x: e.clientX, y: e.clientY }, [...e.dataTransfer.files].slice(0, 3).map((f) => (folders.includes(f.name) ? artOf('zip') : flyerOf(f))))
     void sendFiles([...e.dataTransfer.files], folders)
   })
 
@@ -2225,7 +2195,7 @@ function initUI() {
     const name = sendTargetName()
     if (!text || !name) return
     sendBtn.disabled = true
-    flitTo(sendBtn)
+    flitTo(sendBtn, [artOf(isLink(text) ? 'link' : 'text')])
     try {
       await postJSON('/outbox/text', { text, to: sendTarget() })
       ta.value = ''
@@ -2241,7 +2211,7 @@ function initUI() {
     if (!name) return
     try {
       const r = (await postJSON('/clipboard/push', { to: sendTarget() })) as { preview?: string }
-      flitTo($('btnPushClip'))
+      flitTo($('btnPushClip'), [artOf(isLink(r.preview ?? '') ? 'link' : 'text')])
       toast(t('toast.sentTo', { name }), r.preview)
       void refresh()
     } catch (e) {
@@ -2574,7 +2544,6 @@ function renderProCard() {
   if (kind === 'success' && !thanked && document.visibilityState === 'visible') {
     thanked = true
     void play('linked')
-    setTimeout(() => burst(rectOf(document.querySelector('.pro-hero img'))), 500)
   }
   // dans la fiche ouverte, la suite de l'achat remplace l'offre ; ailleurs, la
   // carte se pose en haut des appareils

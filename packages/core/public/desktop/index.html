@@ -103,12 +103,10 @@
         <button class="btn primary big" id="btnPair2" data-i18n="header.add">Ajouter un appareil</button>
       </div>
       <div id="homeMain" class="home-main">
-        <!-- le fil : de cet ordinateur à l'appareil choisi -->
-        <svg class="thread" id="thread" aria-hidden="true"><defs><linearGradient id="threadInk" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="var(--accent)"/><stop offset="1" stop-color="var(--spark)"/></linearGradient></defs><path class="thread-glow"/><path class="thread-line" stroke="url(#threadInk)"/></svg>
         <div class="tiles" id="tiles" role="radiogroup" data-i18n-aria="home.title"></div>
         <div class="composer" id="composer">
           <div class="composer-in">
-            <textarea id="outText" rows="1" data-i18n-ph="home.ph" data-i18n-aria="home.ph" placeholder="Écris ou colle un texte, un lien…"></textarea>
+            <textarea id="outText" rows="1" data-i18n-aria="home.ph" placeholder="Écris ou colle un texte, un lien…"></textarea>
             <div class="composer-row">
               <button class="btn" id="btnFiles" data-i18n-title="home.files"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span data-i18n="home.filesShort">Fichiers</span></button>
               <button class="btn" id="btnPushClip" data-i18n-title="home.clip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5.5" y="5" width="13" height="15.5" rx="2.5"/><path d="M9.5 5a2.5 2.5 0 0 1 5 0"/></svg><span data-i18n="home.clipShort">Ce que j’ai copié</span></button>
@@ -287,7 +285,6 @@
   <!-- Bienvenue : une image qui montre, une phrase, un bouton -->
   <div class="welcome hidden" id="welcomeModal" role="dialog" aria-modal="true" aria-labelledby="welcomeTitle">
     <div class="welcome-scene" id="welcomeScene" aria-hidden="true">
-      <svg viewBox="0 0 640 300" class="welcome-thread"><path d="M300 214C370 262 460 262 506 206"/></svg>
       <img class="w-pc" src="/assets/art/windows.webp" alt=""><img class="w-phone" src="/assets/art/ios.webp" alt="">
       <img class="w-fly f1" src="/assets/art/f-photo.webp" alt=""><img class="w-fly f2" src="/assets/art/f-video.webp" alt=""><img class="w-fly f3" src="/assets/art/f-pdf.webp" alt="">
     </div>
@@ -374,7 +371,7 @@
   </div>
 
   <div id="toasts" aria-live="polite"></div>
-  <canvas id="fx" aria-hidden="true"></canvas>
+  <div id="fx" aria-hidden="true"></div>
   <script src="app.js"></script>
 </body>
 </html>
