@@ -79,6 +79,17 @@ struct HomeView: View {
         .sheet(isPresented: $settings) { SettingsView() }
         .sheet(isPresented: $all) { ReceivedView() }
         #if DEBUG
+        .task {
+            // photos de la fiche App Store
+            if UserDefaults.standard.bool(forKey: "essaiRecus") { try? await Task.sleep(for: .seconds(1)); all = true }
+            if let f = UserDefaults.standard.string(forKey: "essaiPartager") {
+                try? await Task.sleep(for: .seconds(1))
+                let w = UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow }.first
+                let v = UIActivityViewController(activityItems: [URL(fileURLWithPath: f)], applicationActivities: nil)
+                v.popoverPresentationController?.sourceView = w
+                w?.rootViewController?.present(v, animated: false)
+            }
+        }
         .task { if let f = UserDefaults.standard.string(forKey: "essaiEnvoyer") { send(urls: f.split(separator: "|").map { URL(fileURLWithPath: String($0)) }) } }
         #endif
         .onAppear { if !pcs.contains(where: { $0.id == current }) { current = pcs[0].id } }
