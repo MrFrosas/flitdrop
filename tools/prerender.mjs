@@ -15,7 +15,8 @@
  * Run after editing content or translations:  node tools/prerender.mjs
  * Commit the generated /<lang>/ files (Cloudflare Pages serves site/ raw).
  */
-import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, existsSync, readdirSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { dirname, resolve, relative } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -270,6 +271,31 @@ for (const page of PAGES) {
   }
 }
 console.log('done:', generated, 'localized page(s)');
+
+// Version des fichiers communs : les navigateurs gardent /home.css, /js/... plusieurs heures.
+// Sans version, une nouvelle page s'affiche avec l'ancien style (arrivé le 2 janvier 2027).
+// L'empreinte du contenu dans l'adresse lie chaque page à SES fichiers.
+{
+  const stamps = new Map();
+  const stamp = (path) => {
+    if (!stamps.has(path)) {
+      const file = resolve(SITE, '.' + path);
+      stamps.set(path, existsSync(file) ? createHash('sha256').update(readFileSync(file)).digest('hex').slice(0, 10) : null);
+    }
+    return stamps.get(path);
+  };
+  let pages = 0;
+  for (const name of readdirSync(SITE, { recursive: true })) {
+    if (!name.endsWith('.html')) continue;
+    const file = resolve(SITE, name);
+    const html = readFileSync(file, 'utf8');
+    const next = html.replace(/(\s(?:href|src)=")(\/(?:js\/[\w.-]+\.js|vendor\/[\w./-]+\.(?:css|js)|[\w-]+\.css))(?:\?v=[0-9a-f]+)?"/g,
+      (m, pre, path) => (stamp(path) ? `${pre}${path}?v=${stamp(path)}"` : m));
+    if (next !== html) writeFileSync(file, next);
+    pages++;
+  }
+  console.log('versions:', stamps.size, 'fichiers communs,', pages, 'pages');
+}
 
 // sitemap.xml : <lastmod> réel par URL (il restait figé au jour du lancement).
 {

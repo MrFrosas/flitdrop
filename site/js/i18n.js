@@ -45,10 +45,13 @@
   function apply(root) {
     root = root || document;
     root.querySelectorAll('[data-i18n]').forEach(function (el) {
-      el.textContent = t(el.getAttribute('data-i18n'));
+      // texte inconnu : on garde celui de la page, jamais le nom de la clé
+      var k = el.getAttribute('data-i18n'), v = t(k);
+      if (v !== k) el.textContent = v;
     });
     root.querySelectorAll('[data-i18n-html]').forEach(function (el) {
-      el.innerHTML = t(el.getAttribute('data-i18n-html'));
+      var k = el.getAttribute('data-i18n-html'), v = t(k);
+      if (v !== k) el.innerHTML = v;
     });
     root.querySelectorAll('[data-i18n-aria]').forEach(function (el) {
       el.setAttribute('aria-label', t(el.getAttribute('data-i18n-aria')));

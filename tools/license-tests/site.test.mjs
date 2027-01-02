@@ -4,7 +4,8 @@
 //   node --test tools/license-tests/*.test.mjs
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+import { readFileSync, readdirSync } from 'node:fs'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import vm from 'node:vm'
@@ -103,7 +104,7 @@ test('pro.js : rien n’est retiré pendant la redirection vers la page traduite
 
 test('pages /pro : pro.js chargé avant analytics.js, sans prix barré, Paddle seulement au clic', () => {
   for (const page of ['site/pro.html', 'site/fr/pro.html', 'site/de/pro.html']) {
-    const html = read(page)
+    const html = read(page).replace(/\?v=[0-9a-f]+"/g, '"')
     const pro = html.indexOf('<script src="/js/pro.js"></script>')
     const analytics = html.indexOf('<script async src="/js/analytics.js"></script>')
     assert.ok(pro > 0 && analytics > pro, `${page} : pro.js synchrone, avant analytics.js`)
@@ -182,7 +183,7 @@ test('page /refund : fonction de rétractation en tête, trois champs, sans moti
     assert.ok(!/textarea|reason|motif/i.test(form[0]), `${page} : aucun motif demandé`)
     assert.ok(html.indexOf('id="withdrawOpen"') < html.indexOf('<h2'), `${page} : en tête de page`)
     assert.ok(html.includes('href="https://paddle.net"') && html.includes('id="refundMail"'), `${page} : Paddle et e-mail restent proposés`)
-    assert.ok(html.includes('<script defer src="/js/withdraw.js"></script>'))
+    assert.match(html, /<script defer src="\/js\/withdraw\.js\?v=[0-9a-f]+"><\/script>/)
   }
   const fr = read('site/fr/refund.html')
   for (const label of ['Renoncer au contrat ici', 'Nom et prénom', "Adresse e-mail utilisée pour l'achat (l'accusé de réception y sera envoyé)", "Numéro de commande ou date d'achat (sur le reçu Paddle)", 'Confirmer la rétractation', 'Ou renoncer chez Paddle (paddle.net)']) {
@@ -194,4 +195,16 @@ test('page /refund : fonction de rétractation en tête, trois champs, sans moti
   }
   // le CSP général autorise l'appel (même domaine)
   assert.match(read('site/_headers'), /\/\*\n[\s\S]*connect-src 'self'/)
+})
+
+test('toutes les pages : les fichiers communs portent l\'empreinte de leur contenu actuel', () => {
+  // sinon un visiteur récent voit la nouvelle page avec l'ancien style, gardé des heures par son navigateur
+  const pages = readdirSync(join(ROOT, 'site'), { recursive: true }).filter((f) => f.endsWith('.html'))
+  assert.ok(pages.length > 70)
+  for (const page of pages) {
+    for (const [, path, v] of read('site/' + page).matchAll(/\s(?:href|src)="(\/(?:js\/[\w.-]+\.js|[\w-]+\.css))(?:\?v=([0-9a-f]+))?"/g)) {
+      const now = createHash('sha256').update(readFileSync(join(ROOT, 'site' + path))).digest('hex').slice(0, 10)
+      assert.equal(v, now, `${page} : ${path} (relancer node tools/prerender.mjs)`)
+    }
+  }
 })

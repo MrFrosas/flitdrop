@@ -31,14 +31,14 @@
 
 /* ---------- haut de page ---------- */
 .top { position: relative; overflow: clip; text-align: center; padding-top: clamp(104px, 14vh, 150px);
-  background: linear-gradient(#071a7d 0, #0d3de0 300px, #2f86ff 520px, #0a3df0 760px, #0a2fb8 72%, var(--night) 100%); }
+  background: linear-gradient(#071a7d 0, #0d3de0 300px, #2f86ff 520px, #0a3df0 760px, #0a2fb8 100%); border-radius: 0 0 48px 48px; padding-bottom: clamp(56px, 9vh, 96px); }
 .top-copy { position: relative; z-index: 3; max-width: 1080px; margin: 0 auto; padding: 0 20px; }
 .top-title { font-size: clamp(42px, min(7vw, 11.4vh), 96px); font-weight: 700; letter-spacing: -0.045em; line-height: 0.96; color: #fff; text-wrap: balance; margin-bottom: 20px; }
 .top-title em { color: #8fe2ff; }
 .top-lead { font-size: clamp(18px, 1.9vw, 23px); color: #e3ecff; line-height: 1.4; max-width: 70ch; margin: 0 auto 26px; text-wrap: balance; }
 .top-cta { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-bottom: 16px; }
 .top-trust { color: #d3e1ff; font-size: 14.5px; }
-.land { position: absolute; z-index: 1; left: 50%; top: clamp(270px, 38vh, 420px); width: max(130vw, 1240px); aspect-ratio: 2400 / 1350; transform: translateX(-50%); -webkit-mask: linear-gradient(#000 62%, transparent 98%); mask: linear-gradient(#000 62%, transparent 98%); }
+.land { position: absolute; z-index: 1; left: 50%; top: clamp(270px, 38vh, 420px); width: max(130vw, 1240px); aspect-ratio: 2400 / 1350; transform: translateX(-50%); -webkit-mask: linear-gradient(#000 78%, transparent); mask: linear-gradient(#000 78%, transparent); }
 .land-img { display: block; width: 100%; height: 100%; }
 .land-fil { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
 .top-app { position: relative; z-index: 2; width: min(960px, 72vw); margin: clamp(34px, 6vh, 64px) auto 0; }
@@ -93,7 +93,7 @@
 }
 
 /* ---------- les pièces : chacune glisse par-dessus la précédente ---------- */
-.rooms { position: relative; }
+.rooms { position: relative; overflow: clip; border-radius: 48px; }
 .room { position: sticky; top: 0; overflow: hidden; height: 100vh; height: 100svh; min-height: 620px; border-radius: 48px 48px 0 0; isolation: isolate; box-shadow: 0 -30px 70px -20px rgba(0, 0, 20, 0.55); }
 .r-mint { background: linear-gradient(#01332f, #067a66 46%); --deep: 1, 51, 47; --hi: #7dffd2; }
 .r-rose { background: linear-gradient(#4d0233, #c81872 46%); --deep: 77, 2, 51; --hi: #ffb5da; }
@@ -116,7 +116,8 @@
 .sec-send { position: relative; max-width: none; padding-inline: 0; background: var(--night); }
 .sec-send > .pair { max-width: 1260px; margin-inline: auto; padding-inline: clamp(20px, 3.4vw, 40px); }
 .sec-send > .big, .sec-send > .sub { padding-inline: 20px; }
-.belt { position: relative; overflow: hidden; height: 210px; margin-bottom: 34px; -webkit-mask: linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent); mask: linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent); }
+/* haute : le halo de la flèche doit finir avant le bord */
+.belt { position: relative; overflow: hidden; pointer-events: none; height: 500px; margin: -150px 0 -110px; -webkit-mask: linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent); mask: linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent); }
 .belt-row { position: absolute; top: 50%; display: flex; gap: 54px; width: max-content; padding-right: 54px; translate: 0 -50%; animation: belt 44s linear infinite; }
 .belt-row img { width: 112px; height: 112px; }
 @keyframes belt { from { transform: translateX(-50%); } to { transform: none; } }
@@ -208,6 +209,8 @@
 /* ---------- apparitions ---------- */
 html.anim .home .reveal { opacity: 0; transform: translateY(34px); }
 html.anim .home .reveal.in { opacity: 1; transform: none; transition: opacity 0.9s var(--ease), transform 0.9s var(--ease); transition-delay: var(--rd, 0ms); }
+/* jamais de transparence sur une fenêtre : le décor passerait au travers */
+html.anim .home .room-win.reveal, html.anim .home .trio.reveal { opacity: 1; }
 html.anim .home .room-win.reveal { transform: translateX(90px) scale(0.97); }
 html.anim .home .room-win.reveal.in { transform: none; }
 @supports (animation-timeline: view()) {
@@ -224,7 +227,7 @@ html.anim .home .room-win.reveal.in { transform: none; }
   .moves { grid-template-columns: 1fr 1fr; } .moves .move:last-child { grid-column: span 2; }
 }
 @media (max-width: 760px) {
-  .top { padding-top: 96px; background: linear-gradient(#071a7d 0, #0d3de0 260px, #2f86ff 590px, #0a3df0 900px, #0a2fb8 76%, var(--night) 100%); }
+  .top { padding-top: 96px; background: linear-gradient(#071a7d 0, #0d3de0 260px, #2f86ff 590px, #0a3df0 900px, #0a2fb8 100%); border-radius: 0 0 36px 36px; }
   .top-title { font-size: clamp(40px, 12.4vw, 60px); }
   .home .btn-lg { padding: 15px 24px; }
   .land { top: 455px; width: 100%; min-width: 0; aspect-ratio: 1080 / 1700; }
@@ -235,6 +238,7 @@ html.anim .home .room-win.reveal.in { transform: none; }
   .sec { padding-block: 92px; }
   .moves, .pair, .safe-list, .plans { grid-template-columns: 1fr; } .moves .move:last-child { grid-column: auto; }
   .move { border-radius: 32px; padding: 28px 26px 0; min-height: 480px; } .vis { margin-inline: -26px; }
+  .rooms { border-radius: 36px; }
   .room { border-radius: 36px 36px 0 0; min-height: 560px; }
   .room::after { background: linear-gradient(rgba(var(--deep), 0.9) 22%, rgba(var(--deep), 0.35) 58%, rgba(var(--deep), 0)); }
   .room-land { width: 210vw; bottom: -2%; }
@@ -243,7 +247,7 @@ html.anim .home .room-win.reveal.in { transform: none; }
   .room h2 { font-size: clamp(36px, 11vw, 52px); margin-bottom: 12px; }
   .room-win { width: 176%; flex: none; }
   .trio { flex: 1; max-height: 400px; }
-  .belt { height: 150px; } .belt-row { gap: 34px; padding-right: 34px; } .belt-row img { width: 82px; height: 82px; } .belt-mark { width: 146px; }
+  .belt { height: 420px; margin: -130px 0 -100px; } .belt-row { gap: 34px; padding-right: 34px; } .belt-row img { width: 82px; height: 82px; } .belt-mark { width: 146px; }
   .home #compare { padding-top: 0; }
   .home .cmp2-feat { font-size: 14px; } .home .cmp2-brand b { font-size: 13px; }
   .safe, .last { border-radius: 36px; }
